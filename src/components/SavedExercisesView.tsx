@@ -151,7 +151,7 @@ export default function SavedExercisesView({ setView }: SavedExercisesViewProps)
         title="Your Saved Workouts"
         subtitle={`Curated Saved Vault (${bookmarkedExercises.length} Exercises)`}
         description="Curate and master your core biomechanical patterns. Pin your favorites here, preview video templates, log performance history, and sync stats automatically to the secure cloud."
-        imageUrl="https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=600&auto=format&fit=crop"
+        imageUrl="/images/hero-athlete-shred.png"
         category="CURATED WORKOUT VAULT"
       />
 

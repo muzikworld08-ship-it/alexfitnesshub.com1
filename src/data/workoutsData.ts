@@ -24,79 +24,79 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Chest",
     name: "Chest",
     desc: "Target pectoralis major and minor with progressive loading chest presses, flyes, and crossovers.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7G_JEDmUiLxTLVwV35owlnJssH_3TLx1qdCmEWF9WOZ4WfE9mFQL1ZpQ&s=10"
+    img: "/images/hero-gym-facility.png"
   },
   {
     id: "Back",
     name: "Back",
     desc: "Sculpt wide lats, deep rhomboids, thick traps, and strong lower back columns with pulling motions.",
-    img: "https://learn.athleanx.com/wp-content/uploads/2021/10/BACK-MAIN-IMAGE.png"
+    img: "/assets/programs/immortal-90-day.jpg"
   },
   {
     id: "Legs",
     name: "Legs",
     desc: "Build exceptional quadriceps, hamstring, and calf volume with heavy compound squats, lunges, and extensions.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSu1FzIxIDBVWh8cl3ljSi7uOZRG6cJo8gEi9JplQA-6nddkhOxAtv-JY8&s=10"
+    img: "/assets/programs/hybrid-warrior-180.jpg"
   },
   {
     id: "Shoulders",
     name: "Shoulders",
     desc: "Construct capped, rounded shoulders targeting anterior, lateral, and posterior deltoid zones.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ3l3iY0Sp_psk9M0u-J_Wk_YG0BfvXGIfAPbFMXbcu8ClzkB0ETbix_Do&s=10"
+    img: "/images/hero-athlete-shred.png"
   },
   {
     id: "Arms",
     name: "Arms",
     desc: "Build high-peak biceps and horseshoe triceps with precise curl and pushdown mechanical patterns.",
-    img: "https://i.ytimg.com/vi/WHOVzjoZ3KY/maxresdefault.jpg"
+    img: "/assets/programs/immortal-90-day.jpg"
   },
   {
     id: "Core",
     name: "Core",
     desc: "Forge deep rectus abdominis pillars, transverse stabilization, and sharp, rotating obliques.",
-    img: "https://learn.athleanx.com/wp-content/uploads/2024/09/CORE-TRAINING-1.jpg"
+    img: "/images/belly-fat-shred-hero.png"
   },
   {
     id: "Glutes",
     name: "Glutes",
     desc: "Maximize hip extension power, gluteus medius, and posterior chain strength with glute bridges and deadlifts.",
-    img: "https://i.ytimg.com/vi/sY4vJ2uajjY/maxresdefault.jpg"
+    img: "/assets/programs/women-confidence.jpg"
   },
   {
     id: "Bodyweight",
     name: "Bodyweight",
     desc: "Develop incredible relative strength and body awareness using push-ups, pull-ups, dips, and planks.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-89uZaleE8506y-CMEmQT9-GMnzZVZidcyy7NO1UhF6z5d3I9NJaXf-Q&s=10"
+    img: "/assets/programs/home-workout-180-day.jpg"
   },
   {
     id: "HIIT",
     name: "HIIT",
     desc: "Burn massive calories and build aerobic capacity with high-intensity intervals and full-body cardio drills.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0zUD-tf3S36BlF7nFuYHCgclj4PQ-wpdig15HDTW_XV9EttoCvPUM4E0&s=10"
+    img: "/images/cardio-day.jpg"
   },
   {
     id: "Fat Burning",
     name: "Fat Burning",
     desc: "Accelerate metabolic conditioning, ignite lipolysis, and shred body fat with high-tempo target sessions.",
-    img: "https://i.ytimg.com/vi/T2de9yQv-yc/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLDXYdVILMIN7nnFzJLRsAXDN7vQXQ"
+    img: "/assets/programs/belly-fat-shred.jpg"
   },
   {
     id: "Strength",
     name: "Strength",
     desc: "Overload your structural power capacity and thick athletic compound pull/press mechanics.",
-    img: "https://i.ytimg.com/vi/S1GKOQIIjbs/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLCURtfjspsvQ5WZj4AHkPdhD0YHkg"
+    img: "/images/hero-gym-facility.png"
   },
   {
     id: "Cardio",
     name: "Cardio",
     desc: "Boost lung capacity, heart health, and endurance with high-stamina fat-burning exercises.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANGcSrvRjmXYGr4ScWcYhRHIfOSA8izGD8gzBUGHx5Lf_iB0BZA0s6lujN7OiT&s=10"
+    img: "/images/cardio-day.jpg"
   },
   {
     id: "90-Day-Immortal",
     name: "90-Day Immortal Challenge",
     desc: "Elite kinesiology exercises, progressive overload push/pull/legs splits, and total body transformation.",
-    img: "https://learn.athleanx.com/wp-content/uploads/2021/10/BACK-MAIN-IMAGE.png",
+    img: "/assets/programs/immortal-90-day.jpg",
     isProgram: true,
     programViewId: "challenges"
   },
@@ -104,7 +104,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Belly-Fat-Shred",
     name: "5-Month Belly Fat Shred",
     desc: "Targeted abdominal, metabolic, and core exercises designed to incinerate visceral belly fat and sculpt your midsection.",
-    img: "https://i.ytimg.com/vi/T2de9yQv-yc/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLDXYdVILMIN7nnFzJLRsAXDN7vQXQ",
+    img: "/assets/programs/belly-fat-shred.jpg",
     isProgram: true,
     programViewId: "belly-fat-shred"
   },
@@ -112,7 +112,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Home-Workout-180",
     name: "180-Day Home Workout Challenge",
     desc: "Zero-equipment calisthenics, living room core circuits, and explosive bodyweight endurance drills.",
-    img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-89uZaleE8506y-CMEmQT9-GMnzZVZidcyy7NO1UhF6z5d3I9NJaXf-Q&s=10",
+    img: "/assets/programs/home-workout-180-day.jpg",
     isProgram: true,
     programViewId: "home-workout-challenge"
   },
@@ -120,7 +120,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Womens-Confidence-180",
     name: "Women's 180-Day Confidence & Sculpt",
     desc: "Specialized glute hypertrophy, posture correction, waist sculpting, and toned curves designed for women.",
-    img: "https://i.pinimg.com/236x/d0/39/8d/d0398d92f60f14a045675fbc5f2c16ac.jpg",
+    img: "/assets/programs/women-confidence.jpg",
     isProgram: true,
     programViewId: "women-confidence"
   }

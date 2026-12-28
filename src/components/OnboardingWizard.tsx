@@ -45,6 +45,8 @@ import {
 import { normalizeUsername, sanitizeUsernameInput, validateUsername } from "../utils/username";
 import { getPostOnboardingDestination } from "../utils/accessControl";
 import { saveOnboardingStep } from "../services/onboardingService";
+import { CORE_PROGRAM_CATALOG_UI, normalizeProgramCatalogKey } from "../constants/programCatalog";
+import { recommendTrainingForUser } from "../utils/trainingRecommendationEngine";
 
 type UnitSystem = "metric" | "imperial";
 type AgeInputMode = "age" | "dob";
@@ -762,11 +764,42 @@ export default function OnboardingWizard() {
       const resolvedEquipment =
         availableEquipment || (trainingLocation === "Gym" ? "Full Gym" : "Bodyweight Only");
       const resolvedDays = availableDays ?? 4;
+      const parsedInjuries = healthRestrictions.trim()
+        ? healthRestrictions
+            .split(/[,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+      const track: "male" | "female" =
+        String(gender).toLowerCase() === "female" ? "female" : "male";
+      const matchCandidate = recommendTrainingForUser(
+        {
+          fitnessGoals: selectedGoalMeta.fitnessGoalLabel,
+          gender,
+          workoutTrack: track,
+          workoutExperience,
+          fitnessLevel: workoutExperience,
+          trainingLocation: (trainingLocation || "Home") as "Home" | "Gym",
+          availableEquipment: resolvedEquipment,
+          equipment: resolvedEquipment === "Bodyweight Only" ? [] : [resolvedEquipment],
+          noEquipment: resolvedEquipment === "Bodyweight Only",
+          daysPerWeek: resolvedDays,
+          injuries: parsedInjuries
+        },
+        CORE_PROGRAM_CATALOG_UI,
+        { isPaidMember: Boolean(user?.isPremium || user?.subscriptionStatus === "premium") }
+      );
+      const matchedEntry = matchCandidate.primaryRecommendation?.program;
+      const matchedProgramId = matchedEntry
+        ? normalizeProgramCatalogKey(matchedEntry.progressKey || matchedEntry.id)
+        : "free_foundation_workout";
+
       const savedProfile = await completeOnboarding({
         username: cleanUsername,
         usernameLower: normalizeUsername(cleanUsername),
         ...(resolvedPhotoUrl ? { photoURL: resolvedPhotoUrl } : {}),
         gender,
+        workoutTrack: track,
         age: resolvedAge,
         dateOfBirth: ageMode === "dob" && dobInput ? dobInput : undefined,
         weight: resolvedWeightKg,
@@ -783,8 +816,12 @@ export default function OnboardingWizard() {
         trainingLocation: (trainingLocation || "Home") as "Home" | "Gym",
         availableEquipment: resolvedEquipment,
         equipment: resolvedEquipment === "Bodyweight Only" ? [] : [resolvedEquipment],
+        noEquipment: resolvedEquipment === "Bodyweight Only",
         cardioPreference: (cardioPreference || "none") as CardioPreference,
+        injuries: parsedInjuries.length > 0 ? parsedInjuries : ["none"],
         healthRestrictions: healthRestrictions.trim() || "None",
+        activeProgramId: user?.activeProgramId || matchedProgramId,
+        activeProgramUpdatedAt: new Date().toISOString(),
         dietaryPreference,
         foodAllergies: foodAllergies.trim() || "None",
         foodDislikes: foodDislikes.trim() || undefined,

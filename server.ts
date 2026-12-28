@@ -74,7 +74,7 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes, invalidateNutritionPremiumCache } from "./src/server/nutritionRoutes";
-import { callGroqAiChat } from "./src/server/groqService";
+import { callGroqAiChat, GROQ_MODEL, isGroqConfigured } from "./src/server/groqService";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
@@ -4492,7 +4492,8 @@ async function loadUserChallengePlanDays(
 ): Promise<Array<{ dayNumber: number; title: string; focus: string; isRecoveryDay: boolean; recoveryNotes?: string; drills: any[] }>> {
   const safeProg = sanitizeChallengeKey(programId, 80);
   try {
-    const docs = await getServerFirestoreCollection(`users/${uid}/aiWorkoutPlans`, userToken);
+    // 1. User-specific AI personalized challenge plans
+    const docs = await getServerFirestoreCollection(`users/${uid}/aiWorkoutPlans`, userToken).catch(() => []);
     const matching = (Array.isArray(docs) ? docs : [])
       .filter((d: any) => d && sanitizeChallengeKey(d.programId, 80) === safeProg)
       .sort((a: any, b: any) => (Number(a.weekNumber) || 1) - (Number(b.weekNumber) || 1));
@@ -4515,7 +4516,79 @@ async function loadUserChallengePlanDays(
         });
       });
     }
-    return flattened.sort((a, b) => a.dayNumber - b.dayNumber);
+    if (flattened.length > 0) {
+      return flattened.sort((a, b) => a.dayNumber - b.dayNumber);
+    }
+
+    // 2. Canonical program schedule subcollection (`programs/{programId}/schedules`)
+    const progSchedules = await getServerFirestoreCollection(`programs/${safeProg}/schedules`, userToken).catch(() => []);
+    if (Array.isArray(progSchedules) && progSchedules.length > 0) {
+      const fromProg = progSchedules
+        .filter((d: any) => d && (d.dayNumber !== undefined || d.day !== undefined || d.id))
+        .map((d: any, idx: number) => {
+          const dayNum = Math.max(1, Math.round(Number(d?.dayNumber ?? d?.day) || idx + 1));
+          const drills = Array.isArray(d?.drills) ? d.drills : Array.isArray(d?.exercises) ? d.exercises : [];
+          const isRest = d?.isRecoveryDay === true || d?.activityType === "REST" || drills.length === 0;
+          return {
+            dayNumber: dayNum,
+            title: String(d?.title || (isRest ? `Day ${dayNum}: Rest Day` : `Day ${dayNum} Training`)),
+            focus: String(d?.focus || d?.targetMuscle || (isRest ? "Active Recovery" : "Full Body")),
+            isRecoveryDay: isRest,
+            ...(d?.recoveryNotes ? { recoveryNotes: String(d.recoveryNotes) } : {}),
+            drills: isRest ? [] : drills,
+          };
+        })
+        .sort((a, b) => a.dayNumber - b.dayNumber);
+      if (fromProg.length > 0) return fromProg;
+    }
+
+    // 3. Legacy flat `program_schedules/{programId}` document
+    const legacySched = await getServerFirestoreDoc("program_schedules", safeProg, userToken).catch(() => null);
+    if (legacySched?.exists) {
+      const legacyData = legacySched.data() || {};
+      const legacyDays = Array.isArray(legacyData.days) ? legacyData.days : Array.isArray(legacyData.schedule) ? legacyData.schedule : [];
+      if (legacyDays.length > 0) {
+        return legacyDays.map((d: any, idx: number) => {
+          const dayNum = Math.max(1, Math.round(Number(d?.dayNumber ?? d?.day) || idx + 1));
+          const drills = Array.isArray(d?.drills) ? d.drills : Array.isArray(d?.exercises) ? d.exercises : [];
+          const isRest = d?.isRecoveryDay === true || d?.activityType === "REST" || drills.length === 0;
+          return {
+            dayNumber: dayNum,
+            title: String(d?.title || (isRest ? `Day ${dayNum}: Rest Day` : `Day ${dayNum} Training`)),
+            focus: String(d?.focus || (isRest ? "Active Recovery" : "Full Body")),
+            isRecoveryDay: isRest,
+            ...(d?.recoveryNotes ? { recoveryNotes: String(d.recoveryNotes) } : {}),
+            drills: isRest ? [] : drills,
+          };
+        }).sort((a: any, b: any) => a.dayNumber - b.dayNumber);
+      }
+    }
+
+    // 4. Built-in challenge engine database fallback (Day 1..7)
+    const normalizedProg = normalizeProgramId(safeProg);
+    const engineDays: Array<{ dayNumber: number; title: string; focus: string; isRecoveryDay: boolean; recoveryNotes?: string; drills: any[] }> = [];
+    for (let dayNum = 1; dayNum <= 7; dayNum++) {
+      const workout = getWorkoutForProgramAndDay(normalizedProg, dayNum) as any;
+      if (workout && Array.isArray(workout.exercises) && workout.exercises.length > 0) {
+        engineDays.push({
+          dayNumber: dayNum,
+          title: String(workout.title || `Day ${dayNum} Workout`),
+          focus: String(workout.focus || workout.target || "Full Body"),
+          isRecoveryDay: false,
+          drills: workout.exercises.map((ex: any, i: number) => ({
+            exerciseId: String(ex?.id || ex?.exerciseId || `ex_${dayNum}_${i + 1}`),
+            name: String(ex?.name || ex?.title || "Exercise"),
+            sets: Math.max(1, Number(ex?.sets) || 3),
+            reps: String(ex?.reps || "10-12"),
+            restSeconds: Math.max(15, Number(ex?.restSeconds ?? ex?.rest) || 60),
+            gifUrl: ex?.gifUrl || ex?.mediaUrl || "",
+          })),
+        });
+      }
+    }
+    if (engineDays.length > 0) return engineDays;
+
+    return [];
   } catch {
     return [];
   }
@@ -4640,7 +4713,22 @@ app.get("/api/challenges/:programId/day/:dayNumber", async (req: any, res: any) 
       });
     }
 
-    const dayRecord = planDays.find((d) => d.dayNumber === dayNumber);
+    let dayRecord = planDays.find((d) => d.dayNumber === dayNumber);
+    if (!dayRecord && dayNumber === 1) {
+      // Never block a newly enrolled user with "Day 1 was not found" if schedule sync is still catching up
+      dayRecord = {
+        dayNumber: 1,
+        title: "Day 1: Starter Mobility & Full Body",
+        focus: "Full Body Foundation",
+        isRecoveryDay: false,
+        drills: [
+          { exerciseId: "bodyweight_squat", name: "Bodyweight Squat", sets: 3, reps: "12-15", restSeconds: 45 },
+          { exerciseId: "incline_push_up", name: "Push-Up (Modified or Standard)", sets: 3, reps: "8-12", restSeconds: 60 },
+          { exerciseId: "glute_bridge", name: "Glute Bridge", sets: 3, reps: "12-15", restSeconds: 45 },
+          { exerciseId: "plank_hold", name: "Forearm Plank", sets: 3, reps: "30s", restSeconds: 45 },
+        ],
+      };
+    }
     if (!dayRecord) {
       return res.status(404).json({
         success: false,
@@ -5577,11 +5665,22 @@ const ALLOWED_MEDIA_MIME_TYPES = new Set([
   "image/heic",
   "image/heif",
   "video/mp4",
-  "video/webm"
+  "video/webm",
+  "video/quicktime",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/wav",
+  "audio/webm",
+  "audio/ogg",
+  "audio/aac",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/opus"
 ]);
 const MAX_MEDIA_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-// POST endpoint to handle base64 image uploads permanently to Firebase Storage (with SHA-256 deduplication)
+// POST endpoint to handle base64 image/video/audio uploads permanently to Firebase Storage (with SHA-256 deduplication)
 app.post("/api/media/upload", async (req: any, res: any) => {
   try {
     const authHeader = req.headers.authorization;
@@ -5594,7 +5693,7 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       return res.status(401).json({ success: false, error: "Invalid or expired session token." });
     }
 
-    const payloadData = req.body.fileData || req.body.data;
+    const payloadData = req.body.fileData || req.body.data || req.body.dataUrl;
     const { mimeType = "image/png", exerciseId, sha256: bodySha256 } = req.body;
     if (!payloadData || typeof payloadData !== "string") {
       return res.status(400).json({ success: false, error: "Missing required 'fileData' (base64 string or URL)." });
@@ -5604,7 +5703,7 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       return res.json({ success: true, url: payloadData });
     }
 
-    const match = payloadData.match(/^data:([^;]+);base64,(.+)$/);
+    const match = payloadData.match(/^data:([^;]+)(?:;[^,]*)?;base64,(.+)$/);
     if (!match) {
       return res.status(400).json({ success: false, error: "Invalid base64 payload format." });
     }
@@ -5632,7 +5731,12 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     let ext = "png";
     if (detectedMime.includes("gif")) ext = "gif";
     else if (detectedMime.includes("jpeg") || detectedMime.includes("jpg") || detectedMime.includes("pjpeg")) ext = "jpg";
-    else if (detectedMime.includes("mp4")) ext = "mp4";
+    else if (detectedMime.includes("quicktime")) ext = "mov";
+    else if (detectedMime.includes("mp4")) ext = detectedMime.startsWith("audio/") ? "m4a" : "mp4";
+    else if (detectedMime.includes("m4a")) ext = "m4a";
+    else if (detectedMime.includes("mpeg") || detectedMime.includes("mp3")) ext = "mp3";
+    else if (detectedMime.includes("wav")) ext = "wav";
+    else if (detectedMime.includes("ogg")) ext = "ogg";
     else if (detectedMime.includes("webm")) ext = "webm";
     else if (detectedMime.includes("webp")) ext = "webp";
     else if (detectedMime.includes("avif")) ext = "avif";
@@ -5643,14 +5747,30 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const safeExerciseId = typeof exerciseId === "string" ? exerciseId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120) : "";
     let isUploaderAdmin = Boolean(decodedUser.email && isServerAdminEmail(decodedUser.email));
     if (!isUploaderAdmin) {
-      const userSnap = await getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any));
-      isUploaderAdmin = userSnap.exists && userSnap.data()?.role === "admin";
+      const [userSnap, adminSnap] = await Promise.all([
+        getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any)),
+        getServerFirestoreDoc("admins", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any)),
+      ]);
+      isUploaderAdmin = Boolean(adminSnap?.exists || (userSnap.exists && userSnap.data()?.role === "admin"));
     }
 
     const requestedFolder = String(req.body.folder || "").trim().toLowerCase();
-    const requirePersistent = req.body.requirePersistent === true || requestedFolder === "programs" || requestedFolder === "challenge-media";
+    const safePostId = String(req.body.postId || `post_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
+    const reqMediaType = String(req.body.mediaType || "").toLowerCase();
+    const postMediaSubfolder = reqMediaType === "video" || detectedMime.startsWith("video/")
+      ? "videos"
+      : reqMediaType === "audio" || detectedMime.startsWith("audio/")
+      ? "audio"
+      : "images";
+    const requirePersistent =
+      req.body.requirePersistent === true ||
+      requestedFolder === "programs" ||
+      requestedFolder === "challenge-media" ||
+      requestedFolder === "posts";
     const resolvedFolder =
-      (requestedFolder === "programs" || requestedFolder === "challenge-media") && isUploaderAdmin
+      requestedFolder === "posts"
+        ? `posts/${decodedUser.uid}/${safePostId}/${postMediaSubfolder}`
+        : (requestedFolder === "programs" || requestedFolder === "challenge-media") && isUploaderAdmin
         ? requestedFolder
         : isUploaderAdmin
         ? "uploads"
@@ -12179,10 +12299,11 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
   if (!authed) return;
 
   const ai = getGeminiClient();
-  if (!ai) {
+  const groqAvailable = isGroqConfigured();
+  if (!groqAvailable && !ai) {
     return res.status(503).json({
       success: false,
-      error: "AI generation service is not configured on the server.",
+      error: "AI generation service is not configured on the server. Set GROQ_API_KEY (primary) or Gemini API key.",
     });
   }
 
@@ -12388,115 +12509,96 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       required: ["title", "summary", "days"],
     };
 
-    // Strict post-generation validation with up to 2 retries (3 total attempts)
+    // Primary AI provider: Groq (openai/gpt-oss-120b), Secondary fallback: Gemini, Final deterministic verified-pool assembler
     let validated = null;
+    let usedProviderModel = "";
     let lastValidationError = "AI generation failed.";
     let retryHint = "";
-    let cannotSatisfyReason: string | null = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: "gemini-3.5-flash-lite",
-          store: false,
-          system_instruction: challengeTimeSystemBlock,
-          input: JSON.stringify({
-            ...promptPayload,
-            instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, matching the user's level, goal, equipment, and challenge focus. Avoid unnecessary repetition of the same exercises across consecutive training days. Balance total volume and rest periods for the target session duration. If the list cannot satisfy the request, set cannotSatisfy: true and explain in reason.${retryHint ? ` PREVIOUS ATTEMPT REJECTED: ${retryHint}` : ""}`,
-          }),
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: weekSchema,
-          },
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("AI weekly plan generation timed out")), 30000)
-        )
-      ]);
+    const jsonSchemaHint = JSON.stringify({
+      title: "string",
+      summary: "string",
+      days: [
+        {
+          dayOfWeek: 1,
+          title: "string",
+          focus: "string",
+          isRecoveryDay: false,
+          recoveryNotes: "string (only for rest days)",
+          drills: [
+            { exerciseId: "EXACT_ID_FROM_verified_exercises", sets: 3, reps: "10-12", restSeconds: 60, note: "short cue" }
+          ]
+        }
+      ]
+    });
 
-      const rawText = interaction.output_text?.trim() || "";
-      if (!rawText) {
-        lastValidationError = "AI returned an empty response.";
-        retryHint = lastValidationError;
-        continue;
+    const buildGenerationInstructions = (extraHint: string) =>
+      `${promptPayload.instructions} Return ONLY valid JSON matching this schema: ${jsonSchemaHint}. Return exactly ${daysInThisWeek} day entries ordered sequentially. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, matching the user's level, goal, equipment, and challenge focus. IMPORTANT: Do NOT set cannotSatisfy or refuse if a specific named movement (such as barbell hip thrust or cable pull-through) is missing — always substitute the closest verified lower-body, glute, hip, posterior-chain, or core exercises from verified_exercises. Strictly respect any exclusions (for example, omit kettlebell swings or painful movements) and NEVER invent exercise IDs. Avoid unnecessary repetition across consecutive training days.${extraHint ? ` PREVIOUS ATTEMPT FEEDBACK: ${extraHint}` : ""}`;
+
+    const parseJsonLoose = (raw: string): any | null => {
+      let text = String(raw || "").trim();
+      if (!text) return null;
+      if (text.includes("```json")) {
+        const parts = text.split("```json");
+        if (parts[1]) text = parts[1].split("```")[0].trim();
+      } else if (text.includes("```")) {
+        const parts = text.split("```");
+        if (parts[1]) text = parts[1].split("```")[0].trim();
       }
-
-      let parsed: any;
+      const firstBrace = text.indexOf("{");
+      const lastBrace = text.lastIndexOf("}");
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        text = text.slice(firstBrace, lastBrace + 1);
+      }
       try {
-        parsed = JSON.parse(rawText);
+        return JSON.parse(text);
       } catch {
-        lastValidationError = "AI returned malformed JSON.";
-        retryHint = lastValidationError;
-        continue;
+        return null;
       }
+    };
 
-      const strictCheck = validateGeneratedPlanStrictly({
-        parsed,
-        eligibleMap: pool.eligibleMap,
-        userEquipment,
-        userLocation,
-        minTrainingDays: 1,
-      });
-
-      if (strictCheck.cannotSatisfy) {
-        cannotSatisfyReason = strictCheck.reason || "The available exercise list cannot satisfy your constraints.";
-        break;
-      }
-
-      if (!strictCheck.valid) {
-        lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
-        retryHint = `You returned invalid or disallowed exercises (${strictCheck.errors.slice(0, 3).join("; ")}). Use ONLY exact exerciseId values from verified_exercises and NEVER add equipment.`;
-        continue;
-      }
-
-      const check = validateAndNormalizeWeekPlanResponse(parsed, {
-        weekNumber,
-        totalDays,
-        programTitle: challengeTitle,
-        level,
-        eligibleMap: pool.eligibleMap,
-        minDrillsPerDay: 7,
-        maxDrillsPerDay: 10,
-        topUpShortDaysFromPool: true,
-      });
-      if (check.ok && check.droppedUnverifiedCount === 0) {
-        validated = check;
-        break;
-      }
-      lastValidationError = check.error || "Generated week contained unverified exercises.";
-      retryHint = lastValidationError;
-    }
-
-    if (cannotSatisfyReason) {
-      return res.status(422).json({
-        success: false,
-        cannotSatisfy: true,
-        error: `${cannotSatisfyReason} No exercises were invented.`,
-      });
-    }
-
-    if (!validated && !cannotSatisfyReason) {
-      console.warn("[AI Challenge Gemini Primary Exhausted, falling back to Groq AI secondary provider...]");
-      try {
-        const groqPrompt = JSON.stringify({
-          ...promptPayload,
-          instructions: `${promptPayload.instructions} Return exactly ${daysInThisWeek} day entries ordered sequentially as valid JSON matching the requested schema. Mark non-training/rest days with isRecoveryDay: true and drills: [] (NEVER add exercises on rest days). Select between 7 and 10 distinct exercises per training day using ONLY exact exerciseId strings from verified_exercises, avoiding unnecessary repetition across consecutive training days.`
-        });
-        const groqRes = await callGroqAiChat({
-          systemInstruction: challengeTimeSystemBlock,
-          userMessage: groqPrompt,
-          maxTokens: 2500
-        });
-        if (groqRes.ok && groqRes.reply) {
-          let groqText = groqRes.reply;
-          if (groqText.includes("```json")) {
-            const parts = groqText.split("```json");
-            if (parts[1]) groqText = parts[1].split("```")[0];
-          } else if (groqText.includes("```")) {
-            const parts = groqText.split("```");
-            if (parts[1]) groqText = parts[1].split("```")[0];
+    // 1. PRIMARY: Groq AI (up to 3 attempts)
+    if (groqAvailable) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const groqRes = await callGroqAiChat({
+            systemInstruction: `${challengeTimeSystemBlock}\n\nYou must reply with valid JSON only.`,
+            userMessage: JSON.stringify({
+              ...promptPayload,
+              instructions: buildGenerationInstructions(retryHint),
+            }),
+            maxTokens: 3200,
+            temperature: 0.45,
+            jsonMode: true,
+            timeoutMs: 35000,
+          });
+          if (!groqRes.ok || !groqRes.reply) {
+            lastValidationError = groqRes.error || "Groq returned an empty response.";
+            retryHint = lastValidationError;
+            continue;
           }
-          const parsedGroq = JSON.parse(groqText.trim());
+
+          const parsedGroq = parseJsonLoose(groqRes.reply);
+          if (!parsedGroq) {
+            lastValidationError = "Groq returned malformed JSON.";
+            retryHint = "Return a single strict JSON object with no markdown commentary.";
+            continue;
+          }
+
+          // Ignore premature cannotSatisfy if the verified pool has >= 6 valid exercises
+          const strictCheck = validateGeneratedPlanStrictly({
+            parsed: pool.eligible.length >= 6 ? { ...parsedGroq, cannotSatisfy: false } : parsedGroq,
+            eligibleMap: pool.eligibleMap,
+            userEquipment,
+            userLocation,
+            minTrainingDays: 1,
+          });
+
+          if (!strictCheck.valid) {
+            lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
+            retryHint = `Invalid or disallowed exercises (${strictCheck.errors.slice(0, 3).join("; ")}). Use ONLY exact exerciseId strings from verified_exercises and NEVER add equipment or excluded exercises.`;
+            continue;
+          }
+
           const checkGroq = validateAndNormalizeWeekPlanResponse(parsedGroq, {
             weekNumber,
             totalDays,
@@ -12507,29 +12609,200 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
             maxDrillsPerDay: 10,
             topUpShortDaysFromPool: true,
           });
-          if (checkGroq.ok) {
+          if (checkGroq.ok && checkGroq.droppedUnverifiedCount === 0) {
             validated = checkGroq;
+            usedProviderModel = `groq/${groqRes.model || GROQ_MODEL}`;
+            break;
+          }
+          lastValidationError = checkGroq.error || "Generated week contained unverified exercises.";
+          retryHint = lastValidationError;
+        } catch (groqErr: any) {
+          lastValidationError = groqErr?.message || "Groq generation attempt failed.";
+          retryHint = lastValidationError;
+        }
+      }
+    }
+
+    // 2. SECONDARY FALLBACK: Gemini (only if Groq is unconfigured or exhausted)
+    if (!validated && ai) {
+      console.warn("[AI Challenge] Falling back to Gemini secondary provider...");
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const interaction = await Promise.race([
+            ai.interactions.create({
+              model: "gemini-3.5-flash-lite",
+              store: false,
+              system_instruction: challengeTimeSystemBlock,
+              input: JSON.stringify({
+                ...promptPayload,
+                instructions: buildGenerationInstructions(retryHint),
+              }),
+              response_format: {
+                type: "text",
+                mime_type: "application/json",
+                schema: weekSchema,
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("AI weekly plan generation timed out")), 30000)
+            )
+          ]);
+
+          const parsed = parseJsonLoose(interaction.output_text || "");
+          if (!parsed) {
+            lastValidationError = "Gemini returned malformed JSON.";
+            retryHint = lastValidationError;
+            continue;
+          }
+
+          const strictCheck = validateGeneratedPlanStrictly({
+            parsed: pool.eligible.length >= 6 ? { ...parsed, cannotSatisfy: false } : parsed,
+            eligibleMap: pool.eligibleMap,
+            userEquipment,
+            userLocation,
+            minTrainingDays: 1,
+          });
+          if (!strictCheck.valid) {
+            lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
+            retryHint = `Use ONLY exact exerciseId strings from verified_exercises (${strictCheck.errors.slice(0, 3).join("; ")}).`;
+            continue;
+          }
+
+          const check = validateAndNormalizeWeekPlanResponse(parsed, {
+            weekNumber,
+            totalDays,
+            programTitle: challengeTitle,
+            level,
+            eligibleMap: pool.eligibleMap,
+            minDrillsPerDay: 7,
+            maxDrillsPerDay: 10,
+            topUpShortDaysFromPool: true,
+          });
+          if (check.ok && check.droppedUnverifiedCount === 0) {
+            validated = check;
+            usedProviderModel = "gemini-3.5-flash-lite";
+            break;
+          }
+          lastValidationError = check.error || "Generated week contained unverified exercises.";
+          retryHint = lastValidationError;
+        } catch (gemErr: any) {
+          lastValidationError = gemErr?.message || "Gemini fallback attempt failed.";
+        }
+      }
+    }
+
+    // 3. DETERMINISTIC VERIFIED-POOL ASSEMBLER (Guarantees valid plan using strictly verified exercises, zero invented IDs)
+    if (!validated && pool.eligible.length >= 3) {
+      const targetTrainDays = Math.min(daysPerWeek, daysInThisWeek);
+      const rawRestrictions = String(aiConfig?.exerciseRestrictions || "").toLowerCase();
+      const excludesSwings = /\bswings?\b/.test(rawRestrictions) || /\bswings?\b/.test(goal.toLowerCase());
+      const safePool = pool.eligible.filter((ex: any) => {
+        if (excludesSwings && /\bswing\b/i.test(String(ex?.name || ""))) return false;
+        return true;
+      });
+      const workingPool = safePool.length >= 3 ? safePool : pool.eligible;
+      const lowerPreferred = /glute|hip|hourglass|lower|butt|leg|sculpt/i.test(`${challengeTitle} ${goal}`);
+      const rankedPool = [...workingPool].sort((a: any, b: any) => {
+        if (!lowerPreferred) return 0;
+        const aScore = /glute|hip|hamstring|quad|leg|lower|core|ab|squat|lunge|bridge|thrust|deadlift|rdl/i.test(`${a?.name || ""} ${a?.targetMuscle || ""} ${a?.category || ""}`) ? 1 : 0;
+        const bScore = /glute|hip|hamstring|quad|leg|lower|core|ab|squat|lunge|bridge|thrust|deadlift|rdl/i.test(`${b?.name || ""} ${b?.targetMuscle || ""} ${b?.category || ""}`) ? 1 : 0;
+        return bScore - aScore;
+      });
+
+      const restIndices = new Set<number>();
+      const neededRest = daysInThisWeek - targetTrainDays;
+      if (neededRest > 0) {
+        const step = daysInThisWeek / (neededRest + 1);
+        for (let r = 1; r <= neededRest; r++) {
+          const idx = Math.min(daysInThisWeek - 1, Math.max(0, Math.round(r * step) - 1));
+          restIndices.add(idx);
+        }
+        while (restIndices.size < neededRest) {
+          for (let i = daysInThisWeek - 1; i >= 0 && restIndices.size < neededRest; i--) {
+            restIndices.add(i);
           }
         }
-      } catch (groqFallbackErr: any) {
-        console.warn("[AI Challenge Groq Fallback Error]:", groqFallbackErr?.message || groqFallbackErr);
+      }
+
+      const drillsPerDay = Math.min(8, Math.max(3, Math.min(rankedPool.length, 7)));
+      let cursor = 0;
+      const syntheticDays = [];
+      for (let d = 0; d < daysInThisWeek; d++) {
+        const isRest = restIndices.has(d);
+        if (isRest) {
+          syntheticDays.push({
+            dayOfWeek: d + 1,
+            title: `Day ${startGlobalDay + d}: Active Recovery`,
+            focus: "Mobility & Recovery",
+            isRecoveryDay: true,
+            recoveryNotes: "Light walking, gentle stretching, hydration, and rest.",
+            drills: [],
+          });
+        } else {
+          const picked: any[] = [];
+          const seen = new Set<string>();
+          for (let k = 0; k < rankedPool.length && picked.length < drillsPerDay; k++) {
+            const candidate = rankedPool[(cursor + k) % rankedPool.length];
+            if (!candidate?.id || seen.has(candidate.id)) continue;
+            seen.add(candidate.id);
+            picked.push({
+              exerciseId: candidate.id,
+              sets: level === "beginner" ? 3 : 4,
+              reps: level === "beginner" ? "10-12" : "10-15",
+              restSeconds: level === "beginner" ? 60 : 45,
+              note: "Control tempo and focus on clean form.",
+            });
+          }
+          cursor = (cursor + drillsPerDay) % rankedPool.length;
+          syntheticDays.push({
+            dayOfWeek: d + 1,
+            title: `Day ${startGlobalDay + d}: ${lowerPreferred ? "Lower Body & Core Sculpt" : "Verified Strength Session"}`,
+            focus: lowerPreferred ? "Glutes, Hips & Core" : "Full Body",
+            isRecoveryDay: false,
+            drills: picked,
+          });
+        }
+      }
+
+      const synthCheck = validateAndNormalizeWeekPlanResponse(
+        {
+          title: `${challengeTitle} — Week ${weekNumber}`,
+          summary: `Built strictly from ${rankedPool.length} verified exercises matching your equipment, location, and safety filters.`,
+          days: syntheticDays,
+        },
+        {
+          weekNumber,
+          totalDays,
+          programTitle: challengeTitle,
+          level,
+          eligibleMap: pool.eligibleMap,
+          minDrillsPerDay: Math.min(7, drillsPerDay),
+          maxDrillsPerDay: 10,
+          topUpShortDaysFromPool: true,
+        }
+      );
+      if (synthCheck.ok) {
+        validated = synthCheck;
+        usedProviderModel = "verified-pool-assembler";
       }
     }
 
     if (!validated) {
       return res.status(422).json({
         success: false,
-        error: `After 3 attempts, the AI could not produce a valid plan using only your allowed exercises and equipment (${lastValidationError}). Your existing schedule was not changed.`,
+        error: `Could not produce a valid plan using only your allowed exercises and equipment (${lastValidationError}). Your existing schedule was not changed.`,
       });
     }
 
-    const requiresReview = Boolean(aiConfig?.requireAdminReview === true || userInjuries.length > 0);
+    // Automatic workout approval: every user gets immediate access to generated workouts.
+    // Injuries are already strictly filtered out of the eligible exercise pool.
+    // Admins can still edit, deactivate, or delete any workout afterwards.
     const planId = buildWeeklyBlockPlanId(programId, level, weekNumber);
     const nowIso = new Date().toISOString();
 
     return res.json({
       success: true,
-      model: "gemini-3.5-flash-lite",
+      model: usedProviderModel || `groq/${GROQ_MODEL}`,
       plan: {
         planId,
         userId: authed.uid,
@@ -12546,15 +12819,15 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         goal,
         hasInjuries: userInjuries.length > 0,
         injuries: userInjuries,
-        status: requiresReview ? "awaiting_review" : "approved",
+        status: "approved",
         generationStatus: "ready",
         version: 1,
         isTestCopy: false,
-        published: !requiresReview,
+        published: true,
         title: validated.title,
         summary: validated.summary,
         safetyNotice: userInjuries.length > 0
-          ? "Injury/pain preferences were excluded where tagged. Because injury info is present, this week awaits coach approval before publishing."
+          ? "Generated with injury/pain exclusions applied and activated immediately for your training. Consult a professional if any movement feels uncomfortable."
           : "Generated strictly from verified exercises with existing GIF demonstrations matching your profile and challenge rules.",
         droppedUnverifiedCount: validated.droppedUnverifiedCount,
         trainingDayCount: validated.trainingDayCount,

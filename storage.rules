@@ -36,7 +36,7 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.size <= 25 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$');
+        request.resource.contentType.lower().matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$');
     }
 
     function isValidImageOrVideoPayload() {
@@ -44,7 +44,7 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.size <= 50 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg))$');
+        request.resource.contentType.lower().matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg))$');
     }
 
     function isValidAudioPayload() {
@@ -52,7 +52,7 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.size <= 15 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)$');
+        request.resource.contentType.lower().matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)(;.*)?$');
     }
 
     function isValidCommunityMediaPayload() {
@@ -60,13 +60,13 @@ service firebase.storage {
         request.resource.size > 0 && (
           (request.resource.size <= 25 * 1024 * 1024 &&
            request.resource.contentType != null &&
-           request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
+           request.resource.contentType.lower().matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
           (request.resource.size <= 50 * 1024 * 1024 &&
            request.resource.contentType != null &&
-           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)$')) ||
+           request.resource.contentType.lower().matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)(;.*)?$')) ||
           (request.resource.size <= 15 * 1024 * 1024 &&
            request.resource.contentType != null &&
-           request.resource.contentType.matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)$'))
+           request.resource.contentType.lower().matches('^audio/(mpeg|mp3|mp4|wav|webm|ogg|aac|x-m4a|m4a|opus)(;.*)?$'))
         );
     }
 
@@ -75,7 +75,7 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.size <= 50 * 1024 * 1024 &&
         request.resource.contentType != null &&
-        request.resource.contentType.matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)|application/pdf)$');
+        request.resource.contentType.lower().matches('^(image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)|video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)|application/pdf)$');
     }
 
     function isValidStrengthEvidencePayload() {
@@ -83,9 +83,9 @@ service firebase.storage {
         request.resource.size > 0 &&
         request.resource.contentType != null && (
           (request.resource.size <= 10 * 1024 * 1024 &&
-           request.resource.contentType.matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
+           request.resource.contentType.lower().matches('^image/(png|x-png|jpeg|jpg|pjpeg|gif|webp|heic|heif|avif|bmp)$')) ||
           (request.resource.size <= 50 * 1024 * 1024 &&
-           request.resource.contentType.matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)$'))
+           request.resource.contentType.lower().matches('^video/(mp4|webm|quicktime|x-m4v|3gpp|ogg|mpeg)$'))
         );
     }
 
@@ -176,6 +176,13 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
+    // Athlete profile photos under users/{userId}/profile/*: readable for social feed, owner/admin write & delete
+    match /users/{userId}/profile/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidPhotoPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
     // Athlete-owned uploads: every signed-in user can upload/manage files in their own folder
     match /users/{userId}/{allPaths=**} {
       allow read: if isOwner(userId) || isAdmin();
@@ -226,6 +233,12 @@ service firebase.storage {
     }
 
     // Community media uploads: images up to 25MB, short videos up to 50MB, audio voice notes up to 15MB
+    match /posts/{userId}/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidCommunityMediaPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
     match /community_media/{userId}/{allPaths=**} {
       allow read: if isSignedIn();
       allow create, update: if isAdmin() || (isOwner(userId) && isValidCommunityMediaPayload());

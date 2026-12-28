@@ -261,29 +261,27 @@ test("Firestore routine saves sanitize values, compact schedules, await verified
   assert.match(engineSrc, /safeFirestoreSetDocWithResult/);
 });
 
-test("MobileBottomNav and Navbar enforce 5-tab dock (Home, Challenges, Progress, Cardio, Profile) and searchable icon-grid drawer", () => {
+test("MobileBottomNav and Navbar enforce unified bottom dock and short non-duplicate drawer list", () => {
   const bottomNavSrc = fs.readFileSync(path.join(process.cwd(), "src/components/MobileBottomNav.tsx"), "utf8");
   const navbarSrc = fs.readFileSync(path.join(process.cwd(), "src/components/Navbar.tsx"), "utf8");
 
-  assert.match(bottomNavSrc, /grid-cols-5/);
+  assert.match(bottomNavSrc, /UnifiedBottomNav/);
   assert.match(bottomNavSrc, /Home/);
-  assert.match(bottomNavSrc, /Challenges/);
-  assert.match(bottomNavSrc, /Progress/);
+  assert.match(bottomNavSrc, /Nutrition/);
   assert.match(bottomNavSrc, /Cardio/);
-  assert.match(bottomNavSrc, /Profile/);
-  assert.match(bottomNavSrc, /Trophy/);
   assert.match(bottomNavSrc, /Footprints/);
-  assert.match(bottomNavSrc, /isQuickSheetOpen:\s*false/);
   assert.doesNotMatch(bottomNavSrc, /QuickActionModal|floatingAction|\brounded-full[^\n]*-top-/);
 
-  assert.match(navbarSrc, /DRAWER_CATEGORIES/);
-  assert.match(navbarSrc, /QUICK_DOCK_ITEMS/);
-  assert.match(navbarSrc, /grid-cols-3/);
+  assert.match(navbarSrc, /My Plan/);
+  assert.match(navbarSrc, /Nutrition/);
+  assert.match(navbarSrc, /Cardio GPS/);
+  assert.match(navbarSrc, /Progress/);
+  assert.match(navbarSrc, /AI Coach/);
+  assert.match(navbarSrc, /Store & PDFs/);
+  assert.match(navbarSrc, /Settings/);
+  assert.match(navbarSrc, /Profile/);
   assert.match(navbarSrc, /setMenuSearch/);
   assert.match(navbarSrc, /filteredItems/);
-  assert.match(navbarSrc, /Challenges Hub/);
-  assert.match(navbarSrc, /Education & Training Hub/);
-  assert.match(navbarSrc, /Trophy/);
   assert.match(navbarSrc, /\.\.\.\(isAdmin/);
 });
 
@@ -307,18 +305,14 @@ test("App and routes register /cardio and /profile with GymPageBackdrop integrat
   assert.match(profileSrc, /GymPageBackdrop/);
 });
 
-test("SequentialWorkoutPlayer collapses secondary accordions on drill change and supports Fullscreen Focus Mode", () => {
+test("SequentialWorkoutPlayer collapses secondary details into More sheet and supports honest completion guard", () => {
   const playerSrc = fs.readFileSync(path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"), "utf8");
 
-  assert.match(playerSrc, /resetAccordionPanels/);
-  assert.match(playerSrc, /setShowEquipmentPanel\(false\)/);
-  assert.match(playerSrc, /setShowModificationsPanel\(false\)/);
-  assert.match(playerSrc, /setShowExtraInfoPanel\(false\)/);
-  assert.match(playerSrc, /Equipment/i);
-  assert.match(playerSrc, /Exercise Modifications/i);
-  assert.match(playerSrc, /Additional Coaching Information/i);
-  assert.match(playerSrc, /isFullscreenFocus/);
-  assert.match(playerSrc, /setIsFullscreenFocus/);
+  assert.match(playerSrc, /More/);
+  assert.match(playerSrc, /ExerciseInfoSheet/);
+  assert.match(playerSrc, /canCompleteWorkoutSession/);
+  assert.match(playerSrc, /handleMarkDoneAndAdvance/);
+  assert.match(playerSrc, /handleSkipExercise/);
 });
 
 test("ProgressTrackerView implements 8 real-data sections with zero hardcoded cardio_1 or meal_1 sample records", () => {
@@ -388,8 +382,7 @@ test("Challenges Hub enforces Reference (B) horizontal cards, official assets, s
   assert.match(heroSrc, /onPrimaryCta/);
   assert.match(heroSrc, /bg-gradient-to-t/);
 
-  assert.match(bottomNavSrc, /#E53935/);
-  assert.match(bottomNavSrc, /env\(safe-area-inset-bottom/);
+  assert.match(bottomNavSrc, /UnifiedBottomNav/);
   assert.match(navbarSrc, /Trophy/);
 
   assert.doesNotMatch(navbarSrc, /id:\s*"training-programs"/);
@@ -529,7 +522,6 @@ test("App redesign preserves /education showcase route, Video Auth loop, and pos
   assert.match(eduSrc, /export default function EducationView/);
 
   assert.match(homeSrc, /GET STARTED/);
-  assert.match(homeSrc, /Explore Education/);
   assert.match(homeSrc, /ALEXFITNESSHUB Store/);
   assert.match(homeSrc, /ALEXFITNESSHUB Printable PDF Journal/);
 

@@ -3152,7 +3152,7 @@
     },
     "community_posts/{postId}": {
       "schema": "GenericStateDocument",
-      "description": "Athlete community forum posts, multimedia, voice notes, and updates."
+      "description": "Athlete community social feed posts, multi-photo URLs, videos, voice notes, likes, comments, and challenge links."
     },
     "community_posts/{postId}/comments/{commentId}": {
       "schema": "GenericStateDocument",
@@ -3161,6 +3161,14 @@
     "community_posts/{postId}/likes/{userId}": {
       "schema": "GenericStateDocument",
       "description": "Deterministic post like markers preventing duplicates."
+    },
+    "users/{userId}/bookmarks/{postId}": {
+      "schema": "GenericStateDocument",
+      "description": "User saved/bookmarked community feed posts keyed deterministically by postId."
+    },
+    "post_bookmarks/{bookmarkId}": {
+      "schema": "GenericStateDocument",
+      "description": "Owner-scoped post bookmarks lookup collection."
     },
     "community_followers/{userId}/following/{targetUserId}": {
       "schema": "GenericStateDocument",

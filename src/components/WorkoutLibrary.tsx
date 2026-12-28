@@ -67,43 +67,43 @@ function isWithinOneEdit(s1: string, s2: string): boolean {
 }
 
 const BODY_PARTS_DETAILS = [
-  { name: "Chest", desc: "Build thick pectoralis major/minor fibers and front deltoid symmetry", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7G_JEDmUiLxTLVwV35owlnJssH_3TLx1qdCmEWF9WOZ4WfE9mFQL1ZpQ&s=10" },
-  { name: "Back", desc: "Sculpt deep latissimus dorsi, rhomboids, and lower columns", img: "https://learn.athleanx.com/wp-content/uploads/2021/10/BACK-MAIN-IMAGE.png" },
-  { name: "Shoulders", desc: "Construct capped lateral delts, anterior, and rear caps", img: "https://cdn.shopify.com/s/files/1/1633/7705/files/deltoid_heads_c9662be9-1fe0-43c3-9309-bcfcb236a967.jpg?v=1715956430" },
-  { name: "Biceps", desc: "Build peak biceps brachii and brachialis thickness", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0m2peHBvaIklaPS4z0R22PbhqMmrnv49_ZSXOaZFbfzH0VKoj3-57B-o&s=10" },
-  { name: "Triceps", desc: "Sculpt the horseshoe lateral, long, and medial heads", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQjnZVXqfoo_g--fjR6jinY5_bA1feE8MeVV3vPJB4MZc6S4hkkZ-lp5x0&s=10" },
-  { name: "Forearms", desc: "Improve brachioradialis thickness and grip leverage", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRXHGoIq_1LglFRcMfrPWpO6KKhY_FpLkJKa0ScHvXs7vNYdXe8ArsYK5s&s=10" },
-  { name: "Abs", desc: "Carve high-definition rectus abdominis pillars", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQNcTgUt_dx2r1LAzzhRHxlsuoUuOCA9vw0LO49qIs6BZsQgVS0mzDs21an&s=10" },
-  { name: "Obliques", desc: "Build strong rotators and transverse ab margins", img: "https://i.ytimg.com/vi/hv5GjEEgzX8/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLAE-ujsY12Gdg7oEHP5Nf-sha1YXw" },
-  { name: "Lower Back", desc: "Strengthen erector spinae and hip extension base", img: "https://learn.athleanx.com/wp-content/uploads/2020/09/AX_STRONG-LOW-BACK-1.jpg" },
-  { name: "Glutes", desc: "Maximize gluteus maximus, medius and power torque", img: "https://i.pinimg.com/236x/d0/39/8d/d0398d92f60f14a045675fbc5f2c16ac.jpg" },
-  { name: "Quadriceps", desc: "Build powerful tear-drop quads and rectus femoris", img: "https://i.ytimg.com/vi/IcEuzl1G_h8/maxresdefault.jpg" },
-  { name: "Hamstrings", desc: "Strengthen biceps femoris and leg flexion pull", img: "https://learn.athleanx.com/wp-content/uploads/2023/01/HAMSTRING-MAIN-IMAGE.jpg" },
-  { name: "Calves", desc: "Construct dense gastrocnemius and soleus fibers", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSNWPAzfvb7eI54eqoicfMkOe6l1wDXWn0B_6E0xikCLjIvE5glG1bNzhU&s=10" },
-  { name: "Hip Flexors", desc: "Release psoas restriction and enhance knee drives", img: "https://i.ytimg.com/vi/QBynP_VjzPM/maxresdefault.jpg" },
-  { name: "Neck", desc: "Reinforce cervical spine stabilizers and posture", img: "https://i.ytimg.com/vi/prjxXR87Kaw/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLACDTjoB2pFe3Qa90MXdkikCI_6eA" },
-  { name: "Full Body", desc: "Coordinate multiple kinetic columns for raw power", img: "https://learn.athleanx.com/wp-content/uploads/2022/12/FULL-BODY-WORKOUTS.jpg" }
+  { name: "Chest", desc: "Build thick pectoralis major/minor fibers and front deltoid symmetry", img: "/assets/programs/immortal-90-day.jpg" },
+  { name: "Back", desc: "Sculpt deep latissimus dorsi, rhomboids, and lower columns", img: "/assets/programs/hybrid-warrior-180.jpg" },
+  { name: "Shoulders", desc: "Construct capped lateral delts, anterior, and rear caps", img: "/images/hero-gym-facility.png" },
+  { name: "Biceps", desc: "Build peak biceps brachii and brachialis thickness", img: "/assets/programs/immortal-90-day.jpg" },
+  { name: "Triceps", desc: "Sculpt the horseshoe lateral, long, and medial heads", img: "/images/hero-athlete-shred.png" },
+  { name: "Forearms", desc: "Improve brachioradialis thickness and grip leverage", img: "/assets/programs/hybrid-warrior-180.jpg" },
+  { name: "Abs", desc: "Carve high-definition rectus abdominis pillars", img: "/images/belly-fat-shred-hero.png" },
+  { name: "Obliques", desc: "Build strong rotators and transverse ab margins", img: "/assets/programs/belly-fat-shred.jpg" },
+  { name: "Lower Back", desc: "Strengthen erector spinae and hip extension base", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Glutes", desc: "Maximize gluteus maximus, medius and power torque", img: "/assets/programs/women-confidence.jpg" },
+  { name: "Quadriceps", desc: "Build powerful tear-drop quads and rectus femoris", img: "/assets/programs/women-confidence.jpg" },
+  { name: "Hamstrings", desc: "Strengthen biceps femoris and leg flexion pull", img: "/assets/programs/hybrid-warrior-180.jpg" },
+  { name: "Calves", desc: "Construct dense gastrocnemius and soleus fibers", img: "/images/cardio-day.jpg" },
+  { name: "Hip Flexors", desc: "Release psoas restriction and enhance knee drives", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Neck", desc: "Reinforce cervical spine stabilizers and posture", img: "/images/hero-gym-facility.png" },
+  { name: "Full Body", desc: "Coordinate multiple kinetic columns for raw power", img: "/assets/programs/home-workout-180-day.jpg" }
 ];
 
 const CARDIO_DETAILS = [
-  { name: "Running", desc: "Develop steady aerobic thresholds and fat oxidation", img: "https://hips.hearstapps.com/hmg-prod/images/running-track-1667904802.jpg?crop=0.668xw:1.00xh;0.0714xw,0&resize=640:*" },
-  { name: "Walking", desc: "Low-impact metabolic triggers and active recovery", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSSgNmKiRm8Owf0UAcI_Sel_gU0wEMFbvTUtra4VFdQKIXTK1YCbIhJfmme&s=10" },
-  { name: "Jump Rope", desc: "Improve metabolic rate, foot coordination, and calf elasticity", img: "https://i.ytimg.com/vi/tNaoARG9E8w/maxresdefault.jpg" },
-  { name: "HIIT", desc: "Trigger high metabolic afterburn through anaerobic bursts", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0zUD-tf3S36BlF7nFuYHCgclj4PQ-wpdig15HDTW_XV9EttoCvPUM4E0&s=10" },
-  { name: "Cycling", desc: "Build quadricep endurance and clean cardiovascular pacing", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6Q-BNwu84Q-rX3x0RwkNV_RWz6TLRjNoMCmjAlKXWAHPJBhK9JqmKdnc&s=10" },
-  { name: "Swimming", desc: "Full-body resistance and total low-impact conditioning", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSvDM2k6ntlTRxWSfwZCuEao7zQKDjpbHHBJwehL30SlSpB1sOv-UCyCuY&s=10" },
-  { name: "Rowing", desc: "Coordinate upper-body pull with lower-body drive", img: "https://media.post.rvohealth.io/wp-content/uploads/2020/06/rowing-exercising-gym-732x549-thumbnail.jpg" },
-  { name: "Burpees", desc: "Maximum oxygen consumption and bodyweight power", img: "https://hips.hearstapps.com/hmg-prod/images/1b1e69f0-f99d-4000-be97-233661e7d98e.jpg?crop=0.527xw:0.935xh;0.467xw,0.0652xh&resize=640:*" },
-  { name: "Stair Climber", desc: "Build powerful glute pumps and intensive vertical calorie burn", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQKk35TCWepN9a9u1IPZbupLnwig0dzmNXQqt9eY70JRyAn_gJSBneGWx8&s=10" }
+  { name: "Running", desc: "Develop steady aerobic thresholds and fat oxidation", img: "/images/cardio-day.jpg" },
+  { name: "Walking", desc: "Low-impact metabolic triggers and active recovery", img: "/images/rest-day.jpg" },
+  { name: "Jump Rope", desc: "Improve metabolic rate, foot coordination, and calf elasticity", img: "/assets/programs/belly-fat-shred.jpg" },
+  { name: "HIIT", desc: "Trigger high metabolic afterburn through anaerobic bursts", img: "/images/belly-fat-shred-hero.png" },
+  { name: "Cycling", desc: "Build quadricep endurance and clean cardiovascular pacing", img: "/images/cardio-day.jpg" },
+  { name: "Swimming", desc: "Full-body resistance and total low-impact conditioning", img: "/assets/programs/programs-academy.jpg" },
+  { name: "Rowing", desc: "Coordinate upper-body pull with lower-body drive", img: "/assets/programs/hybrid-warrior-180.jpg" },
+  { name: "Burpees", desc: "Maximum oxygen consumption and bodyweight power", img: "/assets/programs/home-workout-180-day.jpg" },
+  { name: "Stair Climber", desc: "Build powerful glute pumps and intensive vertical calorie burn", img: "/images/cardio-day.jpg" }
 ];
 
 const MOBILITY_DETAILS = [
-  { name: "Stretching", desc: "Relieve muscular tension and increase range of motion", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTbGXYw4fSktg7EfylLVXilWmoS15o0_uz9BU011Q-6ajqoZOt5_-VL2Dpv&s=10" },
-  { name: "Warm Up", desc: "Lubricate joint capsules and raise muscle core temp", img: "https://fitnessprogramer.com/wp-content/uploads/2023/02/warm-up-exercises.png" },
-  { name: "Cool Down", desc: "Lower heart rate and initiate myofascial relaxation", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqkAF_2Yal3S0kMJRowXz5ynT2In65l0w29YgORF8ZJT2bZcbGZSl23nw&s=10" },
-  { name: "Yoga", desc: "Unify isometric breathing, balance, and spine flexibility", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTj1cth4Ohu4NFBekKyZNvagyEGLkOwiEfgBinyDRC1WZUag2fx-ZUhlW4&s=10" },
-  { name: "Pilates", desc: "Reinforce pelvic floor stability and deep spinal alignment", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmRsj7lk7aKAfaWaEuJwrjcNYdkX8JVN14NYlY0lZOCZrGLkjTfD6wrd65&s=10" },
-  { name: "Recovery", desc: "Regenerate soft tissue cells and reduce DOMS", img: "https://www.alcoholhelp.com/app/uploads/2017/11/Recovery-is-a-lifelong-process-featured.jpeg" }
+  { name: "Stretching", desc: "Relieve muscular tension and increase range of motion", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Warm Up", desc: "Lubricate joint capsules and raise muscle core temp", img: "/assets/programs/programs-academy.jpg" },
+  { name: "Cool Down", desc: "Lower heart rate and initiate myofascial relaxation", img: "/images/rest-day.jpg" },
+  { name: "Yoga", desc: "Unify isometric breathing, balance, and spine flexibility", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Pilates", desc: "Reinforce pelvic floor stability and deep spinal alignment", img: "/assets/programs/women-confidence.jpg" },
+  { name: "Recovery", desc: "Regenerate soft tissue cells and reduce DOMS", img: "/images/rest-day.jpg" }
 ];
 
 const getQueryTargetGroup = (q: string): string | null => {

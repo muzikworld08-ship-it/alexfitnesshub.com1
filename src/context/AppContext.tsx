@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { 
   signOut, 
   onAuthStateChanged,
@@ -519,19 +519,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? resolvedQueryView
         : resolveViewFromPath(pathname);
 
-    const isAuthEntryPath =
-      (pathname === "/" && !resolvedQueryView) ||
-      pathname === "/home" ||
+    const isExplicitAuthEntryPath =
       pathname === "/login" ||
       pathname === "/signin" ||
       pathname === "/signup" ||
-      pathname === "/register";
+      pathname === "/register" ||
+      pathname === "/auth";
 
-    if (!isAuthEntryPath && resolvedFromUrl !== "home") {
+    if (!isExplicitAuthEntryPath && resolvedFromUrl !== "home") {
       return resolvedFromUrl;
     }
 
-    // Returning signed-in user opening root or auth entry route goes directly to their dashboard / onboarding
+    // Returning signed-in user opening root, /home, or explicit auth route preserves Home Social Feed (or onboarding / attempted deep link)
     if (!isExplicitLogout) {
       const activeUid = localStorage.getItem("fit_active_uid");
       const lastUserStr = activeUid ? localStorage.getItem(`fit_user_${activeUid}`) : null;
@@ -540,13 +539,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(lastUserStr);
           if (parsed && parsed.uid) {
             const attempted = localStorage.getItem("fit_attempted_view");
-            if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register") {
+            if (attempted && attempted !== "home" && attempted !== "login" && attempted !== "signin" && attempted !== "signup" && attempted !== "register" && attempted !== "auth") {
               return resolveGuardedNavigation(attempted, parsed, { allowPaywallTab: true }).targetView;
             }
             if (doesUserNeedOnboarding(parsed, true)) {
               return "onboarding";
             }
-            return "progress-tracker";
+            return isExplicitAuthEntryPath ? "home" : resolvedFromUrl;
           }
         } catch (e) {}
       }
@@ -556,22 +555,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
 
   const setView = useCallback((nextView: string) => {
-    setViewInternal((prev) => {
-      if (prev !== nextView) {
-        safeScrollToTop();
-      }
-      return nextView;
-    });
+    setViewInternal(nextView);
   }, []);
 
   const replaceView = useCallback((nextView: string, direction: 1 | -1 = 1) => {
     markNextNavigationReplace(direction);
-    setViewInternal((prev) => {
-      if (prev !== nextView) {
-        safeScrollToTop();
-      }
-      return nextView;
-    });
+    setViewInternal(nextView);
   }, []);
 
   const goBack = useCallback(() => {
@@ -617,14 +606,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return null;
   });
 
+  const verifiedDbAdminUidRef = useRef<string | null>(null);
+
   const setUser = (profileOrFn: UserProfile | null | ((prev: UserProfile | null) => UserProfile | null)) => {
     const applyAdminOverride = (profile: UserProfile | null): UserProfile | null => {
       if (!profile) return null;
-      const isAdmin = isEmailAdmin(profile.email);
+      const isDbVerifiedAdmin = Boolean(profile.uid && verifiedDbAdminUidRef.current === profile.uid);
+      const isAdmin = isEmailAdmin(profile.email) || isDbVerifiedAdmin;
       const isPremium = isAdmin || checkIsUserPremium(profile);
       return {
         ...profile,
-        role: isAdmin ? "admin" : (profile.role === "admin" && !isAdmin ? "user" : (profile.role || "user")),
+        role: isAdmin ? "admin" : (profile.role === "admin" ? "user" : (profile.role || "user")),
         subscription: isPremium ? "premium" : "free",
         subscriptionStatus: isPremium ? "premium" : "free",
         isPremium: isPremium,
@@ -2154,8 +2146,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setUser(profile);
       setProfileLoaded(true);
 
-      const isEntryView =
-        currentView === "home" ||
+      const isExplicitAuthRoute =
         currentView === "login" ||
         currentView === "signin" ||
         currentView === "signup" ||
@@ -2164,11 +2155,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         !currentView;
 
       if (doesUserNeedOnboarding(profile, true)) {
-        if (isEntryView) {
+        if (isExplicitAuthRoute || currentView === "home") {
           replaceView("onboarding");
         }
-      } else if (isEntryView) {
-        replaceView(resolveAndConsumeAttemptedView(profile, "progress-tracker"));
+      } else if (isExplicitAuthRoute) {
+        replaceView(resolveAndConsumeAttemptedView(profile, "home"));
       }
 
       // Update admin analytics active users
@@ -2316,7 +2307,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               (docSnap) => {
                 if (docSnap.exists()) {
                   const snapData = docSnap.data() as UserProfile;
-                  const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
+                  const isDbAdminRole = snapData.role === "admin";
+                  if (isDbAdminRole) {
+                    verifiedDbAdminUidRef.current = firebaseUser.uid;
+                  }
+                  const isAdmin = isEmailAdmin(firebaseUser.email || undefined) || isDbAdminRole || verifiedDbAdminUidRef.current === firebaseUser.uid;
                   const hasActiveExpiry = snapData.subscriptionExpiry ? (new Date(snapData.subscriptionExpiry) > new Date()) : true;
                   const isPremium = isAdmin || ((snapData.subscriptionStatus === "premium" || snapData.subscription === "premium" || snapData.isPremium === true) && hasActiveExpiry);
 
@@ -2336,7 +2331,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                       uid: firebaseUser.uid,
                       email: firebaseUser.email || snapData.email || "",
                       displayName: snapData.displayName || prevUser?.displayName || firebaseUser.displayName || "Athlete",
-                      role: isAdmin ? "admin" : (snapData.role === "admin" && !isAdmin ? "user" : (snapData.role || "user")),
+                      role: isAdmin ? "admin" : "user",
                       subscription: isPremium ? "premium" : "free",
                       subscriptionStatus: isPremium ? "premium" : "free",
                       isPremium: isPremium,
@@ -2384,14 +2379,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (!isMockFirebase) {
             try {
               const userDocRef = doc(db, "users", firebaseUser.uid);
-              const userSnap: any = await Promise.race([
-                getDoc(userDocRef),
-                new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 3500))
+              const [userSnap, adminSnap]: any[] = await Promise.race([
+                Promise.all([
+                  getDoc(userDocRef),
+                  getDoc(doc(db, "admins", firebaseUser.uid)).catch(() => null),
+                ]),
+                new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Firestore profile read timeout")), 3500))
               ]);
               
               if (userSnap.exists()) {
                 const fetched = userSnap.data() as UserProfile;
-                const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
+                const hasDbAdmin = Boolean(adminSnap?.exists?.() || fetched.role === "admin");
+                if (hasDbAdmin) {
+                  verifiedDbAdminUidRef.current = firebaseUser.uid;
+                } else {
+                  verifiedDbAdminUidRef.current = null;
+                }
+                const isAdmin = isEmailAdmin(firebaseUser.email || undefined) || hasDbAdmin;
                 const hasActiveExpiry = fetched.subscriptionExpiry ? (new Date(fetched.subscriptionExpiry) > new Date()) : true;
                 const isPremium = isAdmin || ((fetched.subscriptionStatus === "premium" || fetched.subscription === "premium" || fetched.isPremium === true) && hasActiveExpiry);
                 const fetchedState = getOnboardingState(fetched, true);
@@ -2405,7 +2409,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   email: firebaseUser.email || fetched.email || "",
                   displayName: fetched.displayName || firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Athlete",
                   photoURL: firebaseUser.photoURL || fetched.photoURL,
-                  role: isAdmin ? "admin" : (fetched.role === "admin" && !isAdmin ? "user" : (fetched.role || "user")),
+                  role: isAdmin ? "admin" : "user",
                   subscription: isPremium ? "premium" : "free",
                   subscriptionStatus: isPremium ? "premium" : "free",
                   isPremium: isPremium,
@@ -2420,7 +2424,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   onboardingCompleted: resolvedCompleted
                 };
                 // Ensure authorized admin emails always have role: "admin" and admins/{uid} synced in Firestore
-                if (isAdmin && (firebaseUser.emailVerified || fetched.role === "admin")) {
+                if (isEmailAdmin(firebaseUser.email || undefined) && (firebaseUser.emailVerified || fetched.role === "admin")) {
                   if (fetched.role !== "admin") {
                     safeFirestoreSetDoc(userDocRef, {
                       role: "admin",
@@ -3979,6 +3983,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("fit_last_known_user");
     localStorage.removeItem("fit_attempted_view");
     clearFirebaseIdToken();
+    verifiedDbAdminUidRef.current = null;
     try {
       await signOutNative();
       if (auth) await signOut(auth);

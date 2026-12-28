@@ -8,10 +8,9 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  Legend
+  Tooltip
 } from "recharts";
-import { Droplets, Dumbbell, Flame, TrendingUp, Scale, Calendar, Eye, Activity } from "lucide-react";
+import { Droplets, Dumbbell, Flame, TrendingUp, Scale, Activity } from "lucide-react";
 import { ActivityLog, VitalsLog } from "../types";
 import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 
@@ -31,11 +30,7 @@ export default function ProgressTrendGraph({
   todayWaterGlasses = 0
 }: ProgressTrendGraphProps) {
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(7);
-  const [showWater, setShowWater] = useState(true);
-  const [showWorkouts, setShowWorkouts] = useState(true);
-  const [showCardio, setShowCardio] = useState(true);
-  const [showCalories, setShowCalories] = useState(true);
-  const [showWeight, setShowWeight] = useState(true);
+  const [activeMetric, setActiveMetric] = useState<"workouts" | "water" | "cardio" | "calories" | "weight">("workouts");
 
   // Generate date series for the selected range
   const chartData = useMemo(() => {
@@ -118,17 +113,20 @@ export default function ProgressTrendGraph({
   }, [timeRange, activityLogs, cardioLogs, vitalsLogs, userWeight, todayWaterGlasses]);
 
   // Aggregate summary metrics
-  const totalPeriodWorkouts = useMemo(() => {
-    return chartData.reduce((acc, curr) => acc + curr.workouts, 0);
-  }, [chartData]);
+  const totalPeriodWorkouts = useMemo(
+    () => chartData.reduce((acc, curr) => acc + curr.workouts, 0),
+    [chartData]
+  );
 
-  const totalPeriodCardioMinutes = useMemo(() => {
-    return chartData.reduce((acc, curr) => acc + curr.cardioMinutes, 0);
-  }, [chartData]);
+  const totalPeriodCardioMinutes = useMemo(
+    () => chartData.reduce((acc, curr) => acc + curr.cardioMinutes, 0),
+    [chartData]
+  );
 
-  const totalPeriodCardioKm = useMemo(() => {
-    return Number(chartData.reduce((acc, curr) => acc + curr.cardioKm, 0).toFixed(1));
-  }, [chartData]);
+  const totalPeriodCardioKm = useMemo(
+    () => Number(chartData.reduce((acc, curr) => acc + curr.cardioKm, 0).toFixed(1)),
+    [chartData]
+  );
 
   const avgPeriodWater = useMemo(() => {
     const loggedDays = chartData.filter(d => d.waterLiters > 0);
@@ -137,9 +135,10 @@ export default function ProgressTrendGraph({
     return (sum / loggedDays.length).toFixed(1);
   }, [chartData]);
 
-  const totalPeriodCalories = useMemo(() => {
-    return chartData.reduce((acc, curr) => acc + curr.calories, 0);
-  }, [chartData]);
+  const totalPeriodCalories = useMemo(
+    () => chartData.reduce((acc, curr) => acc + curr.calories, 0),
+    [chartData]
+  );
 
   const latestWeight =
     chartData[chartData.length - 1]?.weight ??
@@ -147,272 +146,177 @@ export default function ProgressTrendGraph({
       ? Number(userWeight.toFixed(1))
       : null);
 
+  const metricTabs: Array<{
+    id: "workouts" | "water" | "cardio" | "calories" | "weight";
+    label: string;
+    value: string;
+    unit: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: "workouts", label: "Workouts", value: String(totalPeriodWorkouts), unit: "logged", icon: Dumbbell },
+    { id: "water", label: "Water", value: avgPeriodWater, unit: "L/day", icon: Droplets },
+    { id: "cardio", label: "Cardio", value: `${totalPeriodCardioMinutes}`, unit: `min · ${totalPeriodCardioKm} km`, icon: Activity },
+    { id: "calories", label: "Calories", value: String(totalPeriodCalories), unit: "kcal", icon: Flame },
+    { id: "weight", label: "Weight", value: latestWeight !== null ? String(latestWeight) : "—", unit: latestWeight !== null ? "kg" : "not set", icon: Scale }
+  ];
+
+  const currentMetricMeta = metricTabs.find(m => m.id === activeMetric) || metricTabs[0];
+  const CurrentIcon = currentMetricMeta.icon;
+
   return (
-    <div className="bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] rounded-3xl p-5 sm:p-7 shadow-sm space-y-6 text-[#171717] dark:text-white">
-      {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-[#E5E5E5] dark:border-[#303030]">
+    <div className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-4 sm:p-6 shadow-sm space-y-5 text-[var(--fg)]">
+      {/* Header & Range */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#E11D48]/10 border border-[#E11D48]/25 text-[#E11D48] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#E10600]/10 text-[#E10600] flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white">
-              Visual Trend & Biometric Graph
+            <h3 className="text-base font-black uppercase tracking-tight text-[var(--fg)]">
+              Progress Trend
             </h3>
-            <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-              Daily hydration, workout frequency, caloric output, and body weight telemetry.
+            <p className="text-xs text-[var(--fg-muted)]">
+              One metric at a time for easy reading.
             </p>
           </div>
         </div>
 
-        {/* Time Range Filter */}
-        <div className="flex items-center gap-1.5 p-1 bg-[#F7F7F7] dark:bg-[#141414] rounded-2xl border border-[#E5E5E5] dark:border-[#303030] self-start md:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-[var(--surface-2)] rounded-xl border border-[var(--line)] self-start sm:self-auto">
           {([7, 14, 30] as const).map(days => (
             <button
               key={days}
               type="button"
               onClick={() => setTimeRange(days)}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
                 timeRange === days
-                  ? "bg-[#E11D48] text-white shadow-sm font-black"
-                  : "text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white"
+                  ? "bg-[#E10600] text-white"
+                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
               }`}
             >
-              {days} Days
+              {days}d
             </button>
           ))}
         </div>
       </div>
 
-      {/* 5 Mini Summary Metric Badges */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-blue-500/20 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400 block">Avg Water</span>
-            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{avgPeriodWater} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">L/d</span></span>
-          </div>
-          <Droplets className="w-5 h-5 text-blue-600 dark:text-sky-400 shrink-0" />
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E11D48]/20 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#E11D48] block">Workouts</span>
-            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{totalPeriodWorkouts} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">logged</span></span>
-          </div>
-          <Dumbbell className="w-5 h-5 text-[#E11D48] shrink-0" />
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-emerald-500/20 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 block">Cardio ({timeRange}d)</span>
-            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">
-              {totalPeriodCardioMinutes} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">m · {totalPeriodCardioKm} km</span>
-            </span>
-          </div>
-          <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-amber-500/25 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-[#D4AF37] block">Calories Burned</span>
-            <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{totalPeriodCalories} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kcal</span></span>
-          </div>
-          <Flame className="w-5 h-5 text-amber-600 dark:text-[#D4AF37] shrink-0" />
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-2 col-span-2 lg:col-span-1">
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#666666] dark:text-[#BDBDBD] block">Weight</span>
-            {latestWeight !== null ? (
-              <span className="text-xl font-black text-[#171717] dark:text-white tabular-nums">{latestWeight} <span className="text-xs font-medium text-[#666666] dark:text-[#BDBDBD]">kg</span></span>
-            ) : (
-              <span className="text-sm font-bold text-[#666666] dark:text-[#BDBDBD]">— <span className="text-[10px] font-normal">Add weight</span></span>
-            )}
-          </div>
-          <Scale className="w-5 h-5 text-[#666666] dark:text-[#BDBDBD] shrink-0" />
-        </div>
+      {/* Single Metric Selector */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {metricTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeMetric === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveMetric(tab.id)}
+              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 border transition cursor-pointer ${
+                active
+                  ? "bg-[#E10600] text-white border-[#E10600]"
+                  : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)] hover:border-[#E10600]/50"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Layer Visibility Toggles */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="text-xs font-semibold text-[#666666] dark:text-[#BDBDBD] mr-1">Series:</span>
-        <button
-          type="button"
-          onClick={() => setShowWater(!showWater)}
-          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWater
-              ? "bg-blue-600 text-white border-blue-500 shadow-sm"
-              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
-          }`}
-        >
-          <Droplets className="w-3.5 h-3.5" />
-          <span>Water (L)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowWorkouts(!showWorkouts)}
-          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWorkouts
-              ? "bg-[#E11D48] text-white border-[#E11D48] shadow-sm"
-              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
-          }`}
-        >
-          <Dumbbell className="w-3.5 h-3.5" />
-          <span>Workouts</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowCardio(!showCardio)}
-          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showCardio
-              ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
-              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
-          }`}
-        >
-          <Activity className="w-3.5 h-3.5" />
-          <span>Cardio (min)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowCalories(!showCalories)}
-          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showCalories
-              ? "bg-amber-600 text-white border-amber-500 shadow-sm"
-              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
-          }`}
-        >
-          <Flame className="w-3.5 h-3.5" />
-          <span>Calories</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowWeight(!showWeight)}
-          className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-            showWeight
-              ? "bg-[#D4AF37] text-black border-[#D4AF37] shadow-sm"
-              : "bg-[#F7F7F7] dark:bg-[#141414] text-[#666666] dark:text-[#BDBDBD] border-[#E5E5E5] dark:border-[#303030]"
-          }`}
-        >
-          <Scale className="w-3.5 h-3.5" />
-          <span>Weight (kg)</span>
-        </button>
+      {/* Active Single Metric Summary */}
+      <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] px-4 py-3 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+            {currentMetricMeta.label} · Last {timeRange} days
+          </p>
+          <p className="text-2xl font-black text-[var(--fg)] tabular-nums mt-0.5">
+            {currentMetricMeta.value}{" "}
+            <span className="text-xs font-semibold text-[var(--fg-muted)]">{currentMetricMeta.unit}</span>
+          </p>
+        </div>
+        <CurrentIcon className="w-6 h-6 text-[#E10600] shrink-0" />
       </div>
 
-      {/* Main Recharts Graph */}
-      <div className="h-72 sm:h-88 w-full pt-2">
+      {/* Single-Series Recharts Graph */}
+      <div className="h-64 w-full pt-1">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
             <defs>
-              <linearGradient id="colorWater" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.35} />
-                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.0} />
-              </linearGradient>
-              <linearGradient id="colorCalories" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0} />
+              <linearGradient id="colorBrandRed" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#E10600" stopOpacity={0.28} />
+                <stop offset="95%" stopColor="#E10600" stopOpacity={0.0} />
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" stroke="#27272A" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.2)" vertical={false} />
 
-            <XAxis 
-              dataKey="label" 
-              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
-              axisLine={{ stroke: "#3F3F46" }}
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: "#888888" }}
+              axisLine={false}
               tickLine={false}
             />
 
-            {/* Left Y Axis for Water (0-5 L) & Workouts (0-5) */}
-            <YAxis 
-              yAxisId="left" 
-              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
+            <YAxis
+              tick={{ fontSize: 11, fill: "#888888" }}
               axisLine={false}
               tickLine={false}
-              domain={[0, 5]}
-            />
-
-            {/* Right Y Axis for Calories & Weight */}
-            <YAxis 
-              yAxisId="right" 
-              orientation="right" 
-              tick={{ fontSize: 11, fill: "#A1A1AA" }} 
-              axisLine={false}
-              tickLine={false}
-              domain={["dataMin - 10", "dataMax + 100"]}
+              domain={activeMetric === "weight" ? ["dataMin - 2", "dataMax + 2"] : [0, "auto"]}
             />
 
             <Tooltip content={<CustomTooltip />} />
-            <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 12, paddingBottom: 10, color: "#E4E4E7" }} />
 
-            {/* 1. Water Intake Area */}
-            {showWater && (
+            {activeMetric === "workouts" && (
+              <Bar
+                dataKey="workouts"
+                name="Workouts"
+                fill="#E10600"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={32}
+              />
+            )}
+
+            {activeMetric === "water" && (
               <Area
-                yAxisId="left"
                 type="monotone"
                 dataKey="waterLiters"
-                name="Water Intake (L)"
-                stroke="#3B82F6"
+                name="Water (L)"
+                stroke="#E10600"
                 strokeWidth={2.5}
                 fillOpacity={1}
-                fill="url(#colorWater)"
+                fill="url(#colorBrandRed)"
               />
             )}
 
-            {/* 2. Workout Frequency Bar */}
-            {showWorkouts && (
+            {activeMetric === "cardio" && (
               <Bar
-                yAxisId="left"
-                dataKey="workouts"
-                name="Workouts Done"
-                fill="#E53935"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={28}
-              />
-            )}
-
-            {/* 3. Cardio Minutes Line */}
-            {showCardio && (
-              <Line
-                yAxisId="right"
-                type="monotone"
                 dataKey="cardioMinutes"
                 name="Cardio (min)"
-                stroke="#10B981"
-                strokeWidth={2.5}
-                dot={{ r: 3, fill: "#10B981" }}
-                activeDot={{ r: 5 }}
+                fill="#E10600"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={32}
               />
             )}
 
-            {/* 4. Calories Output Area/Line */}
-            {showCalories && (
-              <Line
-                yAxisId="right"
+            {activeMetric === "calories" && (
+              <Area
                 type="monotone"
                 dataKey="calories"
-                name="Calories Burned (kcal)"
-                stroke="#F59E0B"
-                strokeWidth={2}
-                dot={{ r: 3, fill: "#F59E0B" }}
-                activeDot={{ r: 5 }}
+                name="Calories (kcal)"
+                stroke="#E10600"
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill="url(#colorBrandRed)"
               />
             )}
 
-            {/* 5. Body Stats (Weight Trend) */}
-            {showWeight && latestWeight !== null && (
+            {activeMetric === "weight" && latestWeight !== null && (
               <Line
-                yAxisId="right"
                 type="monotone"
                 dataKey="weight"
-                name="Body Weight (kg)"
-                stroke="#D4AF37"
+                name="Weight (kg)"
+                stroke="#E10600"
                 strokeWidth={2.5}
-                strokeDasharray="4 4"
-                dot={{ r: 3, fill: "#D4AF37" }}
+                dot={{ r: 3.5, fill: "#E10600" }}
                 activeDot={{ r: 6 }}
               />
             )}

@@ -57,6 +57,8 @@ import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { triggerAppBack } from "../utils/backNavigation";
 import { FoodPhotoThumb } from "../utils/foodPhotos";
+import { dispatchDailyProgressUpdated, getUnifiedDailySnapshot } from "../utils/dailyProgressSourceOfTruth";
+import { LOCAL_NAIRA_MEALS, formatNaira, type LocalNairaMeal } from "../data/localNairaMeals";
 import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShell";
 import { SectionErrorBoundary } from "./ErrorBoundary";
 import PremiumPaywall from "./PremiumPaywall";
@@ -134,11 +136,11 @@ type NutritionSubTab =
   | "macros";
 
 const NUTRITION_NAV_ITEMS: ModuleNavItem[] = [
-  { id: "home", label: "Home", icon: Home, route: "/nutrition/home" },
+  { id: "home", label: "Today", icon: Utensils, route: "/nutrition/home" },
+  { id: "add", label: "Log", icon: PlusCircle, route: "/nutrition/home" },
   { id: "diary", label: "Diary", icon: BookOpen, route: "/nutrition/diary" },
-  { id: "add", label: "Log meal", icon: Plus, route: "/nutrition/home", isPrimaryAction: true },
-  { id: "charts", label: "Charts", icon: BarChart3, route: "/nutrition/charts" },
-  { id: "more", label: "More", icon: Menu, route: "/nutrition/more" }
+  { id: "more", label: "More", icon: Menu, route: "/nutrition/more" },
+  { id: "main-home", label: "Home", icon: Home, route: "/" }
 ];
 
 const NUTRITION_TAB_ORDER: Record<string, number> = {
@@ -286,7 +288,8 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     weightLogs,
     vitalsLogs,
     programProgress,
-    activeProgramId
+    activeProgramId,
+    updateWaterIntake
   } = useApp();
   const setView = propSetView || ctxSetView;
   const uid = user?.uid || auth?.currentUser?.uid || "guest";
@@ -309,7 +312,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         (NUTRITION_TAB_ORDER[next] ?? 0) >= (NUTRITION_TAB_ORDER[subTab] ?? 0) ? 1 : -1
       );
       setSubTab(next);
-      syncModuleRouteUrl(getNutritionRouteForTab(next), { view: "nutrition", nutritionTab: next });
+      syncModuleRouteUrl(getNutritionRouteForTab(next), { view: "nutrition", nutritionTab: next }, true);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "auto" });
       }
@@ -682,7 +685,16 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     };
   }, [activityLogs, activeProgramId, programProgress, dayTotals.exercises, user, userTimeZone, todayKey]);
 
-  const streakDays = useMemo(() => computeLoggingStreak(rangeEntries, todayKey), [rangeEntries, todayKey]);
+  const streakDays = useMemo(
+    () =>
+      getUnifiedDailySnapshot({
+        user,
+        activityLogs: activityLogs || [],
+        weightLogs: weightLogs || [],
+        nutritionEntries: rangeEntries
+      }).streakDays,
+    [user, activityLogs, weightLogs, rangeEntries]
+  );
 
   // 7-Day Week strip for Home
   const homeWeekDates = useMemo(() => {
@@ -878,6 +890,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     if (subTab === "diary") {
       setDiaryEntries((prev) => [saved.entry, ...prev]);
     }
+    dispatchDailyProgressUpdated();
     setIsSavingEntry(false);
     setShowFoodCameraFlow(false);
     setCapturedPhoto(null);
@@ -894,6 +907,10 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       waterMl: deltaGlasses * 250
     });
     setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (selectedDate === todayKey && updateWaterIntake) {
+      await updateWaterIntake(deltaGlasses * 250).catch(() => {});
+    }
+    dispatchDailyProgressUpdated();
     showToast(deltaGlasses > 0 ? `+${deltaGlasses * 250} ml water logged` : "Removed 250 ml glass");
   };
 
@@ -911,6 +928,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       notes: exerciseNotesInput.trim() || undefined
     });
     setRangeEntries((prev) => [saved.entry, ...prev]);
+    dispatchDailyProgressUpdated();
     setIsSavingEntry(false);
     setShowExerciseModal(false);
     setExerciseNameInput("");
@@ -944,6 +962,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     if (addWeightLogAction && user) {
       await addWeightLogAction(w).catch(() => {});
     }
+    dispatchDailyProgressUpdated();
     setIsSavingEntry(false);
     setShowWeightModal(false);
     setWeightNotesInput("");
@@ -1149,6 +1168,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     const res = await updateNutritionEntry(uid, editingEntry);
     setRangeEntries((prev) => prev.map((item) => (item.id === res.entry.id ? res.entry : item)));
     setDiaryEntries((prev) => prev.map((item) => (item.id === res.entry.id ? res.entry : item)));
+    dispatchDailyProgressUpdated();
     setIsSavingEntry(false);
     setEditingEntry(null);
     showToast("Entry updated");
@@ -1158,6 +1178,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     await deleteNutritionEntry(uid, entryId);
     setRangeEntries((prev) => prev.filter((item) => item.id !== entryId));
     setDiaryEntries((prev) => prev.filter((item) => item.id !== entryId));
+    dispatchDailyProgressUpdated();
     if (editingEntry?.id === entryId) setEditingEntry(null);
     showToast("Entry removed");
   };
@@ -1181,6 +1202,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     if (subTab === "diary") {
       setDiaryEntries((prev) => [saved.entry, ...prev]);
     }
+    dispatchDailyProgressUpdated();
     showToast(`Added "${saved.entry.mealName}" again to today`);
   };
 
@@ -1212,7 +1234,29 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     if (subTab === "diary") {
       setDiaryEntries((prev) => [saved.entry, ...prev]);
     }
+    dispatchDailyProgressUpdated();
     showToast(`Logged "${dish.name}"`);
+  };
+
+  const handleLogLocalNairaMeal = async (meal: LocalNairaMeal) => {
+    const priceLabel = formatNaira(meal.priceNaira);
+    const saved = await saveNutritionEntry(uid, {
+      type: "food",
+      date: selectedDate || todayKey,
+      mealSlot: meal.defaultSlot,
+      mealName: `${meal.name} (${priceLabel})`,
+      calories: meal.calories,
+      proteinG: meal.proteinG,
+      carbsG: meal.carbsG,
+      fatG: meal.fatG,
+      notes: `Local food · ${meal.serving} · ${priceLabel}`,
+    });
+    setRangeEntries((prev) => [saved.entry, ...prev]);
+    if (subTab === "diary") {
+      setDiaryEntries((prev) => [saved.entry, ...prev]);
+    }
+    dispatchDailyProgressUpdated();
+    showToast(`Logged ${meal.name} · ${priceLabel}`);
   };
 
   const handleDeleteSavedDish = async (dishId: string) => {
@@ -1649,6 +1693,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       fiberG: meal.fiber
     });
     setRangeEntries((prev) => [saved.entry, ...prev]);
+    dispatchDailyProgressUpdated();
     showToast(`Logged "${meal.name}" to ${meal.type}`);
   };
 
@@ -1708,13 +1753,14 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   }, [subTab]);
 
   const shellActiveId =
-    subTab === "home" || subTab === "diary" || subTab === "charts" ? subTab : "more";
+    subTab === "home" || subTab === "diary" ? subTab : "more";
 
   const isMoreChildTab =
     subTab === "recipes" ||
     subTab === "weight" ||
     subTab === "meals" ||
-    subTab === "macros";
+    subTab === "macros" ||
+    subTab === "charts";
 
   const weightEntries = useMemo(
     () =>
@@ -1725,6 +1771,10 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   );
 
   const handleModuleNavigate = (item: ModuleNavItem) => {
+    if (item.id === "main-home") {
+      setView("home");
+      return;
+    }
     if (item.id === "add") {
       if (!isPaidMember) {
         redirectToUpgradePricing("Food Logging", setView);
@@ -1745,11 +1795,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       navigateNutritionTab("home");
       return;
     }
-    if (setView) {
-      setView("home");
-    } else {
-      triggerAppBack();
-    }
+    triggerAppBack();
   };
 
   return (
@@ -2463,6 +2509,40 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 </div>
               )}
 
+              {/* One-Tap Local Foods (₦) */}
+              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-xs font-black uppercase tracking-wider text-[var(--fg-muted)]">
+                    Local Foods (₦)
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--fg-muted)]">
+                    Tap to log
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {LOCAL_NAIRA_MEALS.map((meal) => (
+                    <button
+                      key={meal.id}
+                      type="button"
+                      onClick={() => void handleLogLocalNairaMeal(meal)}
+                      className="min-h-[54px] rounded-xl bg-[var(--surface-2)] hover:border-[#E10600]/60 border border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer active:scale-[0.99]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[var(--fg)] leading-snug truncate">
+                          {meal.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
+                          {meal.serving} · {meal.calories} kcal · {meal.proteinG}g P
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-xs font-black text-[#E10600] tabular-nums">
+                        {formatNaira(meal.priceNaira)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Green On Track! Status Banner (Reference Image 1 Style) */}
               {hasCompleteProfile && (() => {
                 const isOver = dayTotals.netCalories > activeProfile.calorieTarget;
@@ -2526,6 +2606,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   notes: "Estimated via voice/text log"
                 }).then((saved) => {
                   setRangeEntries((prev) => [saved.entry, ...prev]);
+                  dispatchDailyProgressUpdated();
                   showToast("Meal logged (Estimated)");
                 });
               }}
@@ -3247,6 +3328,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   notes: "Logged via AI Coach"
                 });
                 setRangeEntries((prev) => [saved.entry, ...prev]);
+                dispatchDailyProgressUpdated();
                 showToast(`Logged "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
               }}
               onAddWater={async () => {
@@ -3276,6 +3358,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   notes: "Estimated healthy meal idea"
                 }).then((saved) => {
                   setRangeEntries((prev) => [saved.entry, ...prev]);
+                  dispatchDailyProgressUpdated();
                   showToast("Meal logged (Estimated)");
                 });
               }}
@@ -3331,6 +3414,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   subtitle: `${activeProfile.calorieTarget} kcal · P ${activeProfile.proteinTargetG}g · C ${activeProfile.carbsTargetG}g · F ${activeProfile.fatTargetG}g`,
                   Icon: Target,
                   onClick: () => openTargetsModal()
+                },
+                {
+                  id: "charts",
+                  title: "Nutrition Charts",
+                  subtitle: "Calories, macros and progress trends",
+                  Icon: BarChart3,
+                  onClick: () => navigateNutritionTab("charts")
                 },
                 {
                   id: "meals",
@@ -3647,6 +3737,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             notes: "Scanned via Open Food Facts barcode lookup"
           }).then((saved) => {
             setRangeEntries((prev) => [saved.entry, ...prev]);
+            dispatchDailyProgressUpdated();
             showToast("Scanned food added to diary");
           });
         }}

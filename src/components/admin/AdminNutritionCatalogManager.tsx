@@ -14,12 +14,14 @@ import {
   RefreshCw,
   Save,
   Search,
+  Star,
   Trash2,
   Upload,
   Utensils,
   X,
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import AdminMealDbImportPanel from "./AdminMealDbImportPanel";
 import {
   deleteAdminDailyMeal,
   deleteAdminRecipe,
@@ -33,6 +35,7 @@ import {
   saveAdminRecipe,
   slugifyCatalogId,
   toggleAdminDailyMealPublished,
+  toggleAdminRecipeFeatured,
   toggleAdminRecipePublished,
   uploadNutritionPhoto,
   type AdminDailyMealDoc,
@@ -43,7 +46,7 @@ import {
   type RecipeIngredient,
 } from "../../services/nutritionCatalogService";
 
-type ManagerTab = "recipes" | "daily_meals";
+type ManagerTab = "recipes" | "daily_meals" | "mealdb";
 type StatusFilter = "all" | "published" | "draft";
 
 interface RecipeDraft {
@@ -636,6 +639,24 @@ export const AdminNutritionCatalogManager: React.FC = () => {
     }
   };
 
+  const handleToggleRecipeFeatured = async (r: AdminRecipeDoc) => {
+    setBusyId(r.id);
+    setFeedback(null);
+    const next = !r.featured;
+    try {
+      await toggleAdminRecipeFeatured(r.id, next);
+      setRecipes((prev) => prev.map((x) => (x.id === r.id ? { ...x, featured: next } : x)));
+      setFeedback({
+        type: "success",
+        text: `"${r.title}" ${next ? "marked as featured" : "removed from featured"}.`,
+      });
+    } catch (err: any) {
+      setFeedback({ type: "error", text: err?.message || "Could not update featured status." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleToggleMealPublish = async (m: AdminDailyMealDoc) => {
     setBusyId(m.id);
     setFeedback(null);
@@ -719,7 +740,7 @@ export const AdminNutritionCatalogManager: React.FC = () => {
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
             </button>
-            {!isEditing && (
+            {!isEditing && activeTab !== "mealdb" && (
               <button
                 type="button"
                 onClick={() => {
@@ -775,6 +796,23 @@ export const AdminNutritionCatalogManager: React.FC = () => {
           >
             <Utensils className="w-3.5 h-3.5" />
             Daily Meals ({meals.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("mealdb");
+              setRecipeDraft(null);
+              setMealDraft(null);
+              setConfirmDeleteId(null);
+            }}
+            className={`h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 border cursor-pointer ${
+              activeTab === "mealdb"
+                ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
+            }`}
+          >
+            <Search className="w-3.5 h-3.5" />
+            TheMealDB Import
           </button>
         </div>
 
@@ -1297,8 +1335,19 @@ export const AdminNutritionCatalogManager: React.FC = () => {
         </form>
       )}
 
+      {/* THEMEALDB IMPORT PANEL */}
+      {!isEditing && activeTab === "mealdb" && user?.uid && (
+        <AdminMealDbImportPanel
+          adminUid={user.uid}
+          existingRecipes={recipes}
+          onImported={(saved) => {
+            setRecipes((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)]);
+          }}
+        />
+      )}
+
       {/* LIST VIEW */}
-      {!isEditing && (
+      {!isEditing && activeTab !== "mealdb" && (
         <div className="rounded-3xl bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
@@ -1374,14 +1423,35 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                         >
                           {r.published ? "Published" : "Draft"}
                         </span>
+                        {r.source === "themealdb" && (
+                          <>
+                            <span>·</span>
+                            <span className="font-bold text-[#E10600]">TheMealDB</span>
+                          </>
+                        )}
                       </div>
                       <h5 className="text-sm font-bold text-[var(--fg)] truncate">{r.title}</h5>
                       <p className="text-xs text-[var(--fg-muted)] tabular-nums">
-                        {r.calories} kcal · P {r.proteinG}g · C {r.carbsG}g · F {r.fatG}g
-                        {r.fiberG > 0 ? ` · Fiber ${r.fiberG}g` : ""}
+                        {r.calories > 0 || r.proteinG > 0
+                          ? `${r.calories} kcal · P ${r.proteinG}g · C ${r.carbsG}g · F ${r.fatG}g${r.fiberG > 0 ? ` · Fiber ${r.fiberG}g` : ""}`
+                          : "Nutrition not set (edit to add verified macros)"}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void handleToggleRecipeFeatured(r)}
+                        title={r.featured ? "Remove featured" : "Feature recipe"}
+                        aria-label={r.featured ? `Unfeature ${r.title}` : `Feature ${r.title}`}
+                        className={`h-9 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          r.featured
+                            ? "bg-amber-500/15 border-amber-500/50 text-amber-500"
+                            : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg-muted)]"
+                        }`}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${r.featured ? "fill-amber-500" : ""}`} />
+                      </button>
                       <button
                         type="button"
                         disabled={busyId === r.id}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useApp } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import { 
   Award, BookOpen, Brain, CheckCircle2, ChevronRight, Clock, Coffee, 
@@ -827,8 +828,8 @@ export default function LifestyleFitnessAcademy() {
         enrolled={Boolean(programProgress?.lifestyle_academy?.enrolled || totalTasksCompleted > 0)}
         currentDay={programProgress?.lifestyle_academy?.currentDay || 1}
         progressPercent={calculatedProgressPercentage}
-        onBackToChallenges={() => setView("home")}
-        backLabel="Back to Home"
+        onBackToChallenges={() => triggerAppBack()}
+        backLabel="Back"
         onPrimaryCta={() => {
           if (activeChallenge) {
             setActiveTab("workout");
@@ -1281,7 +1282,12 @@ export default function LifestyleFitnessAcademy() {
                         tip: stretch.benefits
                       })
                     )}
-                    onCompleteWorkout={() => toggleCheck(`c${activeChallenge.id}_stretching_complete`)}
+                    onCompleteWorkout={(meta) => {
+                      if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                        return;
+                      }
+                      toggleCheck(`c${activeChallenge.id}_stretching_complete`);
+                    }}
                     completeWorkoutLabel="Mark Stretching Done"
                     isWorkoutCompleted={!!progress[`c${activeChallenge.id}_stretching_complete`]}
                   />
@@ -1563,7 +1569,10 @@ export default function LifestyleFitnessAcademy() {
                                     caloriesBurned={350}
                                     exercisesCompletedCount={playerExercises.length}
                                     streakCount={Math.max(1, streak)}
-                                    onCompleteWorkout={() => {
+                                    onCompleteWorkout={(meta) => {
+                                      if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                                        return;
+                                      }
                                       setIsWorkoutExecutionMode(false);
                                       toggleCheck(`c${activeChallenge.id}_workout_complete`, true);
                                     }}

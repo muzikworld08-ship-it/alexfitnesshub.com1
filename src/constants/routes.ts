@@ -25,12 +25,21 @@ export type AppView =
   | "weight-trajectory"
   | "dashboard"
   | "progress-tracker"
+  | "tracker"
+  | "activity-tracker"
   | "belly-fat-shred"
   | "women-confidence"
   | "home-workout-challenge"
+  | "180-day-challenge"
+  | "home-challenge"
   | "posture-vitality"
+  | "posture-challenge"
   | "lifestyle-academy"
   | "hybrid-warrior-180"
+  | "hybrid-warrior"
+  | "challenge-engine"
+  | "workout-engine"
+  | "admin-challenge-engine"
   | "pricing"
   | "store"
   | "product-detail"
@@ -44,16 +53,21 @@ export type AppView =
   | "signin"
   | "signup"
   | "register"
+  | "auth"
   | "admin"
   | "payment-success"
   | "bmiCalculator"
+  | "calculator"
   | "success-stories"
   | "settings"
+  | "preferences"
   | "cardio"
   | "strength"
   | "profile"
+  | "account"
   | "free-workout"
-  | "install";
+  | "install"
+  | "not-found";
 
 /**
  * 1:1 Canonical View -> Path mapping
@@ -72,6 +86,15 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   challenges: "/challenges",
   "training-hub": "/training-hub",
   "immortal-90": "/immortal-90",
+  "immortal_90": "/immortal-90",
+  "90-day-immortal": "/immortal-90",
+  "90_day_immortal": "/immortal-90",
+  "immortal-challenge": "/immortal-90",
+  "flagship-90": "/immortal-90",
+  immortal: "/immortal-90",
+  "challenge-engine": "/challenge-engine",
+  "workout-engine": "/workout-engine",
+  "admin-challenge-engine": "/admin-challenge-engine",
   "custom-program": "/program-detail",
   "free-workout": "/free-workout",
   community: "/community",
@@ -82,34 +105,64 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
   "weight-trajectory": "/weight-trajectory",
   dashboard: "/dashboard",
   "progress-tracker": "/progress-tracker",
+  tracker: "/progress-tracker",
+  "activity-tracker": "/progress-tracker",
   "belly-fat-shred": "/belly-fat-shred",
   "women-confidence": "/women-confidence",
   "home-workout-challenge": "/home-workout-challenge",
+  "180-day-challenge": "/home-workout-challenge",
+  "home-challenge": "/home-workout-challenge",
   "posture-vitality": "/posture-vitality",
+  "posture_vitality": "/posture-vitality",
+  "posture-challenge": "/posture-vitality",
+  "posture-correction": "/posture-vitality",
+  posture: "/posture-vitality",
   "lifestyle-academy": "/lifestyle-academy",
   "hybrid-warrior-180": "/hybrid-warrior-180",
+  "hybrid_warrior_180": "/hybrid-warrior-180",
+  "hybrid-warrior": "/hybrid-warrior-180",
   pricing: "/pricing",
   store: "/store",
   "product-detail": "/product-detail",
   "printable-pdfs": "/printable-pdfs",
+  printable: "/printable-pdfs",
+  printables: "/printable-pdfs",
+  pdf: "/printable-pdfs",
+  pdfs: "/printable-pdfs",
+  journals: "/printable-pdfs",
   "printable-pdf-detail": "/printable-pdf-detail",
   "printable-pdf-success": "/printable-pdfs/success",
+  "printable-pdfs/success": "/printable-pdfs/success",
   "my-digital-products": "/my-digital-products",
+  "digital-products": "/my-digital-products",
+  "my-pdfs": "/my-digital-products",
   onboarding: "/onboarding",
   start: "/start/1",
   login: "/login",
   signin: "/login",
   signup: "/login",
   register: "/login",
+  auth: "/login",
   admin: "/admin",
   "payment-success": "/payment/success",
   bmiCalculator: "/body-stats-calculator",
+  calculator: "/body-stats-calculator",
+  "body-calculator": "/body-stats-calculator",
+  "macro-calculator": "/body-stats-calculator",
+  "body-stats": "/body-stats-calculator",
+  "body-stats-calculator": "/body-stats-calculator",
+  "bmi-calculator": "/body-stats-calculator",
+  assessment: "/body-stats-calculator",
+  "physique-assessment": "/body-stats-calculator",
   "success-stories": "/success-stories",
   settings: "/settings",
+  preferences: "/settings",
   cardio: "/cardio",
   strength: "/strength",
   profile: "/profile",
-  install: "/install"
+  account: "/profile",
+  install: "/install",
+  "not-found": "/404"
 };
 
 /**
@@ -118,6 +171,10 @@ export const VIEW_TO_PATH_MAP: Record<string, string> = {
  */
 export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/": "home",
+  "/home": "home",
+  "/index.html": "home",
+  "/404": "not-found",
+  "/not-found": "not-found",
   "/education": "education",
   "/payment/success": "payment-success",
   "/payment-success": "payment-success",
@@ -143,13 +200,17 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/immortal-90": "immortal-90",
   "/immortal_90": "immortal-90",
   "/90-day-immortal": "immortal-90",
+  "/90_day_immortal": "immortal-90",
+  "/immortal-challenge": "immortal-90",
+  "/flagship-90": "immortal-90",
   "/premium/immortal": "immortal-90",
   "/premium/immortal-90": "immortal-90",
   "/program-detail": "custom-program",
   "/free-workout": "free-workout",
-  "/challenge-engine": "immortal-90",
-  "/premium/challenge-engine": "immortal-90",
-  "/workout-engine": "immortal-90",
+  "/challenge-engine": "challenge-engine",
+  "/premium/challenge-engine": "challenge-engine",
+  "/workout-engine": "workout-engine",
+  "/admin-challenge-engine": "admin-challenge-engine",
   "/community": "community",
   "/premium/community": "community",
   "/weekly-reports": "weekly-reports",
@@ -213,10 +274,13 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/signin": "login",
   "/signup": "login",
   "/register": "login",
+  "/auth": "login",
   "/admin": "admin",
   "/premium/admin": "admin",
   "/bmi-calculator": "bmiCalculator",
   "/bmiCalculator": "bmiCalculator",
+  "/calculator": "bmiCalculator",
+  "/body-calculator": "bmiCalculator",
   "/body-stats": "bmiCalculator",
   "/body-stats-calculator": "bmiCalculator",
   "/macro-calculator": "bmiCalculator",
@@ -233,9 +297,19 @@ export const PATH_TO_VIEW_MAP: Record<string, string> = {
   "/install": "install"
 };
 
+export const VALID_APP_VIEWS = new Set<string>([
+  ...Object.keys(VIEW_TO_PATH_MAP),
+  ...Object.values(PATH_TO_VIEW_MAP)
+]);
+
+export function isKnownView(view?: string | null): boolean {
+  const normalized = String(view || "").trim();
+  if (!normalized) return false;
+  return VALID_APP_VIEWS.has(normalized);
+}
+
 /**
  * Views rendered inside the standalone full-page ModuleShell frame.
- * Phase 2 opts in "challenges" (Workouts module); Phase 7 opts in "cardio"; Phase 8 opts in "nutrition".
  */
 export const MODULE_SHELL_VIEWS = new Set<string>(["challenges", "training-hub", "cardio", "nutrition"]);
 
@@ -266,10 +340,11 @@ export function isModuleSubRoutePath(pathname: string): boolean {
  * Used on initial app mount and browser history events across all devices.
  */
 export function resolveViewFromPath(pathname: string): string {
-  // Normalize trailing slash (except root '/')
-  const normalized = pathname.length > 1 && pathname.endsWith("/")
-    ? pathname.slice(0, -1)
-    : pathname;
+  const raw = String(pathname || "/").trim() || "/";
+  const cleanPath = raw.split("?")[0].split("#")[0] || "/";
+  const normalized = cleanPath.length > 1 && cleanPath.endsWith("/")
+    ? cleanPath.slice(0, -1)
+    : cleanPath;
 
   if (PATH_TO_VIEW_MAP[normalized]) {
     return PATH_TO_VIEW_MAP[normalized];
@@ -289,6 +364,5 @@ export function resolveViewFromPath(pathname: string): string {
     return "start";
   }
 
-  // Fallback: Default to "home" view
-  return "home";
+  return "not-found";
 }

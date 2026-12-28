@@ -157,21 +157,19 @@ export function sanitizeAiChallengePlanForFirestore(
     rawPlan.status === "approved" ||
     rawPlan.status === "rejected"
       ? rawPlan.status
-      : hasInjuries
-      ? "awaiting_review"
       : "approved";
 
   if (isMemberWrite) {
-    // Members can never self-approve injury-flagged or previously rejected plans
-    if (hasInjuries || options?.previousStatus === "rejected") {
+    // Auto-approve generated workouts immediately unless an admin explicitly rejected the plan
+    if (options?.previousStatus === "rejected") {
       status = "awaiting_review";
-    } else if (status === "draft" || status === "rejected") {
-      status = "awaiting_review";
+    } else if (status === "draft" || status === "awaiting_review" || status === "rejected") {
+      status = "approved";
     }
   }
 
   const published = isMemberWrite
-    ? !hasInjuries && status === "approved"
+    ? status === "approved"
     : Boolean(rawPlan.published);
 
   const days = (Array.isArray(rawPlan.days) ? rawPlan.days : [])

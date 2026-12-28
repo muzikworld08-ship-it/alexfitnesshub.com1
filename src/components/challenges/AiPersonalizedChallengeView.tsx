@@ -482,9 +482,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
         setGenerationComplete(false);
         setShowSetupModal(false);
         setStatusNotice(
-          savedPlan.status === "awaiting_review"
-            ? `Week ${weekNum} adapted (v${savedPlan.version || 2}) and routed for coach review.`
-            : `Week ${weekNum} adapted (v${savedPlan.version || 2}). Completed sessions were preserved.`
+          `Week ${weekNum} adapted (v${savedPlan.version || 2}) and ready right away. Completed sessions were preserved.`
         );
         return;
       }
@@ -534,9 +532,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
       }
 
       setStatusNotice(
-        savedPlan.status === "awaiting_review"
-          ? `Week ${weekNum} saved and sent for coach review because injury/review rules apply.`
-          : `Week ${weekNum} personalized with verified exercises and real GIF demos.`
+        `Week ${weekNum} personalized with verified exercises and ready to train now.`
       );
     } catch (err: any) {
       setGenerationComplete(false);
@@ -633,6 +629,10 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
   ) => {
     if (!user?.uid) {
       setView("login");
+      return;
+    }
+    if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+      setLoadError("Complete at least one exercise before finishing this workout.");
       return;
     }
     setLoadError(null);

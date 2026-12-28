@@ -36,7 +36,7 @@ import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { useApp } from "../context/AppContext";
 import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShell";
 import { setCardioLiveActive } from "../utils/workoutFocusSignal";
-import { registerOverlayBackHandler } from "../utils/backNavigation";
+import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { formatAthleteHandle } from "../utils/username";
 import { isCapacitorNative } from "../platform/apiClient";
 import {
@@ -119,11 +119,11 @@ type CardioSectionId =
   | "community";
 
 const CARDIO_NAV_ITEMS: ModuleNavItem[] = [
-  { id: "home", label: "Home", icon: Home, route: "/cardio/home" },
+  { id: "home", label: "Track", icon: Footprints, route: "/cardio/home" },
   { id: "maps", label: "Maps", icon: MapIcon, route: "/cardio/maps" },
-  { id: "workout", label: "Workout", icon: Footprints, route: "/cardio/workout" },
-  { id: "groups", label: "Groups", icon: Users, route: "/cardio/groups" },
-  { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" }
+  { id: "workout", label: "Intervals", icon: Timer, route: "/cardio/workout" },
+  { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" },
+  { id: "main-home", label: "Home", icon: Home, route: "/" }
 ];
 
 const CARDIO_TAB_ORDER: Record<CardioTabId, number> = {
@@ -231,17 +231,25 @@ export default function CardioView({ setView }: CardioViewProps) {
 
   const handleCardioTabNavigate = useCallback(
     (item: ModuleNavItem) => {
+      if (item.id === "main-home") {
+        if (setView) {
+          setView("home");
+        } else {
+          triggerAppBack();
+        }
+        return;
+      }
       const nextTab = item.id as CardioTabId;
       if (nextTab === activeTab && activeSection === "main") return;
       setSlideDir(CARDIO_TAB_ORDER[nextTab] >= CARDIO_TAB_ORDER[activeTab] ? 1 : -1);
       setActiveTab(nextTab);
       setActiveSection("main");
-      syncModuleRouteUrl(item.route, { view: "cardio", cardioTab: nextTab });
+      syncModuleRouteUrl(item.route, { view: "cardio", cardioTab: nextTab }, true);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "auto" });
       }
     },
-    [activeTab, activeSection]
+    [activeTab, activeSection, setView]
   );
 
   const switchCardioTab = useCallback(
@@ -836,11 +844,6 @@ export default function CardioView({ setView }: CardioViewProps) {
     [activities, mapActivities, selectedMapActivityId]
   );
 
-  const hasMapboxKey = Boolean(
-    typeof import.meta !== "undefined" &&
-      String((import.meta as any).env?.VITE_MAPBOX_TOKEN || "").trim()
-  );
-
   const handleBackToMainSite = () => {
     if (activeSection !== "main") {
       setActiveSection("main");
@@ -850,11 +853,7 @@ export default function CardioView({ setView }: CardioViewProps) {
       switchCardioTab("home");
       return;
     }
-    if (setView) {
-      setView("home");
-    } else if (typeof window !== "undefined") {
-      window.history.back();
-    }
+    triggerAppBack();
   };
 
   return (
@@ -1198,9 +1197,7 @@ export default function CardioView({ setView }: CardioViewProps) {
                     Route Map
                   </h2>
                   <p className="text-xs text-[var(--fg-muted)]">
-                    {hasMapboxKey
-                      ? "Mapbox map tiles active"
-                      : "Using free OpenStreetMap tiles (no paid map key configured)"}
+                    Saved outdoor routes and recorded GPS tracks
                   </p>
                 </div>
                 {mapActivities.length > 0 && (
@@ -1247,24 +1244,6 @@ export default function CardioView({ setView }: CardioViewProps) {
                   </button>
                 </div>
               )}
-            </section>
-
-            {/* Honest capability checklist */}
-            <section className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-2.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
-                What Requires Extra Setup
-              </h3>
-              <ul className="space-y-1.5 text-xs text-[var(--fg-muted)] list-disc pl-4 leading-relaxed">
-                <li>
-                  <strong className="text-[var(--fg)]">Premium map styles &amp; route planning:</strong> require a paid map provider key (such as Mapbox) configured in server/build environment settings.
-                </li>
-                <li>
-                  <strong className="text-[var(--fg)]">Lock-screen / background GPS tracking:</strong> works best in the native mobile app rather than a mobile browser tab.
-                </li>
-                <li>
-                  <strong className="text-[var(--fg)]">Curated city routes &amp; cardio programmes:</strong> appear once published by the admin team.
-                </li>
-              </ul>
             </section>
           </div>
         )}

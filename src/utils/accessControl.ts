@@ -1,3 +1,4 @@
+import { isKnownView } from "../constants/routes";
 import type { UserProfile } from "../types";
 import { safeStorageGet, safeStorageRemove, safeStorageSet } from "./iosCompat";
 import { getOnboardingState, hasSavedBodyStats } from "../services/onboardingService";
@@ -86,7 +87,8 @@ export const GUEST_ALLOWED_VIEWS = new Set([
   "printable-pdfs/success",
   "payment-success",
   "start",
-  "install"
+  "install",
+  "not-found"
 ]);
 
 /**
@@ -180,6 +182,16 @@ export function resolveGuardedNavigation(
 ): GuardDecision {
   const view = String(rawTargetView || "home").trim() || "home";
   const allowPaywallTab = options?.allowPaywallTab !== false;
+
+  if (!isKnownView(view)) {
+    return {
+      allowed: true,
+      targetView: "not-found",
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
 
   if (!user) {
     if (GUEST_ALLOWED_VIEWS.has(view)) {
@@ -309,7 +321,7 @@ export function getPostOnboardingDestination(user?: UserProfile | null): "nutrit
  */
 export function resolveAndConsumeAttemptedView(
   user?: UserProfile | null,
-  fallbackView: string = "progress-tracker"
+  fallbackView: string = "home"
 ): string {
   const attempted = safeStorageGet("fit_attempted_view");
   if (

@@ -1,17 +1,6 @@
 import { PopupTestimonial } from "../types";
 
-const avatars = [
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTbv7dbp1xaqXptNuIdnvyAlAa4Ghxn5S6Yb7dKMI0ZBGqvJJ8nhMp35Qc&s=10",
-  "https://pbs.twimg.com/profile_images/862000116735123457/N5CkQiGv_400x400.jpg",
-  "https://a.espncdn.com/combiner/i?img=/i/headshots/college-football/players/full/4613092.png&w=350&h=254",
-  "https://i1.rgstatic.net/ii/profile.image/11431281109872796-1672236831800_Q512/Favour-Emma-Nwachukwu.jpg",
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScxqAzqffVEFtsxEK2Cx1kVcvvy1yPUeaRjjPjUwpUm2UsgjQeKdhQS_sJ&s=10",
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQsWxk7YinaSJ9usrsKCbOTGOBSCP2FAN3ou2gbCZMWst0vyOUQ1e9__iV4&s=10",
-  "https://www.yabaleftonline.ng/wp-content/uploads/2024/01/Snapinsta.app_400456607_164516990082004_6231539450463807812_n_1080.jpg",
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQJwFfej-X2cS0tK07I0_Was47JqlngCKYL-8fZSUWsT-2VBgp3lqmg-cc&s=10",
-  "https://assets.isu.pub/document-structure/240521051656-6085c9d9379308e66d0e640aa870be95/v1/650642a7e4c9e206e2fde0bb8ea248ef.jpeg",
-  "https://i.audiomack.com/ijeoma-ukpabi-japhet/033d485317.webp"
-];
+const avatars = ["", "", "", "", "", "", "", "", "", ""];
 
 export const samplePopupTestimonials: PopupTestimonial[] = [
   {

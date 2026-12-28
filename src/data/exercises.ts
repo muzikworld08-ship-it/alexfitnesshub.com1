@@ -287,7 +287,7 @@ export const PROGRAMS: Program[] = [
     duration: "90 Days",
     difficulty: "Advanced",
     searchTags: ["immortal", "hypertrophy", "muscle building", "chest", "back", "legs"],
-    imageUrl: "https://learn.athleanx.com/wp-content/uploads/2021/10/BACK-MAIN-IMAGE.png",
+    imageUrl: "/assets/programs/immortal-90-day.jpg",
     isPremium: true,
     schedule: [
       { day: "Day 1", focus: "Monday: Push (Chest, shoulders and triceps)", exercises: ["Barbell Flat Bench Press", "Incline Dumbbell Bench Press", "Incline Barbell Bench Press", "Dumbbell Overhead Shoulder Press", "Standing Dumbbell Lateral Raises"] },
@@ -307,7 +307,7 @@ export const PROGRAMS: Program[] = [
     duration: "180 Days",
     difficulty: "Intermediate",
     searchTags: ["women", "glutes", "confidence", "toning", "curves", "sculpt"],
-    imageUrl: "https://i.pinimg.com/236x/d0/39/8d/d0398d92f60f14a045675fbc5f2c16ac.jpg",
+    imageUrl: "/assets/programs/women-confidence.jpg",
     isPremium: true,
     schedule: [
       { day: "Day 1", focus: "Monday: Glutes + Hamstrings", exercises: ["Supine Kinetic Glute Bridges", "Bodyweight Dynamic Walking Lunges", "Bodyweight Deep Air Squats", "Bodyweight Bulgarian Split Squats", "Supine Figure-4 Glute Stretch"] },
@@ -327,7 +327,7 @@ export const PROGRAMS: Program[] = [
     duration: "140 Days",
     difficulty: "Beginner",
     searchTags: ["belly fat", "shred", "core", "abs", "fat loss", "cardio"],
-    imageUrl: "https://i.ytimg.com/vi/T2de9yQv-yc/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLDXYdVILMIN7nnFzJLRsAXDN7vQXQ",
+    imageUrl: "/assets/programs/belly-fat-shred.jpg",
     isPremium: true,
     schedule: [
       { day: "Day 1", focus: "Monday: Full Body + Core", exercises: ["Isometric Forearm Plank", "Bicycle Crunches", "Bodyweight Deep Air Squats", "Strict Calisthenic Push-Ups", "High-Tempo Mountain Climbers"] },
@@ -347,7 +347,7 @@ export const PROGRAMS: Program[] = [
     duration: "180 Days",
     difficulty: "Beginner",
     searchTags: ["home", "bodyweight", "calisthenics", "180 days", "no equipment"],
-    imageUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-89uZaleE8506y-CMEmQT9-GMnzZVZidcyy7NO1UhF6z5d3I9NJaXf-Q&s=10",
+    imageUrl: "/assets/programs/home-workout-180-day.jpg",
     isPremium: false,
     schedule: [
       { day: "Day 1", focus: "Monday: Upper Body Push & Calisthenics", exercises: ["Strict Calisthenic Push-Ups", "Incline Calisthenic Push-Ups", "Decline Upper Chest Push-Ups", "Close-Grip Diamond Push-Ups", "Chair / Bench Triceps Dips"] },
@@ -367,7 +367,7 @@ export const PROGRAMS: Program[] = [
     duration: "60 Days",
     difficulty: "Beginner",
     searchTags: ["posture", "mobility", "spine", "vitality", "alignment"],
-    imageUrl: "https://fitnessprogramer.com/wp-content/uploads/2023/02/warm-up-exercises.png",
+    imageUrl: "/assets/programs/programs-academy.jpg",
     isPremium: true,
     schedule: [
       { day: "Day 1", focus: "Monday: Upper Back + Shoulder Mobility", exercises: ["Cat-Cow Dynamic Spine Flow", "World's Greatest Thoracic Stretch", "Downward Dog to Cobra Flow", "Child's Pose Deep Breathing Reset"] },
@@ -387,7 +387,7 @@ export const PROGRAMS: Program[] = [
     duration: "90 Days",
     difficulty: "Beginner",
     searchTags: ["lifestyle", "desk", "wellness", "longevity", "mobility"],
-    imageUrl: "https://learn.athleanx.com/wp-content/uploads/2022/12/FULL-BODY-WORKOUTS.jpg",
+    imageUrl: "/assets/programs/hybrid-warrior-180.jpg",
     isPremium: false,
     schedule: [
       { day: "Day 1", focus: "Monday: Posture Alignment & Posterior Chain", exercises: ["Cat-Cow Dynamic Spine Flow", "World's Greatest Thoracic Stretch", "Downward Dog to Cobra Flow", "Isometric Forearm Plank"] },

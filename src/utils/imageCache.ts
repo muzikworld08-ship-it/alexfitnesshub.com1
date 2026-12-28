@@ -117,8 +117,8 @@ export function preloadCriticalFitnessAssets(): void {
   const CRITICAL_URLS = [
     "/icon-192.png",
     "/videos/login-bg-poster.jpg",
-    "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=600&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80"
+    "/images/hero-gym-facility.png",
+    "/images/lifestyle-academy-stretch.png"
   ];
 
   const schedulePreload = () => {

@@ -5,28 +5,7 @@ import { CheckCircle2, XCircle, Loader2, Sparkles, ArrowRight } from "lucide-rea
 import { isCapacitorNative } from "../platform/apiClient";
 import { resolvePostUpgradeDestination } from "../utils/trainingRecommendationEngine";
 
-const VIEW_TO_PATH_MAP: Record<string, string> = {
-  "home": "/",
-  "training-hub": "/training-hub",
-  "payment-success": "/payment/success",
-  "library": "/premium/library",
-  "workout-generator": "/premium/workout-generator",
-  "workout-videos": "/premium/workout-videos",
-  "saved-exercises": "/premium/saved-exercises",
-  "coach": "/premium/coach",
-  "nutrition": "/premium/nutrition",
-  "daily-plan": "/premium/daily-plan",
-  "challenges": "/premium/challenges",
-  "community": "/premium/community",
-  "weekly-reports": "/premium/weekly-reports",
-  "daily-habit-tracker": "/premium/daily-habit-tracker",
-  "daily-calibration-desk": "/premium/daily-calibration-desk",
-  "handbook": "/premium/handbook",
-  "weight-trajectory": "/premium/weight-trajectory",
-  "dashboard": "/premium/dashboard",
-  "belly-fat-shred": "/premium/belly-fat-shred",
-  "lifestyle-academy": "/lifestyle-academy",
-};
+import { VIEW_TO_PATH_MAP } from "../constants/routes";
 
 export default function PaymentSuccessView() {
   const { user, upgradeWithPaystack, setView } = useApp();

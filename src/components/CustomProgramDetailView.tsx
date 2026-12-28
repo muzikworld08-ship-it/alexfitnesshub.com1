@@ -309,6 +309,11 @@ export function CustomProgramDetailView({
       return;
     }
 
+    if (completionMeta && typeof completionMeta.exercisesCompleted === "number" && completionMeta.exercisesCompleted <= 0) {
+      setActionError("Complete at least one exercise before marking this workout done.");
+      return;
+    }
+
     setCompletingDayId(workoutId);
     setActionError(null);
     try {

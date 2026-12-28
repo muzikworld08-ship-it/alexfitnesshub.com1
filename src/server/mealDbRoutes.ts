@@ -47,7 +47,7 @@ let categoriesCache: CacheEntry<MealDbCategoryDTO[]> | null = null;
 let areasCache: CacheEntry<string[]> | null = null;
 
 function getThemealdbApiKey(): string {
-  return String(process.env.THEMEALDB_API_KEY || "").trim();
+  return String(process.env.THEMEALDB_API_KEY || "1").trim() || "1";
 }
 
 function safeExternalUrl(raw: unknown): string | null {

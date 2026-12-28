@@ -305,13 +305,13 @@ export default function StrengthCenterView({
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {(
           [
-            { id: "overview", label: "Overview" },
-            { id: "leaderboards", label: "Leaderboards" },
-            { id: "competitions", label: "Competitions" },
-            { id: "submit", label: "Submit" },
-            { id: "achievements", label: "Badges" },
-            { id: "profile", label: "My Profile" },
-          ] as const
+            { id: "overview" as const, label: "Overview" },
+            ...(leaderboard.length > 1 ? [{ id: "leaderboards" as const, label: "Leaderboards" }] : []),
+            ...(competitions.length > 0 ? [{ id: "competitions" as const, label: "Competitions" }] : []),
+            { id: "submit" as const, label: "Submit" },
+            { id: "achievements" as const, label: "Badges" },
+            { id: "profile" as const, label: "My Profile" },
+          ]
         ).map((t) => (
           <button
             key={t.id}
@@ -349,13 +349,15 @@ export default function StrengthCenterView({
               >
                 Submit Performance
               </button>
-              <button
-                type="button"
-                onClick={() => setTab("leaderboards")}
-                className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-bold cursor-pointer"
-              >
-                View Leaderboards
-              </button>
+              {leaderboard.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setTab("leaderboards")}
+                  className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-bold cursor-pointer"
+                >
+                  View Leaderboards
+                </button>
+              )}
             </div>
           </div>
 
@@ -470,11 +472,11 @@ export default function StrengthCenterView({
 
           {loadingBoard ? (
             <div className="h-44 rounded-2xl bg-[var(--surface-2)] animate-pulse" />
-          ) : leaderboard.length === 0 ? (
+          ) : leaderboard.length <= 1 ? (
             <EmptyStateCard
               icon={Trophy}
-              title="No verified rankings yet"
-              description="Be the first athlete to post a verified mark in this category."
+              title="Waiting for more athletes"
+              description="Rankings appear once at least 2 verified athletes compete in this lift."
               actionLabel="Submit Performance"
               onAction={() => setTab("submit")}
             />

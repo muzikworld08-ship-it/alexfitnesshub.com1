@@ -85,13 +85,16 @@ function ChatEdgeTab({ currentView }: ChatEdgeTabProps) {
       onClick={() => openTawkSupportChat()}
       aria-label="Open support chat"
       title="Support Chat"
-      className="fixed right-0 top-[58%] -translate-y-1/2 z-20 w-[22px] h-[64px] rounded-[32px_0_0_32px] bg-[#0B0B10]/65 backdrop-blur-sm border-y border-l border-[#E53935]/60 text-white shadow-[0_0_12px_rgba(229,57,53,0.2)] flex flex-col items-center justify-center gap-1 hover:bg-[#161620]/90 active:scale-95 transition cursor-pointer"
+      className="fixed right-0 z-20 w-7 h-14 rounded-l-2xl bg-[#E10600] text-white shadow-md flex flex-col items-center justify-center gap-1 hover:opacity-95 active:scale-95 transition cursor-pointer"
+      style={{
+        bottom: "calc(var(--nav-h, 3.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 1.25rem)"
+      }}
     >
-      <MessageCircle className="w-3.5 h-3.5 text-white" strokeWidth={2.2} />
+      <MessageCircle className="w-4 h-4 text-white" strokeWidth={2.2} />
       {unreadCount > 0 && (
         <span
           aria-label={`${unreadCount} unread messages`}
-          className="w-1.5 h-1.5 rounded-full bg-[#E53935]"
+          className="w-2 h-2 rounded-full bg-white"
         />
       )}
     </button>

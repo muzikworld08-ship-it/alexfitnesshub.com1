@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { triggerAppBack } from "../utils/backNavigation";
 import { triggerHaptic } from "../platform/nativeBridge";
+import UnifiedBottomNav from "./UnifiedBottomNav";
 
 export interface ModuleNavItem {
   id: string;
@@ -240,86 +241,13 @@ export default function ModuleShell({
 
       {/* Single Fixed Module Bottom Navigation (max 5 items) */}
       {!hideBottomNav && visibleItems.length > 0 && (
-        <nav
-          aria-label={`${title} navigation`}
-          className="afh-module-nav fixed inset-x-0 bottom-0 z-40 bg-[var(--nav)] border-t border-[var(--line)] shadow-[0_-4px_18px_rgba(0,0,0,0.08)]"
-          style={{
-            paddingBottom: "var(--safe-bottom, env(safe-area-inset-bottom, 0px))"
-          }}
-        >
-          <div
-            className={`max-w-lg mx-auto h-[var(--nav-h,3.75rem)] px-1 grid ${gridColsClass} items-center`}
-          >
-            {visibleItems.map((item) => {
-              const IconComp = item.icon;
-              const isActive = item.id === activeId;
-
-              if (item.isPrimaryAction) {
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-center h-full"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void triggerHaptic("medium");
-                        onNavigate(item);
-                      }}
-                      aria-label={item.label}
-                      className="w-12 h-12 -mt-4 rounded-full bg-[var(--primary)] text-white shadow-lg border-4 border-[var(--nav)] flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
-                    >
-                      <IconComp className="w-6 h-6 stroke-[2.5]" />
-                    </button>
-                  </div>
-                );
-              }
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    void triggerHaptic("light");
-                    onNavigate(item);
-                  }}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative min-w-0 min-h-[48px] px-1 flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 cursor-pointer ${
-                    isActive ? "bg-[var(--nav-active)]/10" : ""
-                  }`}
-                >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-0 inset-x-2.5 h-[2px] rounded-full bg-[var(--nav-active)]"
-                    />
-                  )}
-                  <span className="relative inline-flex items-center justify-center">
-                    <IconComp
-                      className={`w-[20px] h-[20px] shrink-0 transition-colors ${
-                        isActive ? "text-[var(--nav-active)]" : "text-[var(--fg-muted)]"
-                      }`}
-                    />
-                    {typeof item.badgeCount === "number" && item.badgeCount > 0 && (
-                      <span className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-[var(--primary)] text-white text-[9px] font-bold leading-none tabular-nums flex items-center justify-center">
-                        {item.badgeCount > 9 ? "9+" : item.badgeCount}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    className={`text-[10px] leading-none tracking-tight truncate max-w-full ${
-                      isActive
-                        ? "font-bold text-[var(--nav-active)]"
-                        : "font-medium text-[var(--fg-muted)]"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <UnifiedBottomNav
+          items={visibleItems}
+          activeId={activeId}
+          onNavigate={(item) => onNavigate(item as ModuleNavItem)}
+          ariaLabel={`${title} navigation`}
+          zIndexClass="z-40"
+        />
       )}
     </div>
   );

@@ -93,7 +93,7 @@ export function getPrimaryTabIndex(view: string): number {
  * Priority: `?nav=new` / `?nav=old` URL query parameter, then localStorage flag (OFF by default).
  */
 export function isNewNavPreviewEnabled(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined") return true;
   try {
     const params = new URLSearchParams(window.location.search);
     const param = params.get("nav");
@@ -105,16 +105,18 @@ export function isNewNavPreviewEnabled(): boolean {
     }
     if (param === "old" || param === "classic") {
       try {
-        window.sessionStorage.removeItem(STORAGE_KEY);
+        window.sessionStorage.setItem(STORAGE_KEY, "0");
       } catch {}
       return false;
     }
-    if (window.sessionStorage.getItem(STORAGE_KEY) === "1") {
-      return true;
-    }
-    return window.localStorage.getItem(STORAGE_KEY) === "1";
+    const sessionVal = window.sessionStorage.getItem(STORAGE_KEY);
+    if (sessionVal === "0") return false;
+    if (sessionVal === "1") return true;
+    const localVal = window.localStorage.getItem(STORAGE_KEY);
+    if (localVal === "0") return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp, isEmailAdmin } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { 
   Sparkles, Heart, Trophy, Crown, Flame, Shield, Award, Calendar, 
@@ -808,7 +809,7 @@ export default function WomenConfidenceProgram() {
             difficulty={womenCatalogEntry?.difficulty || "All Levels"}
             isPremium={Boolean(womenCatalogEntry?.isPremium)}
             enrolled={false}
-            onBackToChallenges={() => setView("challenges")}
+            onBackToChallenges={() => triggerAppBack()}
             onPrimaryCta={() => document.getElementById("women-onboarding-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}
             primaryCtaLabel="Start Setup"
           />
@@ -1446,7 +1447,7 @@ export default function WomenConfidenceProgram() {
         enrolled={true}
         currentDay={progState.currentDay}
         progressPercent={completedPercent}
-        onBackToChallenges={() => setView("challenges")}
+        onBackToChallenges={() => triggerAppBack()}
         onPrimaryCta={() => {
           setActiveTab("workout");
           setIsWorkoutExecutionMode(true);
@@ -2053,7 +2054,10 @@ export default function WomenConfidenceProgram() {
                         );
                       }
                     }}
-                    onCompleteWorkout={() => {
+                    onCompleteWorkout={(meta) => {
+                      if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                        return;
+                      }
                       setIsWorkoutExecutionMode(false);
                       handleCompleteFullDay(selectedDayNumber, true);
                     }}

@@ -3,6 +3,8 @@ import { db } from "../../lib/firebase";
 import { assessBodySafety } from "../../utils/bodySafetyRules";
 import { calculateNutritionTargets } from "../../utils/nutritionTargets";
 import { normalizeUserInjuries } from "../../utils/injuryFilter";
+import { CORE_PROGRAM_CATALOG_UI, normalizeProgramCatalogKey } from "../../constants/programCatalog";
+import { recommendTrainingForUser } from "../../utils/trainingRecommendationEngine";
 import {
   ONBOARDING_GOAL_OPTIONS,
   calculateFitnessAgeEstimate,
@@ -130,6 +132,28 @@ export function buildCompletedOnboardingProfilePayload(
         ? "Male"
         : "";
 
+  const draftForMatching = {
+    fitnessGoals: goalOpt?.fitnessGoalLabel || undefined,
+    gender: normalizedGender,
+    workoutTrack: track,
+    fitnessLevel: draft.fitnessLevel,
+    workoutExperience: programLevel,
+    trainingLocation: draft.trainingLocation,
+    equipment: equipmentList,
+    availableEquipment: availableEquipmentSummary,
+    noEquipment: Boolean(draft.noEquipment),
+    daysPerWeek: draft.daysPerWeek,
+    sessionLength: draft.sessionLength,
+    injuries: cleanInjuries,
+  };
+  const matchedRec = recommendTrainingForUser(draftForMatching, CORE_PROGRAM_CATALOG_UI, {
+    isPaidMember: Boolean(existingData?.isPremium || existingData?.subscriptionStatus === "premium"),
+  });
+  const matchedProgram = matchedRec.primaryRecommendation?.program;
+  const matchedProgramId = matchedProgram
+    ? normalizeProgramCatalogKey(matchedProgram.progressKey || matchedProgram.id)
+    : "free_foundation_workout";
+
   const payload = stripUndefined({
     name: existingName || trimmedName || undefined,
     displayName: existingDisplayName || trimmedName || undefined,
@@ -183,6 +207,11 @@ export function buildCompletedOnboardingProfilePayload(
       sessionLength: draft.sessionLength,
       preferredTime: draft.preferredTime,
     },
+    activeProgramId:
+      typeof existingData?.activeProgramId === "string" && existingData.activeProgramId.trim()
+        ? existingData.activeProgramId.trim()
+        : matchedProgramId,
+    activeProgramUpdatedAt: new Date().toISOString(),
     dateOfBirth: draft.dateOfBirth,
     age: draft.age,
     fitnessAge: fitnessAgeVal,

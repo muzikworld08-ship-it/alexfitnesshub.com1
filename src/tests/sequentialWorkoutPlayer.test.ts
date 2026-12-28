@@ -159,17 +159,20 @@ describe("Sequential Workout Player State & Presentation", () => {
     assert.strictEqual(resolveTargetMuscleLabel({ name: "Plank" }), "");
   });
 
-  it("7. Verifies SequentialWorkoutPlayer component UI, uncropped GIF styling, and all 6 workout view integrations", () => {
+  it("7. Verifies SequentialWorkoutPlayer component UI, uncropped GIF styling, honest completion guard, and all 6 workout view integrations", () => {
     const playerSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"),
       "utf8"
     );
 
-    assert.ok(playerSrc.includes("NEXT WORKOUT"), "Player must expose NEXT WORKOUT CTA");
-    assert.ok(playerSrc.includes("Previous"), "Player must expose Previous button");
+    assert.ok(playerSrc.includes("Done & Finish"), "Player must expose Done & Finish CTA");
+    assert.ok(playerSrc.includes("Skip"), "Player must expose Skip button");
+    assert.ok(playerSrc.includes("More"), "Player must tuck secondary options under More");
+    assert.ok(playerSrc.includes("No Exercises Done"), "Completion view must handle 0-exercise sessions honestly");
+    assert.ok(playerSrc.includes("canCompleteWorkoutSession"), "Player must guard completion with canCompleteWorkoutSession");
     assert.ok(
-      playerSrc.includes("Return to Workout Summary"),
-      "Completion view must expose Return to Workout Summary button"
+      playerSrc.includes("Back to Last Exercise"),
+      "Completion view must expose Back to Last Exercise button"
     );
     assert.ok(
       playerSrc.includes("object-contain workout-gif-display"),
@@ -179,8 +182,8 @@ describe("Sequential Workout Player State & Presentation", () => {
       !playerSrc.includes("object-cover"),
       "Player must not crop workout GIFs with object-cover"
     );
-    assert.ok(playerSrc.includes("bg-neutral-950"), "Player uses ALEXFITNESSHUB dark background");
-    assert.ok(playerSrc.includes("#E53935"), "Player uses ALEXFITNESSHUB red accent");
+    assert.ok(playerSrc.includes("bg-[#09090B]"), "Player uses ALEXFITNESSHUB dark background");
+    assert.ok(playerSrc.includes("#E10600"), "Player uses unified ALEXFITNESSHUB brand red accent");
     assert.ok(
       !playerSrc.includes("alert(") && !playerSrc.includes("confirm("),
       "Player must not call native alert/confirm dialogs"
@@ -204,7 +207,7 @@ describe("Sequential Workout Player State & Presentation", () => {
     }
   });
 
-  it("8. Verifies horizontal 16:9 player media, single-row navigation, 5 collapsible panels, and Hybrid/Custom/DailyPlan integrations", () => {
+  it("8. Verifies streamlined player controls, More info sheet, and Hybrid/Custom/DailyPlan integrations", () => {
     const playerSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/SequentialWorkoutPlayer.tsx"),
       "utf8"
@@ -215,30 +218,17 @@ describe("Sequential Workout Player State & Presentation", () => {
     );
 
     assert.ok(
-      playerSrc.includes('aspectRatio="4/3"') && playerSrc.includes("aspect-[4/3]"),
-      "Player must render 4:3 workout player stage and pass aspectRatio=\"4/3\" to UnifiedExerciseMedia"
-    );
-    assert.ok(
       indexCssSrc.includes(".exercise-media--player") && indexCssSrc.includes("aspect-ratio: 16 / 9"),
       "index.css must define .exercise-media--player with 16 / 9 aspect ratio"
     );
     assert.ok(
-      playerSrc.includes("grid-cols-[auto_minmax(0,1fr)_auto]"),
-      "Player navigation must use single-row grid-cols-[auto_minmax(0,1fr)_auto]"
+      playerSrc.includes("handleMarkDoneAndAdvance") && playerSrc.includes("handleSkipExercise"),
+      "Player must separate Done from Skip actions"
     );
-
-    const requiredSections = [
-      "HOW TO PERFORM",
-      "COACHING TIP",
-      "EQUIPMENT",
-      "EXERCISE MODIFICATIONS",
-      "ADDITIONAL COACHING INFORMATION",
-      "Recommended Load",
-      "Common Mistakes to Avoid"
-    ];
-    for (const label of requiredSections) {
-      assert.ok(playerSrc.includes(label), `Player must include section: ${label}`);
-    }
+    assert.ok(
+      playerSrc.includes("ExerciseInfoSheet") && playerSrc.includes("activeSheet !== null"),
+      "Player must provide secondary details inside the More sheet"
+    );
 
     const additionalIntegratedFiles = [
       "src/components/HybridWarrior180View.tsx",

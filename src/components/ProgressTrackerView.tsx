@@ -23,7 +23,8 @@ import {
   Sparkles,
   Lock,
   Play,
-  Trophy
+  Trophy,
+  X
 } from "lucide-react";
 import { hasPaidAccess } from "../utils/accessControl";
 import { checkAndTriggerSevenDayProgressReminder } from "../utils/pushNotificationService";
@@ -37,7 +38,24 @@ import ConsistencyRewardsPanel from "./progress/ConsistencyRewardsPanel";
 import ProgramsProgressHub from "./progress/ProgramsProgressHub";
 import DailyCheckInCard from "./coach/DailyCheckInCard";
 import BodyNeedsCard from "./coach/BodyNeedsCard";
+import PlanChangeCoachNotice from "./PlanChangeCoachNotice";
+import HomeWeeklySummaryCard from "./home/HomeWeeklySummaryCard";
+import DailyRingsCard from "./home/DailyRingsCard";
+import PWAInstallButton from "./PWAInstallButton";
+import {
+  AthleteGreetingCard,
+  MyProgramsSection,
+  ResourceShortcutsRow,
+  StatsSummaryRow,
+  TodaysWorkoutCard,
+} from "./home/DashboardOverviewWidgets";
+import { formatAthleteHandle } from "../utils/username";
 import type { DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
+import {
+  DAILY_PROGRESS_UPDATED_EVENT,
+  getUnifiedDailySnapshot,
+  logUnifiedWater
+} from "../utils/dailyProgressSourceOfTruth";
 
 export interface CardioLog {
   id: string;
@@ -141,6 +159,7 @@ export default function ProgressTrackerView({
     weightLogs,
     vitalsLogs,
     programProgress,
+    getActiveEnrolledPrograms,
     addVitalsLogAction,
     addWeightLogAction,
     updateWaterIntake
@@ -158,6 +177,13 @@ export default function ProgressTrackerView({
   const [challengeSubView, setChallengeSubView] = useState<"streaks" | "calendar">("streaks");
   const [trackerNotice, setTrackerNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [auditMsg, setAuditMsg] = useState<string | null>(null);
+  const [installCardDismissed, setInstallCardDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("afh_home_pwa_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const habitsStorageKey = `alexfit_daily_habits_${uidKey}_${todayKey}`;
   const [dailyHabits, setDailyHabits] = useState<DailyHabitsState>(() => {
@@ -292,21 +318,25 @@ export default function ProgressTrackerView({
     } catch {}
   };
 
-  // Hydration real value derived from today's Vitals / User / localStorage (default 0)
-  const initialWaterGlasses = useMemo(() => {
-    const todayVitals = (vitalsLogs || []).find((v) => v.date === todayKey && typeof v.hydrationGlasses === "number");
-    if (todayVitals && typeof todayVitals.hydrationGlasses === "number") {
-      return todayVitals.hydrationGlasses;
-    }
-    if (user?.waterLastLogged === todayKey && typeof user.waterIntakeToday === "number") {
-      return Math.round(user.waterIntakeToday / 250);
-    }
-    try {
-      const saved = localStorage.getItem(`alexfit_hydration_${uidKey}_${todayKey}`);
-      if (saved !== null) return Math.max(0, parseInt(saved, 10) || 0);
-    } catch {}
-    return 0;
-  }, [vitalsLogs, user?.waterIntakeToday, user?.waterLastLogged, uidKey, todayKey]);
+  const [syncTick, setSyncTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setSyncTick((t) => t + 1);
+    window.addEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+    return () => window.removeEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+  }, []);
+
+  const unifiedSnapshot = useMemo(
+    () =>
+      getUnifiedDailySnapshot({
+        user,
+        activityLogs: activityLogs || [],
+        weightLogs: weightLogs || []
+      }),
+    [user, activityLogs, weightLogs, syncTick]
+  );
+
+  // Hydration real value derived from single source of truth
+  const initialWaterGlasses = unifiedSnapshot.waterGlasses;
 
   const [liveWaterGlasses, setLiveWaterGlasses] = useState<number>(initialWaterGlasses);
 
@@ -315,13 +345,20 @@ export default function ProgressTrackerView({
   }, [initialWaterGlasses]);
 
   const handleUpdateWater = async (delta: number) => {
+    if (delta < 0 && liveWaterGlasses <= 0) return;
     const nextVal = Math.max(0, liveWaterGlasses + delta);
     setLiveWaterGlasses(nextVal);
     try {
       localStorage.setItem(`alexfit_hydration_${uidKey}_${todayKey}`, String(nextVal));
     } catch {}
-    if (delta !== 0 && updateWaterIntake) {
-      updateWaterIntake(delta * 250).catch(() => {});
+    if (delta !== 0) {
+      await logUnifiedWater({
+        uid: uidKey,
+        dateKey: todayKey,
+        deltaGlasses: delta,
+        updateWaterIntake
+      }).catch(() => {});
+      setSyncTick((t) => t + 1);
     }
     if (addVitalsLogAction) {
       addVitalsLogAction({
@@ -604,11 +641,11 @@ export default function ProgressTrackerView({
       workoutDatesSet: wSet,
       cardioDatesSet: cSet,
       activeDatesList: sorted,
-      currentStreak: cur,
-      bestStreak: best,
+      currentStreak: unifiedSnapshot.streakDays,
+      bestStreak: Math.max(best, unifiedSnapshot.bestStreakDays),
       last7DaysStrip: strip
     };
-  }, [activityLogs, cardioLogs, activeProgramsList]);
+  }, [activityLogs, cardioLogs, activeProgramsList, unifiedSnapshot.streakDays, unifiedSnapshot.bestStreakDays]);
 
   // --- SECTION F: CALENDAR STATE ---
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -912,14 +949,14 @@ export default function ProgressTrackerView({
                 {totalWaterLiters} <span className="text-xs font-semibold text-[var(--fg-muted)]">L</span>
               </div>
               <p className="text-[11px] text-[var(--fg-muted)] mt-0.5">
-                {liveWaterGlasses} / 10 glasses today
+                {liveWaterGlasses} / {unifiedSnapshot.waterGoalGlasses} glasses today
               </p>
             </div>
           </div>
         </div>
 
         {/* 5 Clean Primary Sections */}
-        <div className="grid grid-cols-5 gap-1.5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-1.5 shadow-xs">
+        <div className="grid grid-cols-5 gap-1 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-1.5 shadow-xs">
           {SECTION_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -927,7 +964,7 @@ export default function ProgressTrackerView({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[40px] px-1 sm:px-3 py-1.5 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider whitespace-nowrap transition cursor-pointer ${
+                className={`min-h-[40px] px-1 sm:px-3 py-1.5 rounded-xl text-[9.5px] min-[375px]:text-[10px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wider whitespace-nowrap truncate transition cursor-pointer ${
                   active
                     ? "bg-[#E10600] text-white shadow-sm"
                     : "text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-[var(--surface-2)]"
@@ -940,11 +977,114 @@ export default function ProgressTrackerView({
         </div>
 
         {/* ============================================================
-            SECTION A: TRANSFORMATION OVERVIEW
+            SECTION A: PERSONAL DASHBOARD + TRANSFORMATION OVERVIEW
            ============================================================ */}
-        {activeTab === "overview" && (
-          <div className="space-y-6">
-            {/* Daily Check-in & Body Needs (relocated from full-screen Coach Aura view) */}
+        {activeTab === "overview" && (() => {
+          const isPrem = hasPaidAccess(user);
+          const enrolledActive = (getActiveEnrolledPrograms ? getActiveEnrolledPrograms() : []).filter((p) =>
+            Boolean(
+              p &&
+                p.enrolled &&
+                (p.hasJoined ||
+                  p.enrolledByUser ||
+                  (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) ||
+                  (p.progressPercent && p.progressPercent > 0))
+            )
+          );
+          const primaryProg = enrolledActive[0] || null;
+          const activeForTier = isPrem
+            ? primaryProg
+            : enrolledActive.find((p) => String(p.programId || "").startsWith("free_")) || null;
+          const todayTargetTitle = activeForTier
+            ? activeForTier.lastStoppedWorkoutName || `Day ${activeForTier.currentDay || 1}`
+            : !isPrem
+              ? "Bodyweight Fundamentals · Day 1"
+              : "Today's Scheduled Training";
+          const todayProgramLabel = activeForTier
+            ? activeForTier.programTitle
+            : !isPrem
+              ? "Free Foundation Workout"
+              : "My Daily Plan";
+          const continueView = !isPrem
+            ? (activeForTier?.viewName || "free-workout")
+            : (activeForTier?.viewName || "training-hub");
+          const athleteHandle = formatAthleteHandle(user, "Athlete");
+          const avatarInitial = (user?.username || user?.displayName || user?.email || "A")
+            .replace(/^@+/, "")
+            .charAt(0) || "A";
+          const latestWeightVal =
+            weightLogs && weightLogs.length > 0
+              ? weightLogs[weightLogs.length - 1]?.weight
+              : user?.weight;
+
+          return (
+          <div className="space-y-4 sm:space-y-5">
+            {user && (
+              <AthleteGreetingCard
+                athleteHandle={athleteHandle}
+                fitnessGoals={user.fitnessGoals}
+                photoURL={user.photoURL}
+                avatarInitial={avatarInitial}
+                isPrem={isPrem}
+                onOpenProfile={() => setView?.("profile")}
+              />
+            )}
+
+            <PlanChangeCoachNotice
+              userId={user?.uid}
+              onOpenCoach={() => setView?.("coach")}
+            />
+
+            <HomeWeeklySummaryCard
+              userId={user?.uid}
+              timeZone={user?.timeZone}
+              activityLogs={activityLogs || []}
+              onOpenCardio={() => setView?.("cardio")}
+            />
+
+            <StatsSummaryRow
+              totalLoggedWorkouts={activityLogs?.length || 0}
+              recentCardioCount={cardioLogs.length}
+              latestWeight={unifiedSnapshot.currentWeightKg ?? latestWeightVal}
+              setView={setView}
+              onSelectTrainingTab={() => {
+                setActiveTab("training");
+                setTrainingSubView("history");
+              }}
+              onSelectBodyTab={() => {
+                setActiveTab("training");
+                setTrainingSubView("body");
+              }}
+            />
+
+            <DailyRingsCard
+              userId={user?.uid}
+              timeZone={user?.timeZone}
+              calorieTarget={unifiedSnapshot.calorieTarget}
+              activityLogs={activityLogs || []}
+              onOpenNutrition={() => setView?.("nutrition")}
+            />
+
+            <TodaysWorkoutCard
+              todayProgramLabel={todayProgramLabel}
+              todayTargetTitle={todayTargetTitle}
+              primaryActiveProgram={activeForTier}
+              isPrem={isPrem}
+              onContinue={() => {
+                try {
+                  window.sessionStorage.setItem("afh_focus_gif_player", "1");
+                } catch {}
+                setView?.(continueView);
+              }}
+            />
+
+            <MyProgramsSection
+              programs={enrolledActive}
+              isPrem={isPrem}
+              setView={setView}
+            />
+
+            {/* Daily Check-in & Body Needs */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <DailyCheckInCard
                 userId={user?.uid}
@@ -1165,8 +1305,30 @@ export default function ProgressTrackerView({
                 )}
               </div>
             </div>
+
+            {!installCardDismissed && (
+              <div className="relative">
+                <PWAInstallButton variant="banner" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInstallCardDismissed(true);
+                    try {
+                      localStorage.setItem("afh_home_pwa_dismissed", "1");
+                    } catch {}
+                  }}
+                  aria-label="Dismiss install banner"
+                  className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#F5F5F5] dark:bg-neutral-800 text-[#666666] dark:text-[#BDBDBD] hover:text-[#171717] dark:hover:text-white flex items-center justify-center text-xs cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            <ResourceShortcutsRow setView={setView} />
           </div>
-        )}
+          );
+        })()}
 
         {/* ============================================================
             SECTION B: DAILY HABITS (HYDRATION, FASTING, STEPS, VITALS, DISCIPLINE)

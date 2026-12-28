@@ -237,9 +237,13 @@ export interface CommunityPost {
   userUsername?: string;
   userPhotoUrl?: string;
   userEmail: string;
+  authorVerified?: boolean;
+  authorTier?: "premium" | "admin" | "free" | string;
   content: string;
   category: CommunityCategory;
   imageUrl?: string;
+  mediaUrls?: string[];
+  mediaPaths?: string[];
   videoUrl?: string;
   audioUrl?: string;
   audioDurationSec?: number;
@@ -250,12 +254,37 @@ export interface CommunityPost {
   likeCount?: number;
   commentCount?: number;
   sharesCount?: number;
+  repostsCount?: number;
+  repostedFrom?: {
+    postId: string;
+    userId: string;
+    userDisplayName: string;
+    userUsername?: string;
+    createdAt?: string;
+  };
+  cardioMeta?: {
+    activityId: string;
+    activityType: string;
+    distanceKm: number;
+    movingTimeSec: number;
+    caloriesBurned: number;
+    avgPaceSecPerKm?: number;
+  };
   likes: string[]; // list of user Uids
   comments: CommunityCommentItem[];
   reports?: string[]; // list of user Uids who reported it
+  visibility?: "public" | "followers" | "private";
+  isEdited?: boolean;
   status: "active" | "moderated" | "reported" | "hidden";
   createdAt: string; // ISO string
   updatedAt?: string;
+}
+
+export interface PostBookmark {
+  id: string;
+  userId: string;
+  postId: string;
+  createdAt: string;
 }
 
 // Dedicated Success Testimonial (Success Story)

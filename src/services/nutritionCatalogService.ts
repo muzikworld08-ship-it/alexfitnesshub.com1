@@ -50,6 +50,13 @@ export interface AdminRecipeDoc {
   steps: string[];
   photos: string[];
   published: boolean;
+  featured?: boolean;
+  source?: "admin" | "themealdb";
+  externalId?: string;
+  sourceUrl?: string;
+  youtubeUrl?: string;
+  area?: string;
+  nutritionVerified?: boolean;
   createdBy: string;
   createdAt?: Timestamp | string | null;
   updatedAt?: Timestamp | string | null;
@@ -196,6 +203,13 @@ function mapDocToAdminRecipe(id: string, data: Record<string, any>): AdminRecipe
     steps: toSafeStringArray(data.steps, 40, 800),
     photos: toSafePhotoArray(data.photos),
     published: data.published === true,
+    ...(typeof data.featured === "boolean" ? { featured: data.featured } : {}),
+    ...(data.source === "themealdb" || data.source === "admin" ? { source: data.source } : {}),
+    ...(typeof data.externalId === "string" && data.externalId ? { externalId: data.externalId } : {}),
+    ...(typeof data.sourceUrl === "string" && /^https?:\/\//i.test(data.sourceUrl) ? { sourceUrl: data.sourceUrl } : {}),
+    ...(typeof data.youtubeUrl === "string" && /^https?:\/\//i.test(data.youtubeUrl) ? { youtubeUrl: data.youtubeUrl } : {}),
+    ...(typeof data.area === "string" && data.area ? { area: data.area } : {}),
+    ...(typeof data.nutritionVerified === "boolean" ? { nutritionVerified: data.nutritionVerified } : {}),
     createdBy: String(data.createdBy || ""),
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
@@ -327,6 +341,13 @@ export async function saveAdminRecipe(
     steps: toSafeStringArray(input.steps, 40, 800),
     photos: toSafePhotoArray(input.photos),
     published: input.published === true,
+    ...(typeof input.featured === "boolean" ? { featured: input.featured } : {}),
+    ...(input.source ? { source: input.source } : {}),
+    ...(input.externalId ? { externalId: String(input.externalId).slice(0, 80) } : {}),
+    ...(input.sourceUrl ? { sourceUrl: String(input.sourceUrl).slice(0, 400) } : {}),
+    ...(input.youtubeUrl ? { youtubeUrl: String(input.youtubeUrl).slice(0, 400) } : {}),
+    ...(input.area ? { area: String(input.area).slice(0, 80) } : {}),
+    ...(typeof input.nutritionVerified === "boolean" ? { nutritionVerified: input.nutritionVerified } : {}),
     createdBy: isNew ? options.uid : (options.existingCreatedBy || options.uid),
     createdAt: isNew ? serverTimestamp() : (options.existingCreatedAt || serverTimestamp()),
     updatedAt: serverTimestamp(),
@@ -335,7 +356,7 @@ export async function saveAdminRecipe(
   if (isNew) {
     await setDoc(doc(db, ADMIN_RECIPES_COLLECTION, id), payload);
   } else {
-    const updatePayload = {
+    const updatePayload: Record<string, any> = {
       title: payload.title,
       description: payload.description,
       category: payload.category,
@@ -355,6 +376,13 @@ export async function saveAdminRecipe(
       published: payload.published,
       updatedAt: serverTimestamp(),
     };
+    if (typeof input.featured === "boolean") updatePayload.featured = input.featured;
+    if (input.source) updatePayload.source = input.source;
+    if (input.externalId) updatePayload.externalId = String(input.externalId).slice(0, 80);
+    if (input.sourceUrl) updatePayload.sourceUrl = String(input.sourceUrl).slice(0, 400);
+    if (input.youtubeUrl) updatePayload.youtubeUrl = String(input.youtubeUrl).slice(0, 400);
+    if (input.area) updatePayload.area = String(input.area).slice(0, 80);
+    if (typeof input.nutritionVerified === "boolean") updatePayload.nutritionVerified = input.nutritionVerified;
     await updateDoc(doc(db, ADMIN_RECIPES_COLLECTION, id), updatePayload);
   }
 
@@ -368,6 +396,13 @@ export async function saveAdminRecipe(
 export async function toggleAdminRecipePublished(id: string, published: boolean): Promise<void> {
   await updateDoc(doc(db, ADMIN_RECIPES_COLLECTION, id), {
     published,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function toggleAdminRecipeFeatured(id: string, featured: boolean): Promise<void> {
+  await updateDoc(doc(db, ADMIN_RECIPES_COLLECTION, id), {
+    featured,
     updatedAt: serverTimestamp(),
   });
 }

@@ -1038,7 +1038,10 @@ export default function DailyPlanView() {
                           formInstructions: resolveExerciseFormInstructions(ex as any, exercises)
                         };
                       })}
-                      onCompleteWorkout={() => {
+                      onCompleteWorkout={(meta) => {
+                        if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                          return;
+                        }
                         setIsWorkoutExecutionMode(false);
                         handleFinishDailyWorkout();
                       }}

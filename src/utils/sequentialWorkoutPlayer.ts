@@ -179,3 +179,73 @@ export function resolveTargetMuscleLabel(exercise: SequentialWorkoutExercise): s
   }
   return "";
 }
+
+export function markExerciseDone(
+  completedIndices: number[],
+  index: number,
+  totalExercises: number
+): number[] {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  if (safeTotal === 0) return [];
+  const idx = Math.floor(index);
+  if (idx < 0 || idx >= safeTotal) return completedIndices;
+  if (completedIndices.includes(idx)) return completedIndices;
+  return [...completedIndices, idx].sort((a, b) => a - b);
+}
+
+export function toggleExerciseDone(
+  completedIndices: number[],
+  index: number,
+  totalExercises: number
+): number[] {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  if (safeTotal === 0) return [];
+  const idx = Math.floor(index);
+  if (idx < 0 || idx >= safeTotal) return completedIndices;
+  if (completedIndices.includes(idx)) {
+    return completedIndices.filter((i) => i !== idx);
+  }
+  return [...completedIndices, idx].sort((a, b) => a - b);
+}
+
+export function getCompletedExerciseCount(
+  completedIndices: number[],
+  totalExercises: number
+): number {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  const validUnique = new Set(
+    (completedIndices || []).filter((i) => Number.isInteger(i) && i >= 0 && i < safeTotal)
+  );
+  return validUnique.size;
+}
+
+export function getSkippedExerciseCount(
+  completedIndices: number[],
+  totalExercises: number
+): number {
+  const safeTotal = Math.max(0, Math.floor(totalExercises || 0));
+  return Math.max(0, safeTotal - getCompletedExerciseCount(completedIndices, safeTotal));
+}
+
+/**
+ * A workout can only count as completed when at least one exercise was actually finished.
+ * Skipping every exercise does NOT qualify as completing a workout.
+ */
+export function canCompleteWorkoutSession(
+  completedIndices: number[],
+  totalExercises: number
+): boolean {
+  return totalExercises > 0 && getCompletedExerciseCount(completedIndices, totalExercises) > 0;
+}
+
+export function computeCompletedWorkoutCalories(
+  baseCalories: number,
+  completedCount: number,
+  totalExercises: number
+): number {
+  if (!Number.isFinite(baseCalories) || baseCalories <= 0) return 0;
+  if (completedCount <= 0 || totalExercises <= 0) return 0;
+  const ratio = Math.min(1, completedCount / totalExercises);
+  return Math.max(10, Math.round(baseCalories * ratio));
+}
+

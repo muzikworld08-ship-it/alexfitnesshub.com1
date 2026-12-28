@@ -36,36 +36,14 @@ export function getMediaCdnUrl(
     return trimmed;
   }
 
-  // Handle trusted direct CDNs including Firebase Storage & Unsplash
+  // Handle trusted direct CDNs (Firebase Storage & Google Cloud Storage)
   if (
     trimmed.includes("firebasestorage.googleapis.com") ||
     trimmed.includes("storage.googleapis.com") ||
     trimmed.includes("firebasestorage.app") ||
-    trimmed.includes("images.unsplash.com") ||
     trimmed.includes("gstatic.com") ||
-    trimmed.includes("googleusercontent.com") ||
-    trimmed.includes("shopify.com") ||
-    trimmed.includes("theathletesphysique.com") ||
-    trimmed.includes("picsum.photos") ||
-    trimmed.includes("cloudinary.com") ||
-    trimmed.includes("cloudfront.net") ||
-    trimmed.includes("githubusercontent.com") ||
-    trimmed.includes("imgur.com") ||
-    trimmed.includes("ytimg.com") ||
-    trimmed.includes("fitnessprogramer.com")
+    trimmed.includes("googleusercontent.com")
   ) {
-    if (trimmed.includes("images.unsplash.com")) {
-      try {
-        const unsplashUrl = new URL(trimmed);
-        if (options.width) unsplashUrl.searchParams.set("w", options.width.toString());
-        if (options.quality) unsplashUrl.searchParams.set("q", options.quality.toString());
-        unsplashUrl.searchParams.set("auto", "format");
-        unsplashUrl.searchParams.set("fit", "crop");
-        return unsplashUrl.toString();
-      } catch {
-        return trimmed;
-      }
-    }
     return trimmed;
   }
 
@@ -95,33 +73,15 @@ export function getMediaCdnUrl(
 }
 
 /**
- * Generates responsive srcSet values for dynamic CDNs such as Unsplash.
+ * Generates responsive srcSet values for supported assets when requested.
  */
 export function getMediaSrcSet(
   src: string,
-  widths: number[] = [320, 640, 960, 1280],
-  options: Omit<MediaImageOptions, "width"> = {}
+  _widths: number[] = [320, 640, 960, 1280],
+  _options: Omit<MediaImageOptions, "width"> = {}
 ): string {
   if (!src) return "";
-  if (
-    src.startsWith("data:") ||
-    src.startsWith("blob:") ||
-    src.endsWith(".svg") ||
-    src.toLowerCase().includes(".gif")
-  ) {
-    return "";
-  }
-
-  if (!src.includes("images.unsplash.com")) {
-    return "";
-  }
-
-  return widths
-    .map((w) => {
-      const url = getMediaCdnUrl(src, { ...options, width: w });
-      return `${url} ${w}w`;
-    })
-    .join(", ");
+  return "";
 }
 
 export default {

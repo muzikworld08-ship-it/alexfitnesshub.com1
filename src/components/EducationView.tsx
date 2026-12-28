@@ -23,7 +23,7 @@ const workoutCategories = [
     title: "Chest Isolation",
     desc: "Sculpt upper chest divisions using premium cable flyes & barbell press alignments.",
     exercises: "45 Drills",
-    image: "https://workoutguru.fit/wp-content/uploads/2024/02/african-bodybuilder-posing-gym-1-edited.jpg",
+    image: "/assets/programs/immortal-90-day.jpg",
     tag: "Upper Body",
   },
   {
@@ -31,7 +31,7 @@ const workoutCategories = [
     title: "Lat & Back Columns",
     desc: "Build high flare lats and thick upper rhomboids with rows & pullup layouts.",
     exercises: "38 Drills",
-    image: "https://generationiron.com/wp-content/uploads/2022/02/How-To-Do-Wide-grip-Lat-Pulldown-1200x675-1-1024x576.jpg",
+    image: "/assets/programs/hybrid-warrior-180.jpg",
     tag: "V-Taper",
   },
   {
@@ -39,7 +39,7 @@ const workoutCategories = [
     title: "Bicep Peak Triggers",
     desc: "Engage peak brachialis fibers under supreme tension with seated dumbbell curls.",
     exercises: "24 Drills",
-    image: "https://learn.athleanx.com/wp-content/uploads/2024/06/HOW-TO-BICEPS.jpg",
+    image: "/images/hero-gym-facility.png",
     tag: "Hypertrophy",
   },
   {
@@ -47,7 +47,7 @@ const workoutCategories = [
     title: "Tricep Horseshoe",
     desc: "Isolate lateral push heads utilizing heavy overhead rope extensions.",
     exercises: "28 Drills",
-    image: "https://learn.athleanx.com/wp-content/uploads/2021/09/MAIN-IMAGE.png",
+    image: "/images/hero-athlete-shred.png",
     tag: "Push Power",
   },
   {
@@ -55,7 +55,7 @@ const workoutCategories = [
     title: "Deltoid Cap Boulder",
     desc: "Target anterior and posterior caps with scapular plane stability guides.",
     exercises: "35 Drills",
-    image: "https://i.ytimg.com/vi/yS80o90nm_k/maxresdefault.jpg",
+    image: "/assets/programs/home-workout-180-day.jpg",
     tag: "Symmetry",
   },
   {
@@ -63,7 +63,7 @@ const workoutCategories = [
     title: "Quad & Leg Pillars",
     desc: "Stimulate depth hypertrophy using back squats and clean hamstring curls.",
     exercises: "50 Drills",
-    image: "https://guycounseling.com/wp-content/uploads/2014/10/leg-workout.jpg",
+    image: "/assets/programs/women-confidence.jpg",
     tag: "Lower Body",
   },
   {
@@ -71,7 +71,7 @@ const workoutCategories = [
     title: "Abdominal Shred",
     desc: "Slam abdominal walls utilizing leg raises and controlled core compression.",
     exercises: "22 Drills",
-    image: "https://learn.athleanx.com/wp-content/uploads/2021/08/MAIN-MAGE.png",
+    image: "/images/belly-fat-shred-hero.png",
     tag: "Core Core",
   }
 ];

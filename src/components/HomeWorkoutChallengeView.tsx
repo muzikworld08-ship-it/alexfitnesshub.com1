@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp, isEmailAdmin, checkIsUserPremium } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import { 
   Trophy, Flame, Zap, Award, CheckCircle2, Lock, Calendar, 
   ChevronRight, ChevronLeft, TrendingUp, Sparkles, Clock, Dumbbell, 
@@ -791,7 +792,7 @@ export default function HomeWorkoutChallengeView() {
           difficulty={homeCatalogEntry?.difficulty || "Beginner–Advanced"}
           isPremium={Boolean(homeCatalogEntry?.isPremium)}
           enrolled={false}
-          onBackToChallenges={() => setView("challenges")}
+          onBackToChallenges={() => triggerAppBack()}
           onPrimaryCta={() => setView(user ? "pricing" : "login")}
           primaryCtaLabel={user ? "Start Program" : "Sign In to Start"}
         />
@@ -947,7 +948,7 @@ export default function HomeWorkoutChallengeView() {
           difficulty={homeCatalogEntry?.difficulty || "Beginner–Advanced"}
           isPremium={Boolean(homeCatalogEntry?.isPremium)}
           enrolled={false}
-          onBackToChallenges={() => setView("challenges")}
+          onBackToChallenges={() => triggerAppBack()}
           onPrimaryCta={() => document.getElementById("home-onboarding-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           primaryCtaLabel="Complete Quick Setup"
         />
@@ -1378,7 +1379,7 @@ export default function HomeWorkoutChallengeView() {
         enrolled={true}
         currentDay={selectedDayNumber}
         progressPercent={progressPercent}
-        onBackToChallenges={() => setView("challenges")}
+        onBackToChallenges={() => triggerAppBack()}
         onPrimaryCta={() => {
           setActiveTab("workout");
           if (hasRunnableHomeWorkout) {
@@ -1842,7 +1843,10 @@ export default function HomeWorkoutChallengeView() {
                       streakCount={(state.streaks.currentStreak || 0) + (state.completedDays.includes(selectedDayNumber) ? 0 : 1)}
                       activeIndex={activeExerciseIndex}
                       onActiveIndexChange={setActiveExerciseIndex}
-                      onCompleteWorkout={() => {
+                      onCompleteWorkout={(meta) => {
+                        if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                          return;
+                        }
                         setIsWorkoutExecutionMode(false);
                         handleToggleWorkoutComplete(selectedDayNumber, true);
                       }}

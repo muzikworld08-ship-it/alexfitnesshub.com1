@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useApp } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import { 
   Flame, Droplets, Trophy, CheckSquare, LineChart, Shield, Calendar, Play, 
   ChevronRight, Dumbbell, Activity, Compass, Info, Check, Plus, AlertCircle, 
@@ -1247,7 +1248,7 @@ export default function BellyFatShredView() {
             difficulty={shredCatalogEntry?.difficulty || "Intermediate"}
             isPremium={shredCatalogEntry?.isPremium ?? true}
             enrolled={false}
-            onBackToChallenges={() => setView("challenges")}
+            onBackToChallenges={() => triggerAppBack()}
             onPrimaryCta={() => setView("login")}
             primaryCtaLabel="Sign In to Enroll"
           />
@@ -1922,7 +1923,7 @@ export default function BellyFatShredView() {
           enrolled={Boolean(progress)}
           currentDay={(progress.currentWeek - 1) * 7 + progress.currentDay}
           progressPercent={completionPercentage}
-          onBackToChallenges={() => setView("challenges")}
+          onBackToChallenges={() => triggerAppBack()}
           onPrimaryCta={() => {
             if (shredCatalogEntry?.isPremium && !isPremiumUser) {
               setView("pricing");
@@ -3354,7 +3355,10 @@ export default function BellyFatShredView() {
                   exercises={shredScheduleData.exercises}
                   activeIndex={workoutPlayerIndex}
                   onActiveIndexChange={setWorkoutPlayerIndex}
-                  onCompleteWorkout={() => {
+                  onCompleteWorkout={(meta) => {
+                    if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                      return;
+                    }
                     setIsWorkoutExecutionMode(false);
                     handleToggleWorkout(true);
                   }}

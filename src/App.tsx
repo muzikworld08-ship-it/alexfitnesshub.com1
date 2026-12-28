@@ -16,6 +16,7 @@ import { StoreProvider, useStore } from "./context/StoreContext";
 import {
   PATH_TO_VIEW_MAP,
   VIEW_TO_PATH_MAP,
+  isKnownView,
   isModuleShellView,
   isModuleSubRoutePath,
   resolveViewFromPath
@@ -102,6 +103,11 @@ const WorkoutsModuleView = lazyWithRetry(() => import("./components/WorkoutsModu
 const CustomProgramDetailView = lazyWithRetry(() => import("./components/CustomProgramDetailView"), "CustomProgramDetailView");
 const HybridWarrior180View = lazyWithRetry(() => import("./components/HybridWarrior180View"), "HybridWarrior180View");
 const GenderSelectionModal = lazyWithRetry(() => import("./components/GenderSelectionModal"), "GenderSelectionModal");
+const NotFoundView = lazyWithRetry(() => import("./components/NotFoundView"), "NotFoundView");
+const SocialPostComposerModal = lazyWithRetry(
+  () => import("./components/social/SocialPostComposerModal").then(m => ({ default: m.SocialPostComposerModal })),
+  "SocialPostComposerModal"
+);
 
 
 
@@ -157,13 +163,6 @@ function FitnessAppContent() {
   const [selectedPdfProductId, setSelectedPdfProductId] = useState<string>("afh-journal-weight-loss");
   const [pdfSuccessOrderId, setPdfSuccessOrderId] = useState<string>("");
   const [pdfSuccessReference, setPdfSuccessReference] = useState<string>("");
-  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
-
-  useEffect(() => {
-    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
-    window.addEventListener("gmp-quota-exceeded", onQuotaExceeded);
-    return () => window.removeEventListener("gmp-quota-exceeded", onQuotaExceeded);
-  }, []);
 
   const renderSkeletonForView = (view: string) => {
     if (["dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory"].includes(view)) {
@@ -314,7 +313,7 @@ function FitnessAppContent() {
         if (needsOnboarding && currentView !== "onboarding" && currentView !== "start") {
           setView("onboarding");
         } else if (isAuthEntryView) {
-          setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
+          setView(resolveAndConsumeAttemptedView(user, "home"));
         }
       }
       return;
@@ -330,7 +329,7 @@ function FitnessAppContent() {
       if (needsOnboarding && currentView !== "start") {
         setView("onboarding");
       } else if (isEntryOrAuthView) {
-        const nextView = resolveAndConsumeAttemptedView(user, "progress-tracker");
+        const nextView = resolveAndConsumeAttemptedView(user, "home");
         setView(nextView);
       }
     } else if (!currentUid && previousUid) {
@@ -356,7 +355,7 @@ function FitnessAppContent() {
         if (needsOnboarding) {
           setView("onboarding");
         } else {
-          setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
+          setView(resolveAndConsumeAttemptedView(user, "home"));
         }
       } else {
         setIsAuthOpen(false);
@@ -487,20 +486,28 @@ function FitnessAppContent() {
     }
   }, [currentView]);
 
-  // Persist & restore per-view scroll position across refreshes via sessionStorage
+  const preserveSavedScrollRef = React.useRef<boolean>(true);
+
+  // Persist & restore per-view scroll position across refreshes and browser Back/Forward via sessionStorage
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const storageKey = `afh_scroll_${currentView}`;
+    const shouldRestore = preserveSavedScrollRef.current;
+    preserveSavedScrollRef.current = false;
+
     let restored = false;
-    try {
-      const savedY = Number(sessionStorage.getItem(storageKey));
-      if (Number.isFinite(savedY) && savedY > 0) {
-        window.setTimeout(() => {
-          window.scrollTo({ top: savedY, behavior: "auto" });
-        }, 120);
-        restored = true;
-      }
-    } catch {}
+    if (shouldRestore) {
+      try {
+        const savedY = Number(sessionStorage.getItem(storageKey));
+        if (Number.isFinite(savedY) && savedY > 0) {
+          window.setTimeout(() => {
+            window.scrollTo({ top: savedY, behavior: "auto" });
+          }, 120);
+          restored = true;
+        }
+      } catch {}
+    }
+
     let timer: number | null = null;
     const onScroll = () => {
       if (timer) window.clearTimeout(timer);
@@ -514,7 +521,7 @@ function FitnessAppContent() {
     return () => {
       if (timer) window.clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
-      if (!restored) {
+      if (!restored || window.scrollY > 0) {
         try {
           sessionStorage.setItem(storageKey, String(Math.round(window.scrollY)));
         } catch {}
@@ -597,6 +604,7 @@ function FitnessAppContent() {
       }
 
       isNavigatingHistoryRef.current = true;
+      preserveSavedScrollRef.current = true;
       const incomingIdx =
         typeof event.state?.afhIndex === "number"
           ? event.state.afhIndex
@@ -670,9 +678,11 @@ function FitnessAppContent() {
     }
   }, []);
 
-  // Perform instant scroll to top whenever the current view/route changes
+  // Perform instant scroll to top on programmatic forward route changes when no saved scroll is restoring
   React.useLayoutEffect(() => {
-    safeScrollToTop();
+    if (!preserveSavedScrollRef.current) {
+      safeScrollToTop();
+    }
   }, [currentView]);
 
   const [isPremiumModalOpen, setIsPremiumModalOpen] = useState(false);
@@ -733,8 +743,11 @@ function FitnessAppContent() {
       if (isModuleSubRoutePath(targetView)) {
         resolvedView = resolveViewFromPath(targetView.split("?")[0].split("#")[0]);
       } else {
-        resolvedView = PATH_TO_VIEW_MAP[targetView] || targetView.replace(/^\/premium\//, "").replace(/^\//, "");
+        const cleanPath = targetView.split("?")[0].split("#")[0];
+        resolvedView = PATH_TO_VIEW_MAP[cleanPath] || resolveViewFromPath(cleanPath);
       }
+    } else if (!isKnownView(resolvedView)) {
+      resolvedView = "not-found";
     }
 
     if (resolvedView === "pricing") {
@@ -765,6 +778,13 @@ function FitnessAppContent() {
       setView("pricing");
       safeScrollToTop();
       return;
+    }
+
+    if (typeof window !== "undefined" && decision.targetView !== currentView) {
+      try {
+        sessionStorage.setItem(`afh_scroll_${currentView}`, String(Math.round(window.scrollY)));
+      } catch {}
+      preserveSavedScrollRef.current = false;
     }
 
     const fromTabIdx = getPrimaryTabIndex(currentView);
@@ -949,25 +969,6 @@ function FitnessAppContent() {
 
   return (
     <div className="relative isolate min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F7F7] dark:bg-[#050505] text-[#171717] dark:text-white transition-colors duration-200">
-      {gmpQuotaExceeded && (
-        <div
-          role="alert"
-          className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm"
-        >
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{" "}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{" "}
-            for instructions to update your account.
-          </span>
-        </div>
-      )}
       <AppLoader
         visible={(isBootBlocking && !isBootLoaderTimedOut) || isRouteTransitionLoader}
         minDisplayMs={120}
@@ -1196,9 +1197,10 @@ function FitnessAppContent() {
                 <AdminDashboard />
               )}
 
-              {/* Catch-all route fallback to ensure zero broken or unavailable buttons */}
-              {!["home", "education", "onboarding", "start", "payment-success", "library", "workout-generator", "nutrition", "daily-plan", "dashboard", "weekly-reports", "daily-habit-tracker", "daily-calibration-desk", "handbook", "weight-trajectory", "progress-tracker", "tracker", "activity-tracker", "coach", "community", "success-stories", "saved-exercises", "workout-videos", "belly-fat-shred", "women-confidence", "challenges", "training-hub", "custom-program", "free-workout", "immortal-90", "immortal_90", "90-day-immortal", "90_day_immortal", "immortal", "immortal-challenge", "flagship-90", "posture-vitality", "posture_vitality", "posture-challenge", "posture-correction", "posture", "challenge-engine", "workout-engine", "admin-challenge-engine", "home-workout-challenge", "180-day-challenge", "home-challenge", "hybrid-warrior-180", "hybrid_warrior_180", "hybrid-warrior", "lifestyle-academy", "pricing", "bmiCalculator", "calculator", "body-calculator", "macro-calculator", "body-stats", "body-stats-calculator", "bmi-calculator", "assessment", "physique-assessment", "login", "signin", "signup", "register", "auth", "store", "product-detail", "printable-pdfs", "printable", "printables", "pdf", "pdfs", "journals", "printable-pdf-detail", "printable-pdf-success", "printable-pdfs/success", "my-digital-products", "digital-products", "my-pdfs", "settings", "preferences", "profile", "account", "cardio", "strength", "install", "admin"].includes(currentView) && (
-                <WorkoutsModuleView setView={handleSetView} />
+              {/* Friendly error / not-found fallback so broken routes never go blank */}
+              {(currentView === "not-found" ||
+                !isKnownView(currentView)) && (
+                <NotFoundView setView={handleSetView} onBack={handleAppBack} />
               )}
               </React.Suspense>
             </SectionErrorBoundary>
@@ -1270,6 +1272,24 @@ function FitnessAppContent() {
       {!isStartFlowView && !isCoachFullView && currentView !== "onboarding" && (
         <React.Suspense fallback={null}>
           <MobileBottomNav currentView={currentView} setView={handleSetView} />
+        </React.Suspense>
+      )}
+
+      {/* Global Social Post Composer launched from + button or Home feed */}
+      {user && !isStartFlowView && currentView !== "onboarding" && (
+        <React.Suspense fallback={null}>
+          <SocialPostComposerModal
+            onPostCreated={() => {
+              try {
+                sessionStorage.removeItem("afh_scroll_home");
+              } catch {}
+              if (currentView !== "home") {
+                handleSetView("home");
+              } else {
+                safeScrollToTop();
+              }
+            }}
+          />
         </React.Suspense>
       )}
 

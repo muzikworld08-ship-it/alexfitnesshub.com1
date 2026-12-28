@@ -16,6 +16,7 @@ import {
   HeartPulse,
   HelpCircle,
   History,
+  Home,
   LayoutGrid,
   Lock,
   Medal,
@@ -39,28 +40,29 @@ import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
   getProgramFallbackArtwork,
-  normalizeProgramCatalogKey,
   type ProgramCatalogEntry
 } from "../constants/programCatalog";
-import {
-  isAudienceVisibleToUser,
-  normalizeUserGender,
-  resolveItemAudience
-} from "../utils/audienceFilter";
 import { hasPaidAccess } from "../utils/accessControl";
-import { calculateConsistencyStreak } from "../utils/streakManager";
+import { resolveSingleActiveChallenge } from "../utils/trainingRecommendationEngine";
+import ChallengePlanWizardModal from "./ChallengePlanWizardModal";
+import {
+  DAILY_PROGRESS_UPDATED_EVENT,
+  getUnifiedDailySnapshot
+} from "../utils/dailyProgressSourceOfTruth";
+import HomeDailyCheckCard from "./home/HomeDailyCheckCard";
 import { PROGRAM_UNLOCKED_EVENT, getProgramWaitState } from "../utils/programWaitManager";
 import { getLocalDateKey, getUserTimeZone } from "../utils/timezone";
+import { triggerAppBack } from "../utils/backNavigation";
 import { triggerHaptic } from "../platform/nativeBridge";
 
 type WorkoutsTabId = "today" | "programs" | "strength" | "progress" | "more";
 
 const WORKOUTS_NAV_ITEMS: ModuleNavItem[] = [
   { id: "today", label: "Today", icon: CalendarCheck, route: "/workouts/today" },
-  { id: "programs", label: "Programs", icon: Trophy, route: "/workouts/programs" },
-  { id: "strength", label: "Rankings", icon: Medal, route: "/workouts/strength" },
+  { id: "programs", label: "Plan", icon: Trophy, route: "/workouts/programs" },
   { id: "progress", label: "Progress", icon: Activity, route: "/workouts/progress" },
-  { id: "more", label: "More", icon: LayoutGrid, route: "/workouts/more" }
+  { id: "more", label: "More", icon: LayoutGrid, route: "/workouts/more" },
+  { id: "main-home", label: "Home", icon: Home, route: "/" }
 ];
 
 const TAB_ORDER: Record<WorkoutsTabId, number> = {
@@ -126,6 +128,14 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
   });
   const [slideDir, setSlideDir] = useState<number>(1);
   const [, setCooldownTick] = useState(0);
+  const [progressTick, setProgressTick] = useState(0);
+  const [showPlanWizard, setShowPlanWizard] = useState(false);
+
+  useEffect(() => {
+    const bump = () => setProgressTick((n) => n + 1);
+    window.addEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+    return () => window.removeEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+  }, []);
 
   // Sync tab on browser Back/Forward inside /workouts/*
   useEffect(() => {
@@ -163,16 +173,20 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
 
   const handleTabNavigate = useCallback(
     (item: ModuleNavItem) => {
+      if (item.id === "main-home") {
+        setView("home");
+        return;
+      }
       const nextTab = item.id as WorkoutsTabId;
       if (nextTab === activeTab) return;
       setSlideDir(TAB_ORDER[nextTab] >= TAB_ORDER[activeTab] ? 1 : -1);
       setActiveTab(nextTab);
-      syncModuleRouteUrl(item.route, { view: "challenges", workoutsTab: nextTab });
+      syncModuleRouteUrl(item.route, { view: "challenges", workoutsTab: nextTab }, true);
       if (typeof window !== "undefined") {
         window.scrollTo({ top: 0, behavior: "auto" });
       }
     },
-    [activeTab]
+    [activeTab, setView]
   );
 
   const switchToTab = useCallback(
@@ -220,65 +234,45 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     }).length;
   }, [activityLogs, todayDateKey, timeZone]);
 
-  const streakData = useMemo(
-    () => calculateConsistencyStreak(activityLogs),
-    [activityLogs]
+  const unifiedSnapshot = useMemo(
+    () =>
+      getUnifiedDailySnapshot({
+        user,
+        activityLogs,
+        programs,
+        programProgress,
+        activeProgramId,
+        isPaidMember
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, activityLogs, programs, programProgress, activeProgramId, isPaidMember, progressTick]
   );
 
-  const explicitUserGender = useMemo(
-    () =>
-      normalizeUserGender(
-        user?.gender ||
-          (user?.workoutTrack === "female"
-            ? "Female"
-            : user?.workoutTrack === "male"
-              ? "Male"
-              : "")
-      ),
-    [user]
+  const streakData = useMemo(
+    () => ({
+      currentStreak: unifiedSnapshot.streakDays,
+      longestStreak: unifiedSnapshot.bestStreakDays,
+      isTodayCompleted: unifiedSnapshot.workoutDoneToday
+    }),
+    [unifiedSnapshot]
   );
 
   const isAdmin = Boolean(
     user?.role === "admin" || (user?.email && isEmailAdmin(user.email))
   );
 
-  const enrolledPrograms = useMemo(() => {
-    const hasFree = programs.some(
-      (p) => p.id === FREE_FOUNDATION_PROGRAM.id || p.isPremium === false
-    );
-    const allPrograms = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
-    const activeNorm = activeProgramId ? normalizeProgramCatalogKey(activeProgramId) : "";
-
-    return allPrograms
-      .filter((program) => {
-        if (
-          !isAdmin &&
-          explicitUserGender &&
-          !isAudienceVisibleToUser(resolveItemAudience(program), explicitUserGender, false)
-        ) {
-          return false;
-        }
-        const unlocked = isProgramFreeEntry(program) || isPaidMember;
-        if (!unlocked) return false;
-        const progress = programProgress[program.progressKey] || programProgress[program.id];
-        return Boolean(
-          progress?.enrolled &&
-            (progress.hasJoined ||
-              progress.enrolledByUser ||
-              (progress.completedWorkoutIds && progress.completedWorkoutIds.length > 0) ||
-              (progress.progressPercent && progress.progressPercent > 0))
-        );
-      })
-      .sort((a, b) => {
-        if (activeNorm) {
-          const aMatch = a.progressKey === activeProgramId || a.id === activeProgramId || normalizeProgramCatalogKey(a.id) === activeNorm;
-          const bMatch = b.progressKey === activeProgramId || b.id === activeProgramId || normalizeProgramCatalogKey(b.id) === activeNorm;
-          if (aMatch && !bMatch) return -1;
-          if (!aMatch && bMatch) return 1;
-        }
-        return 0;
-      });
-  }, [programs, programProgress, isPaidMember, activeProgramId, explicitUserGender, isAdmin]);
+  const singleActive = useMemo(
+    () =>
+      resolveSingleActiveChallenge({
+        user,
+        programs,
+        programProgress,
+        activeProgramId,
+        isPaidMember
+      }),
+    [user, programs, programProgress, activeProgramId, isPaidMember]
+  );
+  const enrolledPrograms = useMemo(() => [singleActive.program], [singleActive.program]);
 
   const formattedTodayLabel = useMemo(() => {
     try {
@@ -432,11 +426,12 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
       onBackToMain={() => {
         if (activeTab !== "today") {
           setActiveTab("today");
+          syncModuleRouteUrl("/workouts/today", { view: "challenges", workoutsTab: "today" }, true);
           return;
         }
-        setView("home");
+        triggerAppBack();
       }}
-      backLabel={activeTab !== "today" ? "Back to Workouts" : "Back to main site"}
+      backLabel={activeTab !== "today" ? "Back to Workouts" : "Back to previous screen"}
       navItems={WORKOUTS_NAV_ITEMS}
       activeId={activeTab}
       onNavigate={handleTabNavigate}
@@ -495,147 +490,103 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
             </div>
           </section>
 
-          {/* Enrolled Programs */}
+          {/* Your One Matched Active Challenge */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg-muted)]">
-                Active Programs
+                {singleActive.isSafeBeginnerFallback ? "Safe Beginner Plan" : "My Active Plan"}
               </h3>
               <button
                 type="button"
-                onClick={() => switchToTab("programs")}
+                onClick={() => setShowPlanWizard(true)}
                 className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer"
               >
-                Browse all
+                Change my plan
               </button>
             </div>
 
-            {enrolledPrograms.length === 0 ? (
-              <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-5 text-center space-y-3 shadow-xs">
-                <div className="w-12 h-12 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] flex items-center justify-center mx-auto">
-                  <Dumbbell className="w-6 h-6 text-[var(--primary)]" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-base font-black text-[var(--fg)]">
-                    No active program yet
-                  </h4>
-                  <p className="text-xs text-[var(--fg-muted)] max-w-sm mx-auto">
-                    Join a Home or Gym challenge to see today’s workout here, or jump straight into the Free Foundation plan.
-                  </p>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2 pt-1 justify-center">
-                  <button
-                    type="button"
-                    onClick={() => switchToTab("programs")}
-                    className="min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                  >
-                    Browse Programs
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setView("free-workout")}
-                    className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[var(--fg)] text-xs font-black uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                  >
-                    Free Foundation
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {enrolledPrograms.map((program) => {
-                  const progress =
-                    programProgress[program.progressKey] || programProgress[program.id];
-                  const pct = Math.min(
-                    100,
-                    Math.max(0, Math.round(progress?.progressPercent || 0))
-                  );
-                  const currentDay = Math.max(1, progress?.currentDay || 1);
-                  const waitState = getProgramWaitState(
-                    program.progressKey || program.id,
-                    user?.timeZone
-                  );
+            {(() => {
+              const program = singleActive.program;
+              const progress = singleActive.progress;
+              const pct = Math.min(100, Math.max(0, Math.round(progress?.progressPercent || 0)));
+              const currentDay = Math.max(1, progress?.currentDay || 1);
+              const waitState = getProgramWaitState(
+                program.progressKey || program.id,
+                user?.timeZone
+              );
 
-                  return (
-                    <div
-                      key={program.id}
-                      className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 space-y-3 shadow-xs"
-                    >
-                      <div className="flex items-center gap-3">
-                        <ProgramThumbnailImage
-                          src={program.thumbnailUrl}
-                          fallbackSrc={getProgramFallbackArtwork(program, "thumbnail")}
-                          alt={program.title}
-                          sizeClassName="w-16 h-16"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h4 className="text-sm font-black uppercase tracking-tight text-[var(--fg)] line-clamp-2 leading-snug">
-                            {program.title}
-                          </h4>
-                          <p className="text-[11px] font-bold text-[var(--fg-muted)] mt-0.5">
-                            Day {currentDay} · {pct}% complete
-                          </p>
-                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--line)] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
-                              style={{ width: `${Math.max(4, pct)}%` }}
-                            />
-                          </div>
+              return (
+                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center gap-3">
+                    <ProgramThumbnailImage
+                      src={program.thumbnailUrl}
+                      fallbackSrc={getProgramFallbackArtwork(program, "thumbnail")}
+                      alt={program.title}
+                      sizeClassName="w-16 h-16"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-sm font-black uppercase tracking-tight text-[var(--fg)] line-clamp-2 leading-snug">
+                        {program.title}
+                      </h4>
+                      <p className="text-[11px] font-bold text-[var(--fg-muted)] mt-0.5">
+                        {progress ? `Day ${currentDay} · ${pct}% done` : `${program.duration} plan`}
+                      </p>
+                      {progress && (
+                        <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--line)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
+                            style={{ width: `${Math.max(4, pct)}%` }}
+                          />
                         </div>
-                      </div>
-
-                      {waitState.isWaiting ? (
-                        <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Clock className="w-4 h-4 text-[var(--success)] shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold text-[var(--fg)] truncate">
-                                Workout complete for today
-                              </p>
-                              <p className="text-[11px] text-[var(--fg-muted)] truncate">
-                                Next day unlocks in {waitState.remainingFormatted}
-                              </p>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenProgram(program)}
-                            className="shrink-0 min-h-[36px] px-3 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] text-[11px] font-bold cursor-pointer"
-                          >
-                            View
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenProgram(program)}
-                          className="w-full min-h-[44px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                        >
-                          <Play className="w-4 h-4 fill-current" />
-                          <span>Open Workout · Day {currentDay}</span>
-                        </button>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  </div>
 
-            <button
-              type="button"
-              onClick={() => switchToTab("programs")}
-              className="w-full rounded-2xl bg-[var(--surface)] border border-dashed border-[var(--line)] hover:border-[var(--primary)] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-wider text-[var(--fg)]">
-                  Explore Challenges You Haven&apos;t Joined Yet
-                </p>
-                <p className="text-[11px] text-[var(--fg-muted)] truncate">
-                  View all unjoined Home &amp; Gym challenges tailored to your profile
-                </p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[var(--primary)] shrink-0" />
-            </button>
+                  <p className="text-xs text-[var(--fg-muted)] leading-relaxed bg-[var(--surface-2)] rounded-xl px-3 py-2">
+                    <span className="font-bold text-[var(--fg)]">Why this fits you: </span>
+                    {singleActive.whyThisFitsYou}
+                  </p>
+
+                  {waitState.isWaiting ? (
+                    <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Clock className="w-4 h-4 text-[var(--success)] shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[var(--fg)] truncate">
+                            Workout done for today
+                          </p>
+                          <p className="text-[11px] text-[var(--fg-muted)] truncate">
+                            Next unlocks in {waitState.remainingFormatted}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenProgram(program)}
+                        className="shrink-0 min-h-[36px] px-3 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--fg)] text-[11px] font-bold cursor-pointer"
+                      >
+                        View
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenProgram(program)}
+                      className="w-full min-h-[46px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>
+                        {progress ? `Start Workout · Day ${currentDay}` : "Start Plan"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </section>
+
+          {/* Today's Checklist & Weekly Summary (moved from Home feed to Workout page) */}
+          <HomeDailyCheckCard setView={setView} />
 
           {/* Today's Daily Lifestyle Checklist Score */}
           <button
@@ -826,6 +777,11 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
           })}
         </div>
       )}
+      <ChallengePlanWizardModal
+        open={showPlanWizard}
+        mode="change"
+        onClose={() => setShowPlanWizard(false)}
+      />
     </ModuleShell>
   );
 }

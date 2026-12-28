@@ -32,6 +32,14 @@ import PWAInstallButton from "./PWAInstallButton";
 import StrengthProfileSection from "./strength/StrengthProfileSection";
 import InjuryMemoryConsentCard from "./coach/InjuryMemoryConsentCard";
 import { formatAthleteHandle, sanitizeUsernameInput, validateUsername } from "../utils/username";
+import { CORE_PROGRAM_CATALOG_UI, getCoreProgramCatalogEntry, getProgramFallbackArtwork, normalizeProgramCatalogKey } from "../constants/programCatalog";
+import { isAudienceVisibleToUser, normalizeUserGender, resolveItemAudience } from "../utils/audienceFilter";
+import ChallengePlanWizardModal from "./ChallengePlanWizardModal";
+import ProgramThumbnailImage from "./ProgramThumbnailImage";
+import {
+  DAILY_PROGRESS_UPDATED_EVENT,
+  getUnifiedDailySnapshot
+} from "../utils/dailyProgressSourceOfTruth";
 
 interface ProfileViewProps {
   setView: (view: string) => void;
@@ -45,8 +53,18 @@ export default function ProfileView({ setView }: ProfileViewProps) {
     updateProfileDetails,
     updateProfilePicture,
     programProgress,
+    activeProgramId,
+    setActiveTrainingProgram,
     activityLogs
   } = useApp();
+  const [showPlanWizard, setShowPlanWizard] = useState(false);
+  const [progressTick, setProgressTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setProgressTick((n) => n + 1);
+    window.addEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+    return () => window.removeEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
+  }, []);
 
   const isPremium = checkIsUserPremium(user);
   const isAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
@@ -224,7 +242,16 @@ export default function ProfileView({ setView }: ProfileViewProps) {
     (p) => p && (p.enrolled || p.hasJoined || (p.completedWorkoutIds?.length || 0) > 0)
   ).length;
 
-  const weightNum = parseFloat(weight);
+  const unifiedSnapshot = getUnifiedDailySnapshot({
+    user,
+    activityLogs,
+    programProgress,
+    activeProgramId,
+    isPaidMember: isPremium
+  });
+  void progressTick;
+
+  const weightNum = parseFloat(weight) || unifiedSnapshot.currentWeightKg || 0;
   const heightNum = parseFloat(height);
   const bmi =
     weightNum > 0 && heightNum > 0
@@ -314,30 +341,30 @@ export default function ProfileView({ setView }: ProfileViewProps) {
           <p className="mt-3 text-xs font-semibold text-[#E10600]">{photoError}</p>
         )}
 
-        {/* Quick Real Telemetry Strip */}
-        <div className="mt-5 pt-4 border-t border-[#E5E5E5] dark:border-[#303030] grid grid-cols-3 gap-3 text-center">
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
-              Active Programs
+        {/* Unified Real Stats Strip (Matches Home, Workouts, Nutrition & Progress) */}
+        <div className="mt-5 pt-4 border-t border-[var(--line)] grid grid-cols-3 gap-3 text-center">
+          <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+            <span className="text-[10px] font-bold uppercase text-[var(--fg-muted)] block">
+              Streak
             </span>
-            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
-              {activeProgramsCount}
-            </span>
-          </div>
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
-              Logged Drills
-            </span>
-            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
-              {activityLogs?.length || 0}
+            <span className="text-lg font-black text-[var(--fg)] tabular-nums">
+              {unifiedSnapshot.streakDays}d
             </span>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <span className="text-[10px] font-mono font-bold uppercase text-[#666666] dark:text-[#BDBDBD] block">
-              BMI Estimate
+          <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+            <span className="text-[10px] font-bold uppercase text-[var(--fg-muted)] block">
+              Plan Done
             </span>
-            <span className="text-lg font-black font-mono text-[#171717] dark:text-white tabular-nums">
-              {bmi || "—"}
+            <span className="text-lg font-black text-[var(--fg)] tabular-nums">
+              {unifiedSnapshot.activePlanPct}%
+            </span>
+          </div>
+          <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+            <span className="text-[10px] font-bold uppercase text-[var(--fg-muted)] block">
+              {unifiedSnapshot.currentWeightKg ? "Weight" : "BMI"}
+            </span>
+            <span className="text-lg font-black text-[var(--fg)] tabular-nums">
+              {unifiedSnapshot.currentWeightKg ? `${unifiedSnapshot.currentWeightKg} kg` : bmi || "—"}
             </span>
           </div>
         </div>
@@ -549,6 +576,126 @@ export default function ProfileView({ setView }: ProfileViewProps) {
         })}
       </section>
 
+      {/* Saved Plans & Purchases (Existing User History & Switcher) */}
+      <section className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-black uppercase tracking-tight text-[var(--fg)]">
+              Saved Plans &amp; Purchases
+            </h2>
+            <p className="text-xs text-[var(--fg-muted)]">
+              Choose one active challenge. All progress and purchases stay saved.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setView("my-digital-products")}
+              className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
+            >
+              Purchases &amp; PDFs
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPlanWizard(true)}
+              className="min-h-[38px] px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+            >
+              Change my plan
+            </button>
+          </div>
+        </div>
+
+        {(() => {
+          const explicitGender = normalizeUserGender(user.gender || user.workoutTrack || "");
+          const activeNorm = activeProgramId ? normalizeProgramCatalogKey(activeProgramId) : "";
+          const savedEntries = Object.values(programProgress || {}).filter((p) =>
+            Boolean(
+              p &&
+                (p.enrolled ||
+                  p.hasJoined ||
+                  p.enrolledByUser ||
+                  (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) ||
+                  (p.progressPercent && p.progressPercent > 0))
+            )
+          );
+          const visibleSaved = savedEntries.filter((item) => {
+            if (isAdmin || !explicitGender) return true;
+            const entry = getCoreProgramCatalogEntry(item.programId);
+            return isAudienceVisibleToUser(resolveItemAudience(entry), explicitGender, false);
+          });
+
+          if (visibleSaved.length === 0) {
+            const currentCatalog = CORE_PROGRAM_CATALOG_UI.find(
+              (c) => normalizeProgramCatalogKey(c.id) === activeNorm
+            );
+            return (
+              <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[var(--fg)]">
+                    {currentCatalog?.title || "Personalized Training Plan"}
+                  </p>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    Tap &ldquo;Change my plan&rdquo; anytime to match a different goal or schedule.
+                  </p>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-2">
+              {visibleSaved.map((item) => {
+                const entry = getCoreProgramCatalogEntry(item.programId);
+                const normId = normalizeProgramCatalogKey(item.programId);
+                const isCurrent = Boolean(activeNorm && normId === activeNorm);
+                const pct = Math.min(100, Math.max(0, Math.round(item.progressPercent || 0)));
+                return (
+                  <div
+                    key={item.programId}
+                    className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
+                      isCurrent
+                        ? "bg-[var(--primary)]/5 border-[var(--primary)]"
+                        : "bg-[var(--surface-2)] border-[var(--line)]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ProgramThumbnailImage
+                        src={item.imageUrl || entry.thumbnailUrl}
+                        fallbackSrc={getProgramFallbackArtwork(entry, "thumbnail")}
+                        alt={item.programTitle || entry.title}
+                        sizeClassName="w-12 h-12"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[var(--fg)] truncate">
+                          {item.programTitle || entry.title}
+                        </p>
+                        <p className="text-xs text-[var(--fg-muted)] tabular-nums">
+                          Day {Math.max(1, item.currentDay || 1)} · {pct}% done
+                        </p>
+                      </div>
+                    </div>
+
+                    {isCurrent ? (
+                      <span className="px-3 py-1 rounded-full bg-[var(--primary)] text-white text-[11px] font-black uppercase shrink-0">
+                        Active
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void setActiveTrainingProgram(item.programId, item)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-xs font-bold text-[var(--fg)] shrink-0 cursor-pointer"
+                      >
+                        Set Active
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+      </section>
+
       {/* Coach Aura Injury Memory & Privacy Consent (relocated from full-screen Coach chat) */}
       <InjuryMemoryConsentCard uid={user.uid} onMemoryChange={() => {}} />
 
@@ -639,6 +786,11 @@ export default function ProfileView({ setView }: ProfileViewProps) {
             setPhotoUploading(false);
           }
         }}
+      />
+      <ChallengePlanWizardModal
+        open={showPlanWizard}
+        mode="change"
+        onClose={() => setShowPlanWizard(false)}
       />
     </div>
   );

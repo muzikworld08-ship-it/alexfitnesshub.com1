@@ -25,6 +25,7 @@ import {
   X
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import ThemeModeSelector from "./ThemeModeSelector";
 import WorkoutReminderCard from "./WorkoutReminderCard";
@@ -64,7 +65,6 @@ import {
 } from "../platform/nativeLocation";
 import { isCapacitorNative } from "../platform/apiClient";
 import { Geolocation } from "@capacitor/geolocation";
-import { setNewNavPreviewEnabled, useNavPreview } from "../utils/navPreview";
 import { setWorkoutLoggerPreviewEnabled, useWorkoutLoggerPreview } from "../utils/workoutLoggerPreview";
 
 interface SettingsViewProps {
@@ -80,7 +80,6 @@ const LEAD_TIME_OPTIONS = [
 
 export default function SettingsView({ setView }: SettingsViewProps) {
   const { user, themeMode, resolvedTheme, resetAllSettings, updateProfileDetails, updateProfilePicture } = useApp();
-  const newNavEnabled = useNavPreview();
   const workoutLoggerEnabled = useWorkoutLoggerPreview();
   const [schedule, setSchedule] = useState<WorkoutReminderSchedule>(() =>
     getSavedReminderSchedule()
@@ -451,7 +450,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
 
         <button
           type="button"
-          onClick={() => setView(user ? "dashboard" : "home")}
+          onClick={() => triggerAppBack()}
           className="min-h-[40px] px-3 py-2 rounded-xl bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.12] border border-[var(--border)] dark:border-white/12 text-xs font-bold text-[var(--text)] dark:text-white flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4 text-[#E10600]" />
@@ -691,51 +690,6 @@ export default function SettingsView({ setView }: SettingsViewProps) {
         <ThemeModeSelector />
       </section>
 
-      {/* Section 1B: New Navigation (Preview) — OFF by default */}
-      <section
-        aria-labelledby="settings-nav-preview-heading"
-        className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 shadow-sm"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] flex items-center justify-center shrink-0">
-              <Navigation className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="settings-nav-preview-heading"
-                className="text-base sm:text-lg font-black uppercase tracking-tight text-[var(--fg)]"
-              >
-                New navigation (preview)
-              </h2>
-              <p className="text-xs text-[var(--fg-muted)] mt-0.5 max-w-xl">
-                Try the rounded bottom bar with a raised center <strong>+</strong> quick-action button and swipe switching between all 6 tabs. Turn off anytime to return to the classic bar. You can also preview with <code className="font-mono text-[11px]">?nav=new</code>.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={newNavEnabled}
-            aria-label="New navigation (preview)"
-            onClick={() => setNewNavPreviewEnabled(!newNavEnabled)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${
-              newNavEnabled
-                ? "bg-[var(--primary)] border-[var(--primary)]"
-                : "bg-[var(--surface-2)] border-[var(--line)]"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                newNavEnabled ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
-        </div>
-      </section>
-
       {/* Section 1C: Workout Logger & Feedback — ON by default */}
       <section
         aria-labelledby="settings-logger-preview-heading"
@@ -962,10 +916,10 @@ export default function SettingsView({ setView }: SettingsViewProps) {
                 id="settings-location-heading"
                 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#171717] dark:text-white"
               >
-                Location Check (Cardio GPS)
+                Location &amp; Cardio GPS
               </h2>
               <p className="text-xs text-[#666666] dark:text-[#BDBDBD] mt-0.5">
-                Verify browser, HTTPS, and device GPS readiness before starting outdoor routes.
+                Check location access before starting outdoor runs, walks, or rides.
               </p>
             </div>
           </div>
@@ -979,74 +933,46 @@ export default function SettingsView({ setView }: SettingsViewProps) {
             {locTesting ? (
               <>
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Testing GPS...</span>
+                <span>Checking...</span>
               </>
             ) : (
               <>
                 <Navigation className="w-3.5 h-3.5" />
-                <span>Test GPS</span>
+                <span>Check Location</span>
               </>
             )}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
-              Permission State
-            </div>
-            <div
-              className={`text-xs font-black uppercase mt-1 ${
-                locPermState === "granted"
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : locPermState === "denied" || locPermState === "unavailable"
-                    ? "text-[#E10600]"
-                    : "text-amber-600 dark:text-[#D4AF37]"
-              }`}
-            >
-              {locPermState === "granted"
-                ? "Granted"
-                : locPermState === "denied"
-                  ? "Blocked / Denied"
-                  : locPermState === "unavailable"
-                    ? "GPS Unavailable / Off"
-                    : locPermState === "timeout"
-                      ? "Timed Out (Retry)"
-                      : "Prompt Required"}
-            </div>
+        <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030] flex items-center justify-between gap-3">
+          <div className="text-xs font-bold text-[#171717] dark:text-white">
+            Location Access
           </div>
-
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
-              Secure Context
-            </div>
-            <div
-              className={`text-xs font-black uppercase mt-1 ${
-                typeof window !== "undefined" && window.isSecureContext
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-[#E10600]"
-              }`}
-            >
-              {typeof window !== "undefined" && window.isSecureContext
-                ? "HTTPS / Secure"
-                : "Insecure (HTTPS needed)"}
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl bg-[#F7F7F7] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#303030]">
-            <div className="text-[10px] font-mono uppercase text-[#666666] dark:text-neutral-400">
-              Frame Context
-            </div>
-            <div className="text-xs font-black uppercase mt-1 text-[#171717] dark:text-white">
-              {isEmbeddedIframe() ? "Embedded Preview" : "Standalone Tab"}
-            </div>
+          <div
+            className={`text-xs font-black uppercase ${
+              locPermState === "granted"
+                ? "text-[var(--success)]"
+                : locPermState === "denied" || locPermState === "unavailable"
+                  ? "text-[#E10600]"
+                  : "text-[#666666] dark:text-neutral-300"
+            }`}
+          >
+            {locPermState === "granted"
+              ? "Allowed"
+              : locPermState === "denied"
+                ? "Blocked"
+                : locPermState === "unavailable"
+                  ? "Off / Unavailable"
+                  : locPermState === "timeout"
+                    ? "Timed Out"
+                    : "Not Asked Yet"}
           </div>
         </div>
 
         {(isEmbeddedIframe() || locIframeBlocked) && typeof window !== "undefined" && (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="text-xs text-[#171717] dark:text-amber-100">
-              Embedded previews often block browser GPS prompts. Open in a full browser tab for reliable GPS testing.
+          <div className="p-3.5 rounded-2xl bg-[#E10600]/8 border border-[#E10600]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="text-xs text-[#171717] dark:text-neutral-200">
+              Location access is blocked here. Open in your browser tab to allow GPS.
             </div>
             <a
               href={window.location.href}
@@ -1054,7 +980,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
               rel="noopener noreferrer"
               className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white text-black border border-black/15 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0"
             >
-              <span>Open in a new tab</span>
+              <span>Open in Browser</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

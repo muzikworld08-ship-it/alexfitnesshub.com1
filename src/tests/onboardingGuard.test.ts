@@ -261,7 +261,7 @@ test("bottom navigation and floating chat edge tab are completely removed during
   // App.tsx does not mount MobileBottomNav or ChatEdgeTab during start/onboarding
   assert.match(
     appSrc,
-    /!isStartFlowView\s*&&\s*currentView\s*!==\s*"onboarding"[\s\S]*?<MobileBottomNav/
+    /!isStartFlowView\s*&&[\s\S]*?currentView\s*!==\s*"onboarding"[\s\S]*?<MobileBottomNav/
   );
   assert.match(
     appSrc,

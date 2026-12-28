@@ -463,7 +463,7 @@ export default function BodyStatsCalculatorView() {
         subtitle="100% Biomechanically Verified Engine"
         description="Calculate your clinical Basal Metabolic Rate (BMR), Total Daily Energy Expenditure (TDEE), target caloric deficit or surplus, and precise macronutrient distribution."
         category="PHYSIOLOGICAL CALIBRATION"
-        imageUrl="https://images.unsplash.com/photo-1517838277536-f5f99be501cd?q=80&w=1200&auto=format&fit=crop"
+        imageUrl="/images/hero-gym-facility.png"
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-10 space-y-8">

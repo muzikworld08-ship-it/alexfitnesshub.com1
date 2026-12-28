@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useApp, isEmailAdmin } from "../context/AppContext";
+import { triggerAppBack } from "../utils/backNavigation";
 import WorkoutVisual from "./WorkoutVisual";
 import { db, safeFirestoreSetDoc, getVerifiedFirebaseUid, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
@@ -90,7 +91,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Build premium lean muscle definition, optimize progressive load, and improve baseline metabolic body composition.",
     category: "Hypertrophy",
     goal: "Build lean muscle, increase strength, and improve body composition.",
-    image: "https://awtsuprints.com/cdn/shop/articles/90-day-challenge-how-can-i-transform-my-body-in-90-days_cf19eda2-ffc8-4ba0-9f5b-55139f77908a.jpg?v=1746016037",
+    image: "/assets/programs/immortal-90-day.jpg",
     badgeId: "badge_muscle_champion",
     badgeName: "Lean Muscle Overlord",
     badgeColor: "from-red-500 to-amber-600"
@@ -101,7 +102,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Intense cardiorespiratory conditioning designed to burn stubborn adipose tissue while locking in lean muscle preservation.",
     category: "Conditioning",
     goal: "Burn body fat while preserving muscle.",
-    image: "https://i.ytimg.com/vi/GkEQdqRivdY/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLA_7HekIF4IOI27hZbpcKjVwayuNQ",
+    image: "/images/belly-fat-shred-hero.png",
     badgeId: "badge_fat_burner",
     badgeName: "Adipose Vaporizer",
     badgeColor: "from-orange-500 to-red-600"
@@ -112,7 +113,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "The ultimate recomposition blueprint. Simultaneously stimulate local muscular development and systemic body fat depletion.",
     category: "Recomposition",
     goal: "Lose fat while gaining muscle.",
-    image: "https://i.ytimg.com/vi/hhO3L6U9Q0o/maxresdefault.jpg",
+    image: "/images/hero-athlete-shred.png",
     badgeId: "badge_transformation_master",
     badgeName: "Aesthetic Shapeshifter",
     badgeColor: "from-purple-500 to-indigo-600"
@@ -123,7 +124,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Enhance rate of force development, rotational power, agility vectors, and structural endurance for competitive dominance.",
     category: "Athleticism",
     goal: "Improve speed, power, endurance, and athletic ability.",
-    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRutWSqA0IX82EDPhMsWZLynmR3XDmhLFIYU5dyNWRm0RhMQPzTj6HTpWIS&s=10",
+    image: "/assets/programs/hybrid-warrior-180.jpg",
     badgeId: "badge_apex_athlete",
     badgeName: "Apex Predator Rank",
     badgeColor: "from-cyan-500 to-blue-600"
@@ -134,7 +135,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Command major barbell compound movements. Systematically overload neurological pathways to claim high personal records.",
     category: "Powerlifting",
     goal: "Increase overall strength and lifting performance.",
-    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ96jELV4NItB1LJeisSq8u5eUHM3SdHYIVutCpvIKWm2wpX2KicXkYyLVU&s=10",
+    image: "/images/hero-gym-facility.png",
     badgeId: "badge_strength_titan",
     badgeName: "Titanium Leviathan",
     badgeColor: "from-yellow-600 to-amber-700"
@@ -145,7 +146,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Maximal mechanical tension utilizing advanced bodyweight progressions and minimal load setups. Zero excuses.",
     category: "Calisthenics",
     goal: "Train effectively at home using bodyweight or minimal equipment.",
-    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSoC2wFszVvraE9FywyRHE335dMXA7IpAsC4fYPnHvqD2Qi2oyq8R-iXk8&s=10",
+    image: "/assets/programs/home-workout-180-day.jpg",
     badgeId: "badge_home_elite",
     badgeName: "Sovereign Domestic Warrior",
     badgeColor: "from-emerald-500 to-teal-600"
@@ -156,7 +157,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Build deep anterior and posterior core stability, define the rectus abdominis, and strengthen vital bracing systems.",
     category: "Core Force",
     goal: "Build a stronger core and visible abdominal muscles.",
-    image: "https://i.ytimg.com/vi/4q2pqdEnbos/maxresdefault.jpg",
+    image: "/assets/programs/belly-fat-shred.jpg",
     badgeId: "badge_core_citadel",
     badgeName: "Citadel Core Overlord",
     badgeColor: "from-pink-500 to-rose-600"
@@ -1204,7 +1205,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
           enrolled={Boolean(dbState?.onboarding)}
           currentDay={dbState?.currentDay || 1}
           progressPercent={overallProgressPercentage}
-          onBackToChallenges={() => setView("challenges")}
+          onBackToChallenges={() => triggerAppBack()}
           primaryCtaLabel={dbState?.onboarding ? "Start Workout" : undefined}
           onPrimaryCta={() => {
             if (!user) {
@@ -2107,7 +2108,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         estimatedCalories={`~${todayWorkoutDetail.estCalories} kcal`}
                                         activeIndex={activeExerciseIndex}
                                         onActiveIndexChange={setActiveExerciseIndex}
-                                        onCompleteWorkout={() => {
+                                        onCompleteWorkout={(meta) => {
+                                          if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                                            return;
+                                          }
                                           setIsWorkoutExecutionMode(false);
                                           handleCompleteWorkout(true);
                                         }}

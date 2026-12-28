@@ -60,14 +60,7 @@ interface DrawerMenuItem {
   adminOnly?: boolean;
 }
 
-const DRAWER_CATEGORIES: { id: DrawerCategoryId; title: string }[] = [
-  { id: "workout-library", title: "Workout Library" },
-  { id: "performance-progress", title: "Performance and Progress" },
-  { id: "cardio-daily", title: "Cardio and Daily Planning" },
-  { id: "community-stories", title: "Community and Transformation" },
-  { id: "membership-account", title: "Membership and Account" },
-  { id: "settings-admin", title: "Settings and Administration" }
-];
+
 
 interface ReminderTaskItem {
   id: string;
@@ -296,54 +289,23 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     }
   };
 
-  // Canonical grouped menu items (keeps Challenges shortcut in MENU sheet per section 4.5)
+  // Short, non-duplicate single-column menu list
   const drawerMenuItems: DrawerMenuItem[] = useMemo(() => [
-    // 1. Workout Library & Programs
-    ...(!isPremium
-      ? [{ id: "free-workout", label: "Free Foundation Workout", desc: "3 full bodyweight sessions included free", icon: Dumbbell, category: "workout-library" as const, isHighlight: true }]
-      : []),
-    { id: "challenges", label: "Challenges Hub", desc: "90-Day Immortal, 180-Day Home & active challenges", icon: Trophy, category: "workout-library", isHighlight: true },
-    { id: "strength", label: "Strength Rankings", desc: "Verified PRs, leaderboards, competitions & badges", icon: Trophy, category: "workout-library", isHighlight: true },
-    { id: "library", label: "Workout Library & Drills", desc: "Full exercise directory with form guides", icon: Activity, category: "workout-library" },
-    { id: "lifestyle-academy", label: "Programs & Academy", desc: "Structured fitness courses, posture & daily habits", icon: BookOpen, category: "workout-library" },
-    { id: "workout-videos", label: "Exercise Video Vault", desc: "HD form demonstrations & workouts", icon: Video, category: "workout-library" },
-    { id: "saved-exercises", label: "Saved Exercises", desc: "Your bookmarked drills and movements", icon: Bookmark, category: "workout-library" },
-
-    // 3. Performance and Progress
-    { id: "progress-tracker", label: "Progress & Activity Tracker", desc: "Workouts, cardio, body measurements & weekly reports", icon: Activity, category: "performance-progress" },
-    { id: "dashboard", label: "Athlete Performance Desk", desc: "Your metrics, streaks & performance reports", icon: Shield, category: "performance-progress" },
-    { id: "weight-trajectory", label: "Weight Trajectory Logs", desc: "Biometric weigh-in graph & checkpoints", icon: BarChart3, category: "performance-progress" },
-    { id: "daily-calibration-desk", label: "Biometric Calibration Desk", desc: "Hydration, calories & sleep targets", icon: Calculator, category: "performance-progress" },
-    { id: "bmiCalculator", label: "Body Stats & Macro Calculator", desc: "Calculate BMI, daily calories & lean mass targets", icon: Calculator, category: "performance-progress" },
-
-    // 4. Cardio and Daily Planning
-    { id: "cardio", label: "Cardio Center & GPS Tracker", desc: "Live GPS routes, pace zones, personal records & sharing", icon: Footprints, category: "cardio-daily" },
-    { id: "daily-plan", label: "My Daily Plan", desc: "Personalized daily schedule & drills", icon: Calendar, category: "cardio-daily" },
-    { id: "nutrition", label: "Nutrition & Meal Matrix", desc: "Macro calibrator & localized diet plans", icon: Heart, category: "cardio-daily" },
-    { id: "coach", label: "24/7 AI Nutrition & Fitness Coach", desc: "Personalized AI meal, allergy & workout advice", icon: Sparkles, category: "cardio-daily" },
-
-    // 5. Community and Transformation
-    { id: "home", label: "Home Page", desc: "Personalized dashboard & platform overview", icon: Home, category: "community-stories" },
-    { id: "education", label: "Education & Training Hub", desc: "Programs showcase, video guides, fat-loss science & reviews", icon: BookOpen, category: "community-stories" },
-    { id: "community", label: "Community Arena", desc: "Share updates & connect with athletes", icon: Users, category: "community-stories" },
-    { id: "success-stories", label: "Transformation Stories", desc: "Verified athlete before/after reviews", icon: Star, category: "community-stories" },
-
-    // 6. Membership and Account
-    { id: "profile", label: "My Athlete Profile", desc: "Profile photo, stats, coach & account controls", icon: UserIcon, category: "membership-account" },
-    { id: "pricing", label: "Membership Plans", desc: "Full athlete training memberships", icon: Crown, category: "membership-account" },
-    { id: "store", label: "ALEXFITNESSHUB Store", desc: "Premium fitness apparel, pump covers & collections", icon: ShoppingBag, category: "membership-account" },
-    { id: "printable-pdfs", label: "Printable PDFs & Journals", desc: "Digital fitness workbooks, meal planners & guides", icon: FileText, category: "membership-account" },
-    { id: "my-digital-products", label: "My Digital Products", desc: "Access your purchased fitness PDFs & journals", icon: BookOpen, category: "membership-account" },
-
-    // 7. Settings and Administration
-    { id: "settings", label: "App Settings & Notifications", desc: "Theme appearance (Dark, Light, System) & workout reminders", icon: Settings, category: "settings-admin" },
+    { id: "home", label: "Home", desc: "Today's plan & community feed", icon: Home, category: "community-stories" },
+    { id: "challenges", label: "My Plan", desc: "Your matched workout plan", icon: Trophy, category: "workout-library", isHighlight: true },
+    { id: "nutrition", label: "Nutrition", desc: "Log meals, water & local foods", icon: Heart, category: "cardio-daily" },
+    { id: "cardio", label: "Cardio GPS", desc: "Track runs, walks & pace", icon: Footprints, category: "cardio-daily" },
+    { id: "progress-tracker", label: "Progress", desc: "Streak, trends & weekly summary", icon: Activity, category: "performance-progress" },
+    { id: "coach", label: "AI Coach", desc: "Ask about workouts or meals", icon: Sparkles, category: "cardio-daily" },
+    { id: "store", label: "Store & PDFs", desc: "Gear, guides & digital journals", icon: ShoppingBag, category: "membership-account" },
+    { id: "settings", label: "Settings", desc: "Theme, reminders & account", icon: Settings, category: "settings-admin" },
+    { id: "profile", label: "Profile", desc: "Your stats, saved plans & membership", icon: UserIcon, category: "membership-account" },
     ...(isAdmin
       ? [
-          { id: "admin", label: "Admin Management Console", desc: "System settings, analytics & user controls", icon: Shield, category: "settings-admin" as const, adminOnly: true },
-          { id: "challenge-engine", label: "Challenge Engine Architect", desc: "Manage 90-Day & all program vertical splits, tiers & drills", icon: Repeat, category: "settings-admin" as const, adminOnly: true }
+          { id: "admin", label: "Admin Console", desc: "Manage programs & members", icon: Shield, category: "settings-admin" as const, adminOnly: true }
         ]
       : [])
-  ], [isAdmin, isPremium]);
+  ], [isAdmin]);
 
   const normalizedSearch = menuSearch.trim().toLowerCase();
 
@@ -357,86 +319,39 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
     );
   }, [drawerMenuItems, normalizedSearch]);
 
-  const QUICK_DOCK_ITEMS = useMemo(
-    () => [
-      { id: "library", label: "Workouts", icon: Dumbbell },
-      { id: "lifestyle-academy", label: "Programs", icon: BookOpen },
-      { id: "nutrition", label: "Nutrition", icon: Heart },
-      { id: "workout-videos", label: "Videos", icon: Video },
-      { id: "settings", label: "Settings", icon: Settings }
-    ],
-    []
-  );
-
-  const QUICK_DOCK_IDS = useMemo(
-    () => new Set(QUICK_DOCK_ITEMS.map((item) => item.id)),
-    [QUICK_DOCK_ITEMS]
-  );
-
-  const SHORT_TILE_LABELS: Record<string, string> = useMemo(
-    () => ({
-      "free-workout": "Free Workout",
-      challenges: "Challenges",
-      strength: "Rankings",
-      library: "Workouts",
-      "lifestyle-academy": "Programs",
-      "workout-videos": "Videos",
-      "saved-exercises": "Saved",
-      "progress-tracker": "Progress",
-      dashboard: "Desk",
-      "weight-trajectory": "Weight",
-      "daily-calibration-desk": "Calibration",
-      bmiCalculator: "BMI & Macros",
-      cardio: "Cardio GPS",
-      "daily-plan": "Daily Plan",
-      nutrition: "Nutrition",
-      coach: "Coach",
-      home: "Home",
-      education: "Education",
-      community: "Community",
-      "success-stories": "Stories",
-      profile: "Profile",
-      pricing: "Plans",
-      store: "Store",
-      "printable-pdfs": "PDFs",
-      "my-digital-products": "My PDFs",
-      settings: "Settings",
-      admin: "Admin",
-      "challenge-engine": "Engine"
-    }),
-    []
-  );
-
-  const renderItemTile = (item: DrawerMenuItem) => {
+  const renderMenuRow = (item: DrawerMenuItem) => {
     const IconComp = item.icon;
-    const isCurrent = currentView === item.id;
-    const tileLabel = SHORT_TILE_LABELS[item.id] || item.label;
+    const isCurrent =
+      currentView === item.id ||
+      (item.id === "store" && (currentView === "printable-pdfs" || currentView === "my-digital-products"));
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => handleCustomNav(item.id)}
-        title={item.label}
-        className={`relative min-h-[78px] p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center transition-all active:scale-[0.97] cursor-pointer border backdrop-blur-md ${
+        className={`w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl flex items-center gap-3.5 text-left transition-colors active:scale-[0.99] cursor-pointer border ${
           isCurrent
-            ? "bg-[#D50000]/10 dark:bg-[#E53935]/18 border-[#D50000] dark:border-[#E53935] text-[var(--text)] dark:text-white shadow-[0_0_16px_rgba(213,0,0,0.18)] dark:shadow-[0_0_16px_rgba(229,57,53,0.28)]"
-            : item.isHighlight
-              ? "bg-[var(--surface-2)] dark:bg-white/[0.06] border-[#B48811]/45 dark:border-[#D4AF37]/45 hover:border-[#B48811] dark:hover:border-[#D4AF37] text-[var(--text)] dark:text-white"
-              : "bg-[var(--surface-2)] dark:bg-white/[0.04] hover:bg-neutral-200/70 dark:hover:bg-white/[0.09] border-[var(--border)] dark:border-white/12 hover:border-[#D50000]/55 dark:hover:border-[#E53935]/55 text-[var(--text)] dark:text-neutral-100"
+            ? "bg-[#E10600]/10 border-[#E10600] text-[var(--fg)]"
+            : "bg-[var(--surface)] hover:bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg)]"
         }`}
       >
         <span
-          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-            isCurrent || item.id === "pricing"
-              ? "bg-[#D50000] dark:bg-[#E53935] border-[#D50000] dark:border-[#E53935] text-white"
-              : "bg-[var(--surface)] dark:bg-black/45 border-[var(--border)] dark:border-white/12 text-[#D50000] dark:text-[#E53935]"
+          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            isCurrent
+              ? "bg-[#E10600] text-white"
+              : "bg-[var(--surface-2)] text-[#E10600]"
           }`}
         >
-          <IconComp className="w-4 h-4" />
+          <IconComp className="w-5 h-5" />
         </span>
-        <span className="text-[11px] font-bold leading-tight text-center text-[var(--text)] dark:text-white line-clamp-2 break-words">
-          {tileLabel}
-        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold leading-tight text-[var(--fg)]">
+            {item.label}
+          </p>
+          <p className="text-xs text-[var(--fg-muted)] leading-snug mt-0.5 truncate">
+            {item.desc}
+          </p>
+        </div>
       </button>
     );
   };
@@ -887,84 +802,19 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                 </div>
               </div>
 
-              {/* Scrollable Quick Dock + 3-Column Icon Grid */}
-              <div className="relative z-10 p-4 overflow-y-auto flex-1 space-y-4 custom-scrollbar">
-                {normalizedSearch ? (
-                  filteredItems.length > 0 ? (
-                    <div className="space-y-2.5">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] dark:text-neutral-400 px-1">
-                        {filteredItems.length} matching destinations
-                      </p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {filteredItems.map(renderItemTile)}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-6 text-center rounded-2xl bg-[var(--surface-2)] dark:bg-white/[0.05] border border-[var(--border)] dark:border-white/10">
-                      <p className="text-xs font-bold text-[var(--text)] dark:text-white">
-                        No matching menu destinations
-                      </p>
-                      <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-400 mt-1">
-                        Try searching for workouts, cardio, tracker, profile, or pricing.
-                      </p>
-                    </div>
-                  )
+              {/* Short Non-Duplicate Navigation List */}
+              <div className="relative z-10 p-4 overflow-y-auto flex-1 space-y-2 custom-scrollbar">
+                {filteredItems.length > 0 ? (
+                  <nav aria-label="Main menu" className="space-y-2">
+                    {filteredItems.map(renderMenuRow)}
+                  </nav>
                 ) : (
-                  <>
-                    {/* Top 3-Column Quick Icon Grid (first visible without scroll) */}
-                    <div
-                      aria-label="Quick navigation grid"
-                      className="grid grid-cols-3 gap-2"
-                    >
-                      {QUICK_DOCK_ITEMS.map((dockItem) => {
-                        const DockIcon = dockItem.icon;
-                        const isActive = currentView === dockItem.id;
-                        return (
-                          <button
-                            key={dockItem.id}
-                            type="button"
-                            onClick={() => handleCustomNav(dockItem.id)}
-                            className={`min-h-[72px] rounded-2xl flex flex-col items-center justify-center gap-1.5 p-2 text-center transition-all active:scale-95 cursor-pointer border ${
-                              isActive
-                                ? "bg-[#D50000]/10 dark:bg-[#E53935]/20 border-[#D50000] dark:border-[#E53935] text-[var(--text)] dark:text-white shadow-[0_0_12px_rgba(213,0,0,0.2)] dark:shadow-[0_0_12px_rgba(229,57,53,0.3)]"
-                                : "bg-[var(--surface-2)] dark:bg-white/[0.06] hover:bg-neutral-200/70 dark:hover:bg-white/[0.1] border-[var(--border)] dark:border-white/12 text-[var(--text)] dark:text-neutral-100"
-                            }`}
-                          >
-                            <span
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                                isActive
-                                  ? "bg-[#D50000] dark:bg-[#E53935] border-[#D50000] dark:border-[#E53935] text-white"
-                                  : "bg-[var(--surface)] dark:bg-black/45 border-[var(--border)] dark:border-white/12 text-[#D50000] dark:text-[#E53935]"
-                              }`}
-                            >
-                              <DockIcon className="w-4 h-4" />
-                            </span>
-                            <span className="text-[11px] font-bold leading-tight whitespace-nowrap text-[var(--text)] dark:text-white">
-                              {dockItem.label}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Categorized 3-Column Icon Grids */}
-                    {DRAWER_CATEGORIES.map((category) => {
-                      const itemsInCat = drawerMenuItems.filter(
-                        (i) => i.category === category.id && !QUICK_DOCK_IDS.has(i.id)
-                      );
-                      if (itemsInCat.length === 0) return null;
-                      return (
-                        <section key={category.id} className="space-y-2">
-                          <h3 className="text-[10px] font-mono font-black uppercase tracking-[0.16em] text-[var(--text-muted)] dark:text-neutral-400 px-1">
-                            {category.title}
-                          </h3>
-                          <div className="grid grid-cols-3 gap-2">
-                            {itemsInCat.map(renderItemTile)}
-                          </div>
-                        </section>
-                      );
-                    })}
-                  </>
+                  <div className="p-6 text-center rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]">
+                    <p className="text-sm font-bold text-[var(--fg)]">No match found</p>
+                    <p className="text-xs text-[var(--fg-muted)] mt-1">
+                      Try searching for Plan, Nutrition, Cardio, Progress, or Settings.
+                    </p>
+                  </div>
                 )}
               </div>
 

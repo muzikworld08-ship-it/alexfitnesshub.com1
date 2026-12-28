@@ -89,59 +89,70 @@ export class ErrorBoundary extends React.Component<Props, State> {
     window.location.reload();
   };
 
+  private handleGoHome = () => {
+    try {
+      localStorage.removeItem("fit_attempted_view");
+      sessionStorage.clear();
+    } catch {}
+    window.location.assign("/");
+  };
+
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F7F7F7] dark:bg-[#000000] text-[#171717] dark:text-white p-6 sm:p-12 font-sans selection:bg-[#E53935]/30 relative">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(229,57,53,0.12),rgba(0,0,0,0))]" />
+        <div className="min-h-screen flex items-center justify-center bg-[#F7F7F7] dark:bg-[#000000] text-[#171717] dark:text-white p-6 sm:p-12 font-sans selection:bg-[#E10600]/30 relative">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(225,6,0,0.12),rgba(0,0,0,0))]" />
           
           <div className="relative w-full max-w-2xl bg-white dark:bg-[#121216]/95 backdrop-blur-xl border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl p-6 sm:p-12 shadow-2xl space-y-8 overflow-hidden">
             <div className="flex flex-col items-center text-center space-y-4">
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-[#E53935]/10 dark:bg-[#E53935]/15 border border-[#E53935]/30 flex items-center justify-center shadow-lg shadow-red-500/10 dark:shadow-red-950/30 text-[#E53935]">
+              <div className="mx-auto w-16 h-16 rounded-2xl bg-[#E10600]/10 dark:bg-[#E10600]/15 border border-[#E10600]/30 flex items-center justify-center shadow-lg shadow-red-500/10 dark:shadow-red-950/30 text-[#E10600]">
                 <InlineAlertIcon className="w-8 h-8" />
               </div>
               
               <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[#F7F7F7] dark:bg-[#18181D] border border-[#E5E5E5] dark:border-neutral-800 text-[#333333] dark:text-neutral-300">
-                  <InlineActivityIcon className="w-3 h-3 text-[#E53935]" /> Routine Recovery
-                </span>
                 <h1 className="text-2xl sm:text-3xl font-sans font-black uppercase tracking-tight text-[#171717] dark:text-white mt-1">
-                  Workout Temporarily Unavailable
+                  Something Went Wrong
                 </h1>
                 <p className="text-sm text-[#555555] dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
-                  Workout temporarily unavailable. Your progress is safe. Please try again.
+                  We hit an unexpected issue, but your saved workouts and progress are safe.
                 </p>
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={this.handleGoHome}
+                className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3.5 bg-[#E10600] hover:bg-[#B80500] text-white rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] shadow-lg shadow-red-950/20 font-sans tracking-wide text-sm cursor-pointer sm:col-span-2"
+              >
+                Go Home
+              </button>
               <button
                 type="button"
                 onClick={this.handleSoftRetry}
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-2xl font-bold transition-all duration-200 border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 py-3.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-2xl font-bold transition-all duration-200 border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm cursor-pointer"
               >
                 Try Again
               </button>
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="w-full min-h-[44px] flex items-center justify-center gap-2.5 py-4 bg-[#E53935] hover:bg-[#C62828] text-white rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] shadow-lg shadow-red-950/20 font-sans tracking-wide text-sm cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2.5 py-3.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-2xl font-bold transition-all duration-200 border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm cursor-pointer"
               >
                 <InlineRotateIcon className="w-4 h-4" />
                 Reload App
               </button>
-              <a
-                href="mailto:alexfitnesshub@gmail.com"
-                className="w-full min-h-[44px] flex items-center justify-center gap-2.5 py-4 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-neutral-200 rounded-2xl font-bold transition-all duration-200 active:scale-[0.98] border border-[#D4D4D4] dark:border-neutral-800 font-sans tracking-wide text-sm"
-              >
-                <InlineLifeBuoyIcon className="w-4 h-4 text-[#555555] dark:text-neutral-400" />
-                Support Desk
-              </a>
             </div>
 
-            <p className="text-[10px] font-mono text-[#737373] dark:text-neutral-500 text-center select-none uppercase tracking-wider">
-              Secure Athlete Recovery Protocol Enabled
-            </p>
+            <div className="flex items-center justify-center pt-1">
+              <a
+                href="mailto:alexfitnesshub@gmail.com"
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#555555] dark:text-neutral-400 hover:text-[#E10600]"
+              >
+                <InlineLifeBuoyIcon className="w-3.5 h-3.5" />
+                Contact Support
+              </a>
+            </div>
           </div>
         </div>
       );
@@ -223,7 +234,7 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
     if (this.state.hasError) {
       return (
         <div className="max-w-4xl mx-auto my-8 p-6 sm:p-8 bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-3xl shadow-xl text-center space-y-5 font-sans">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E10600]/10 border border-[#E10600]/30 flex items-center justify-center text-[#E10600]">
             <InlineAlertIcon className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
@@ -231,25 +242,25 @@ export class SectionErrorBoundary extends React.Component<SectionErrorBoundaryPr
               {this.props.fallbackTitle || "Something went wrong"}
             </h3>
             <p className="text-xs sm:text-sm text-[#555555] dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
-              This section couldn&apos;t load right now. Your progress is safe. Please try again.
+              This screen could not load right now. Your progress is safe.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
             <button
               type="button"
-              onClick={this.handleRetry}
-              className="min-h-[44px] px-4 py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+              onClick={this.handleGoHome}
+              className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#B80500] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
-              <InlineRotateIcon className="w-3.5 h-3.5" />
-              <span>Retry</span>
+              Return Home
             </button>
             <button
               type="button"
-              onClick={this.handleGoHome}
-              className="min-h-[44px] px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-[#D4D4D4] dark:border-neutral-700 shadow-sm"
+              onClick={this.handleRetry}
+              className="min-h-[44px] px-4 py-2.5 bg-[#F7F7F7] dark:bg-[#18181D] hover:bg-[#EAEAEA] dark:hover:bg-neutral-800 text-[#171717] dark:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border border-[#D4D4D4] dark:border-neutral-700 shadow-sm flex items-center gap-1.5"
             >
-              Return to Home
+              <InlineRotateIcon className="w-3.5 h-3.5" />
+              <span>Try Again</span>
             </button>
             <button
               type="button"

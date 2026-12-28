@@ -1,3 +1,5 @@
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { storage, isMockFirebase } from "../lib/firebase";
 import { uploadMediaToCloud } from "./mediaStorageService";
 
 export interface CompressedAvatarResult {
@@ -116,17 +118,41 @@ export async function compressAvatarToJpeg(
 }
 
 /**
- * Compresses an avatar file to <= 256px JPEG <= 40 KB and attempts cloud upload,
- * cleanly falling back to the compact inline JPEG data URL if offline/blocked.
+ * Compresses an avatar file to <= 256px JPEG <= 40 KB and uploads it to
+ * `users/{uid}/profile/avatar_{ts}.jpg` in Firebase Storage, cleanly falling back
+ * to the compact inline JPEG data URL if offline/blocked.
  */
 export async function compressAndUploadAvatar(
   file: File,
   uid: string
-): Promise<{ url: string; compressed: CompressedAvatarResult }> {
+): Promise<{ url: string; path?: string; compressed: CompressedAvatarResult }> {
   const compressed = await compressAvatarToJpeg(file, 256, 40 * 1024);
+  const safeUid = String(uid || "athlete").replace(/[^a-zA-Z0-9_-]+/g, "_");
+
+  if (!isMockFirebase && storage && safeUid) {
+    try {
+      const storagePath = `users/${safeUid}/profile/avatar_${Date.now()}.jpg`;
+      const profileRef = ref(storage, storagePath);
+      const url = await Promise.race([
+        uploadBytes(profileRef, compressed.file, {
+          contentType: "image/jpeg",
+          cacheControl: "public,max-age=604800",
+        }).then((snap) => getDownloadURL(snap.ref)),
+        new Promise<string>((_, reject) =>
+          setTimeout(() => reject(new Error("Profile upload timeout")), 8000)
+        ),
+      ]);
+      if (url && url.startsWith("http")) {
+        return { url, path: storagePath, compressed };
+      }
+    } catch {
+      // Fall through to secondary cloud helper or inline data URL
+    }
+  }
+
   try {
     const cloudUrl = await Promise.race([
-      uploadMediaToCloud(compressed.file, `avatar_${uid || "athlete"}`, "image"),
+      uploadMediaToCloud(compressed.file, `avatar_${safeUid || "athlete"}`, "image"),
       new Promise<string>((_, reject) =>
         setTimeout(() => reject(new Error("Avatar upload timeout")), 6000)
       ),

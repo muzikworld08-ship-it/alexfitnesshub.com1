@@ -47,8 +47,10 @@ export interface ProgramRecommendation {
   matchPercentage: number;
   isUnlocked: boolean;
   isFree: boolean;
+  isSafeBeginnerFallback?: boolean;
   badgeLabel: string;
   headlineReason: string;
+  whyThisFitsYou: string;
   reasons: string[];
 }
 
@@ -59,6 +61,7 @@ export interface TrainingRecommendationResult {
   bestFreeOption: ProgramRecommendation | null;
   alternatives: ProgramRecommendation[];
   allRanked: ProgramRecommendation[];
+  isSafeBeginnerFallback: boolean;
 }
 
 export interface TrainingHubCategorizedCatalog {
@@ -113,7 +116,8 @@ export function extractNormalizedOnboardingProfile(
     goalLower.includes("fat") ||
     goalLower.includes("shred") ||
     goalLower.includes("slim") ||
-    goalLower.includes("belly")
+    goalLower.includes("belly") ||
+    goalLower.includes("weight")
   ) {
     goalKey = "fat_loss";
   } else if (
@@ -209,7 +213,7 @@ export function extractNormalizedOnboardingProfile(
   const daysPerWeek = Number.isFinite(daysRaw) && daysRaw > 0 ? Math.min(7, Math.max(1, Math.round(daysRaw))) : 4;
 
   const sessionLength = String(
-    user?.sessionLength || user?.workoutAvailability?.sessionLength || "30–40 min"
+    user?.sessionLength || user?.workoutAvailability?.sessionLength || "30 min"
   ).trim();
   const sessionMinutes = parseSessionMinutes(sessionLength);
 
@@ -237,7 +241,8 @@ export function extractNormalizedOnboardingProfile(
       ? user.trainingPreferences.injuries
       : [];
 
-  const injuryText = injuries.join(" ").toLowerCase();
+  const cleanInjuries = injuries.filter((i) => !/^none$/i.test(String(i || "").trim()));
+  const injuryText = cleanInjuries.join(" ").toLowerCase();
   const zoneText = targetZones.join(" ").toLowerCase();
   const hasPostureOrBackFocus =
     goalKey === "mobility" ||
@@ -263,15 +268,124 @@ export function extractNormalizedOnboardingProfile(
     preferredTime,
     genderTrack,
     targetZones,
-    injuries: injuries.filter((i) => !/^none$/i.test(String(i || "").trim())),
+    injuries: cleanInjuries,
     hasPostureOrBackFocus,
   };
+}
+
+/**
+ * Hard safety, environment, gender, and goal disqualifier rules:
+ * - Never give Gym plans to Home-only users.
+ * - Never match against the user's goal.
+ * - Never match high-impact/heavy-loading plans against user's injuries.
+ * - Strictly filter gender-specific tracks.
+ */
+export function isProgramDisqualifiedForProfile(
+  program: ProgramCatalogEntry,
+  profile: NormalizedOnboardingProfile,
+  explicitGender: UserGenderValue
+): boolean {
+  const canonicalId = normalizeProgramCatalogKey(program.id || program.programId);
+  const env = resolveProgramEnvironment(program);
+
+  // 1. Strict gender check
+  if (explicitGender && !isAudienceVisibleToUser(resolveItemAudience(program), explicitGender, false)) {
+    return true;
+  }
+
+  // 2. Safe beginner plan is always eligible as fallback
+  if (canonicalId === "free_foundation_workout") {
+    return false;
+  }
+
+  // 3. Home-only users NEVER receive gym-only programs
+  if (profile.location === "home" && env === "gym") {
+    return true;
+  }
+
+  // 4. Never match against user's primary goal
+  if (profile.goalKey === "fat_loss") {
+    if (canonicalId === "immortal_90") return true;
+  } else if (profile.goalKey === "muscle") {
+    if (canonicalId === "belly_fat_shred" || canonicalId === "posture_vitality") return true;
+  } else if (profile.goalKey === "mobility") {
+    if (
+      canonicalId === "immortal_90" ||
+      canonicalId === "hybrid_warrior_180" ||
+      canonicalId === "belly_fat_shred"
+    ) {
+      return true;
+    }
+  } else if (profile.goalKey === "tone") {
+    if (canonicalId === "immortal_90" || canonicalId === "hybrid_warrior_180") return true;
+  }
+
+  // 5. Never match against user injuries (high-impact / explosive / heavy compound)
+  if (profile.injuries.length > 0) {
+    const injuryStr = profile.injuries.join(" ").toLowerCase();
+    const hasLowerBodyPain = injuryStr.includes("knee") || injuryStr.includes("ankle");
+    const hasBackOrJointPain =
+      injuryStr.includes("back") ||
+      injuryStr.includes("shoulder") ||
+      injuryStr.includes("elbow") ||
+      injuryStr.includes("neck") ||
+      hasLowerBodyPain;
+
+    if (hasBackOrJointPain) {
+      if (
+        canonicalId === "hybrid_warrior_180" ||
+        canonicalId === "immortal_90" ||
+        canonicalId === "belly_fat_shred"
+      ) {
+        return true;
+      }
+    }
+    if (hasLowerBodyPain && canonicalId === "home_180") {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function formatWhyThisFitsYou(
+  program: ProgramCatalogEntry,
+  profile: NormalizedOnboardingProfile,
+  isSafeBeginnerFallback = false
+): string {
+  if (isSafeBeginnerFallback) {
+    if (profile.injuries.length > 0) {
+      return `Safe low-impact beginner plan tailored around your injuries for ${profile.locationLabel.toLowerCase()} training.`;
+    }
+    return `Safe beginner plan matched to your ${profile.locationLabel.toLowerCase()} setup (${profile.daysPerWeek} days/week).`;
+  }
+
+  const canonicalId = normalizeProgramCatalogKey(program.id || program.programId);
+  const parts: string[] = [];
+
+  if (canonicalId === "posture_vitality" && profile.injuries.length > 0) {
+    parts.push("Joint-safe alignment built around your injury notes");
+  } else {
+    parts.push(`Matched to your ${profile.goal.toLowerCase()} goal`);
+  }
+
+  parts.push(
+    profile.location === "home"
+      ? profile.noEquipment
+        ? "zero-equipment home workouts"
+        : "home setup"
+      : "gym workouts"
+  );
+  parts.push(`${profile.daysPerWeek} days/week`);
+
+  return `${parts.join(", ")}.`;
 }
 
 function buildProgramRecommendation(
   program: ProgramCatalogEntry,
   profile: NormalizedOnboardingProfile,
-  isPaidMember: boolean
+  isPaidMember: boolean,
+  isSafeBeginnerFallback = false
 ): ProgramRecommendation {
   const canonicalId = normalizeProgramCatalogKey(program.id || program.programId);
   const env = resolveProgramEnvironment(program);
@@ -280,19 +394,17 @@ function buildProgramRecommendation(
   const reasons: string[] = [];
   let score = 40;
 
-  // 1. Training location compatibility (strong deterministic weight)
+  // 1. Training location compatibility
   if (env === profile.location) {
     score += 28;
     reasons.push(
       profile.location === "home"
-        ? "Built specifically for your Home training preference"
-        : "Designed around your Gym equipment preference"
+        ? "Built specifically for home workouts"
+        : "Built for gym equipment"
     );
   } else if (env === "both") {
     score += 18;
-    reasons.push(`Adapts smoothly to ${profile.locationLabel} workouts`);
-  } else {
-    score -= 22;
+    reasons.push(`Fits your ${profile.locationLabel.toLowerCase()} workouts`);
   }
 
   // 2. Experience level fit
@@ -300,17 +412,17 @@ function buildProgramRecommendation(
   if (profile.experienceLevel === "beginner") {
     if (diffLower.includes("beginner") || canonicalId === "free_foundation_workout") {
       score += 20;
-      reasons.push("Beginner-friendly pacing so you build confidence safely");
+      reasons.push("Safe beginner pacing");
     } else if (diffLower.includes("all")) {
       score += 12;
-      reasons.push("Scalable intensity that starts smoothly at a beginner level");
+      reasons.push("Starts gently at beginner level");
     } else if (diffLower.includes("advanced")) {
       score -= 18;
     }
   } else if (profile.experienceLevel === "intermediate") {
     if (diffLower.includes("intermediate") || diffLower.includes("all")) {
       score += 16;
-      reasons.push("Matches your intermediate training experience and progression pace");
+      reasons.push("Fits your intermediate level");
     }
   } else {
     if (
@@ -319,7 +431,7 @@ function buildProgramRecommendation(
       diffLower.includes("advanced")
     ) {
       score += 18;
-      reasons.push("Delivers higher weekly volume suited for advanced athletes");
+      reasons.push("Challenging volume for advanced training");
     } else if (canonicalId === "free_foundation_workout") {
       score -= 10;
     }
@@ -328,40 +440,37 @@ function buildProgramRecommendation(
   // 3. Fitness goal alignment
   if (profile.goalKey === "fat_loss") {
     if (canonicalId === "belly_fat_shred") {
-      score += 24;
-      reasons.push(`Directly targets your "${profile.goal}" goal with metabolic core & cardio circuits`);
+      score += 26;
+      reasons.push(`Targets your ${profile.goal} goal`);
     } else if (canonicalId === "home_180" || canonicalId === "free_foundation_workout") {
       score += 14;
-      reasons.push(`Supports steady calorie burn aligned with "${profile.goal}"`);
     }
   } else if (profile.goalKey === "muscle") {
     if (canonicalId === "immortal_90") {
       score += 26;
-      reasons.push(`Structured hypertrophy split aligned with your "${profile.goal}" goal`);
+      reasons.push(`Structured muscle-building plan`);
     } else if (canonicalId === "hybrid_warrior_180") {
       score += 18;
-      reasons.push("Builds compound strength and athletic power");
     } else if (canonicalId === "home_180" && profile.location === "home") {
-      score += 16;
-      reasons.push("Progressive bodyweight strength cycle for lean muscle at home");
+      score += 22;
+      reasons.push("Progressive bodyweight strength at home");
     }
   } else if (profile.goalKey === "tone") {
     if (canonicalId === "women_confidence") {
       score += 24;
-      reasons.push(`Focuses on sculpting, lower-body strength & tone for "${profile.goal}"`);
+      reasons.push("Focused on sculpting and toning");
     } else if (canonicalId === "home_180" || canonicalId === "belly_fat_shred") {
       score += 14;
-      reasons.push("Tones full body while protecting posture and waist definition");
     }
   } else if (profile.goalKey === "mobility") {
     if (canonicalId === "posture_vitality" || canonicalId === "lifestyle_academy") {
       score += 26;
-      reasons.push("Prioritizes spinal alignment, joint longevity & mobility");
+      reasons.push("Focused on posture and joint mobility");
     }
   } else if (profile.goalKey === "endurance") {
-    if (canonicalId === "hybrid_warrior_180" || canonicalId === "belly_fat_shred") {
+    if (canonicalId === "hybrid_warrior_180" || canonicalId === "belly_fat_shred" || canonicalId === "home_180") {
       score += 20;
-      reasons.push("Elevates conditioning, stamina, and weekly work capacity");
+      reasons.push("Builds stamina and conditioning");
     }
   }
 
@@ -369,85 +478,50 @@ function buildProgramRecommendation(
   if (profile.location === "home" && profile.noEquipment) {
     if (canonicalId === "home_180" || canonicalId === "free_foundation_workout" || canonicalId === "posture_vitality") {
       score += 12;
-      reasons.push("Zero equipment required — train right where you are");
-    } else if (env === "gym") {
-      score -= 12;
+      reasons.push("Zero equipment needed");
     }
   } else if (profile.equipment.length > 0 && env !== "home") {
     score += 6;
-    reasons.push(`Uses available equipment (${profile.equipment.slice(0, 2).join(", ")})`);
   }
 
-  if (profile.daysPerWeek <= 3) {
-    if (canonicalId === "free_foundation_workout" || canonicalId === "posture_vitality" || canonicalId === "lifestyle_academy") {
-      score += 8;
-      reasons.push(`Fits cleanly into ${profile.daysPerWeek} training days/week`);
-    }
-  } else if (profile.daysPerWeek >= 5) {
-    if (canonicalId === "immortal_90" || canonicalId === "home_180" || canonicalId === "belly_fat_shred" || canonicalId === "women_confidence") {
-      score += 7;
-      reasons.push(`Takes full advantage of your ${profile.daysPerWeek} days/week commitment`);
-    }
+  if (profile.daysPerWeek <= 3 && (canonicalId === "free_foundation_workout" || canonicalId === "posture_vitality" || canonicalId === "lifestyle_academy")) {
+    score += 8;
+  } else if (profile.daysPerWeek >= 5 && (canonicalId === "immortal_90" || canonicalId === "home_180" || canonicalId === "belly_fat_shred" || canonicalId === "women_confidence")) {
+    score += 7;
   }
 
   if (profile.sessionMinutes <= 25 && (canonicalId === "free_foundation_workout" || canonicalId === "posture_vitality")) {
     score += 6;
-    reasons.push(`Time-efficient sessions tailored to ${profile.sessionLength}`);
   }
 
-  // 5. Female / glute track & target zones
+  // 5. Track preference
   if (profile.genderTrack === "female" && canonicalId === "women_confidence") {
     score += 14;
-    if (!reasons.some((r) => r.includes("women") || r.includes("sculpt"))) {
-      reasons.push("Tailored for your Women's Strength & Confidence track");
-    }
   } else if (profile.genderTrack === "male" && canonicalId === "women_confidence") {
     score -= 20;
   }
 
-  const zonesJoined = profile.targetZones.join(" ").toLowerCase();
-  if ((zonesJoined.includes("abs") || zonesJoined.includes("core") || zonesJoined.includes("belly")) && canonicalId === "belly_fat_shred") {
-    score += 10;
-    reasons.push("Matches your Abs & Core focus zone");
+  // 6. Injuries / posture safe prioritization
+  if (profile.hasPostureOrBackFocus && canonicalId === "posture_vitality") {
+    score += 20;
   }
 
-  // 6. Injuries / posture considerations
-  if (profile.hasPostureOrBackFocus) {
-    if (canonicalId === "posture_vitality") {
-      score += 18;
-      reasons.push(
-        profile.injuries.length > 0
-          ? `Joint-friendly alignment tailored around ${profile.injuries.join(", ")}`
-          : "Directly strengthens posture and back support"
-      );
-    } else if (canonicalId === "hybrid_warrior_180" && profile.injuries.length > 0) {
-      score -= 10;
-    }
+  // 7. Gentle beginner fallback adjustment so premium structured plans outrank free fallback only when safe & fitting
+  if (!isFree && profile.experienceLevel !== "beginner") {
+    score += 4;
   }
 
-  // 7. Gentle starter bonus when Free user & beginner home
-  if (!isPaidMember && isFree && profile.experienceLevel === "beginner") {
-    score += 8;
-  }
-
-  // Ensure every card has at least 2 clear, factual reasons
+  const whyThisFitsYou = formatWhyThisFitsYou(program, profile, isSafeBeginnerFallback);
   if (reasons.length === 0) {
-    reasons.push(`${program.duration} structured ${program.category.toLowerCase()} track`);
-  }
-  if (reasons.length === 1) {
-    reasons.push(`Fits your ${profile.daysPerWeek} days/week schedule (${profile.sessionLength})`);
+    reasons.push(whyThisFitsYou);
   }
 
   const dedupedReasons = Array.from(new Set(reasons)).slice(0, 3);
-  const clampedPct = Math.min(99, Math.max(58, Math.round(score)));
+  const clampedPct = Math.min(99, Math.max(60, Math.round(score)));
 
-  let badgeLabel = `${clampedPct}% Match`;
-  if (isFree) {
-    badgeLabel = "Best Free Start";
-  } else if (!isUnlocked) {
-    badgeLabel = `Premium Match · ${clampedPct}%`;
-  } else if (clampedPct >= 90) {
-    badgeLabel = `Top Match · ${clampedPct}%`;
+  let badgeLabel = isSafeBeginnerFallback ? "Safe Beginner Plan" : `${clampedPct}% Match`;
+  if (!isSafeBeginnerFallback && isFree) {
+    badgeLabel = "Safe Starter Plan";
   }
 
   return {
@@ -456,8 +530,10 @@ function buildProgramRecommendation(
     matchPercentage: clampedPct,
     isUnlocked,
     isFree,
+    isSafeBeginnerFallback,
     badgeLabel,
-    headlineReason: dedupedReasons[0],
+    headlineReason: whyThisFitsYou,
+    whyThisFitsYou,
     reasons: dedupedReasons,
   };
 }
@@ -483,14 +559,35 @@ export function recommendTrainingForUser(
       (!explicitGender || isAudienceVisibleToUser(resolveItemAudience(p), explicitGender, false))
   );
 
-  const ranked = publishedPrograms
-    .map((program) => buildProgramRecommendation(program, profile, isPaidMember))
+  // Strict hard filtering: remove any plan violating location, goal, or injury rules
+  const strictlyEligible = publishedPrograms.filter(
+    (p) => !isProgramDisqualifiedForProfile(p, profile, explicitGender)
+  );
+
+  // Separate non-foundation candidates from the universal Safe Beginner Plan fallback
+  const specializedMatches = strictlyEligible.filter(
+    (p) => normalizeProgramCatalogKey(p.id || p.programId) !== "free_foundation_workout"
+  );
+
+  const useSafeBeginnerFallback = specializedMatches.length === 0;
+  const candidatePool = useSafeBeginnerFallback
+    ? [publishedPrograms.find((p) => normalizeProgramCatalogKey(p.id || p.programId) === "free_foundation_workout") || FREE_FOUNDATION_PROGRAM]
+    : strictlyEligible;
+
+  const ranked = candidatePool
+    .map((program) =>
+      buildProgramRecommendation(
+        program,
+        profile,
+        isPaidMember,
+        useSafeBeginnerFallback && normalizeProgramCatalogKey(program.id || program.programId) === "free_foundation_workout"
+      )
+    )
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       return (a.program.sortOrder || 999) - (b.program.sortOrder || 999);
     });
 
-  // For free beginners at home, prefer highlighting an immediate start OR their top structured match clearly
   const bestFreeOption = ranked.find((r) => r.isFree) || null;
   const primaryRecommendation = ranked[0] || bestFreeOption || null;
   const alternatives = ranked.filter((r) => r.program.id !== primaryRecommendation?.program.id).slice(0, 3);
@@ -498,9 +595,9 @@ export function recommendTrainingForUser(
   const profileSummaryChips = [
     profile.goal,
     profile.experienceLabel,
-    `${profile.locationLabel} Training`,
-    `${profile.daysPerWeek} Days/Wk`,
-    profile.noEquipment ? "No Equipment" : profile.equipment[0] || "Standard Gear",
+    profile.locationLabel,
+    `${profile.daysPerWeek}d/wk`,
+    profile.noEquipment ? "No Equipment" : profile.equipment[0] || "Gym Gear",
   ];
 
   return {
@@ -510,6 +607,80 @@ export function recommendTrainingForUser(
     bestFreeOption,
     alternatives,
     allRanked: ranked,
+    isSafeBeginnerFallback: useSafeBeginnerFallback || Boolean(primaryRecommendation?.isSafeBeginnerFallback),
+  };
+}
+
+export interface ResolvedSingleActiveChallenge {
+  program: ProgramCatalogEntry;
+  whyThisFitsYou: string;
+  isSafeBeginnerFallback: boolean;
+  progress: ProgramProgressItem | null;
+  otherJoinedCount: number;
+}
+
+export function resolveSingleActiveChallenge(params: {
+  user?: Partial<UserProfile> | null;
+  programs: ProgramCatalogEntry[];
+  programProgress?: Record<string, ProgramProgressItem>;
+  activeProgramId?: string | null;
+  isPaidMember: boolean;
+}): ResolvedSingleActiveChallenge {
+  const { user, programs, programProgress = {}, activeProgramId, isPaidMember } = params;
+  const profile = extractNormalizedOnboardingProfile(user);
+  const explicitGender = resolveExplicitUserGender(user);
+
+  const hasFree = programs.some((p) => isCatalogEntryFree(p));
+  const pool = hasFree ? programs : [FREE_FOUNDATION_PROGRAM, ...programs];
+
+  const allJoinedKeys = Object.values(programProgress).filter((p) =>
+    Boolean(
+      p &&
+        (p.hasJoined ||
+          p.enrolledByUser ||
+          (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) ||
+          (p.progressPercent && p.progressPercent > 0))
+    )
+  );
+
+  const explicitNorm = activeProgramId ? normalizeProgramCatalogKey(activeProgramId) : "";
+  if (explicitNorm) {
+    const matchedEntry = pool.find(
+      (p) =>
+        normalizeProgramCatalogKey(p.id || p.progressKey || p.programId) === explicitNorm &&
+        !isProgramDisqualifiedForProfile(p, profile, explicitGender)
+    );
+    if (matchedEntry) {
+      const key = matchedEntry.progressKey || matchedEntry.id;
+      const progress = programProgress[key] || programProgress[matchedEntry.id] || null;
+      return {
+        program: matchedEntry,
+        whyThisFitsYou: formatWhyThisFitsYou(matchedEntry, profile, false),
+        isSafeBeginnerFallback: normalizeProgramCatalogKey(matchedEntry.id) === "free_foundation_workout",
+        progress,
+        otherJoinedCount: allJoinedKeys.filter(
+          (item) => normalizeProgramCatalogKey(item.programId) !== explicitNorm
+        ).length,
+      };
+    }
+  }
+
+  const recommendation = recommendTrainingForUser(user, pool, { isPaidMember });
+  const chosenEntry = recommendation.primaryRecommendation?.program || FREE_FOUNDATION_PROGRAM;
+  const chosenNorm = normalizeProgramCatalogKey(chosenEntry.id || chosenEntry.programId);
+  const chosenKey = chosenEntry.progressKey || chosenEntry.id;
+  const progress = programProgress[chosenKey] || programProgress[chosenEntry.id] || null;
+
+  return {
+    program: chosenEntry,
+    whyThisFitsYou:
+      recommendation.primaryRecommendation?.whyThisFitsYou ||
+      formatWhyThisFitsYou(chosenEntry, profile, recommendation.isSafeBeginnerFallback),
+    isSafeBeginnerFallback: recommendation.isSafeBeginnerFallback,
+    progress,
+    otherJoinedCount: allJoinedKeys.filter(
+      (item) => normalizeProgramCatalogKey(item.programId) !== chosenNorm
+    ).length,
   };
 }
 

@@ -646,7 +646,10 @@ export default function HybridWarrior180View() {
                   }
                   isWorkoutCompleted={isDayCompleted}
                   completeWorkoutLabel={completing ? "Saving..." : "Complete Day"}
-                  onCompleteWorkout={async () => {
+                  onCompleteWorkout={async (meta) => {
+                    if (meta && typeof meta.exercisesCompleted === "number" && meta.exercisesCompleted <= 0) {
+                      return;
+                    }
                     await handleCompleteDay();
                     setActiveTab("schedule");
                     setIsWorkoutExecutionMode(false);

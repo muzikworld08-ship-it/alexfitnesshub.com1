@@ -1,31 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  CheckSquare,
   ChevronLeft,
-  ChevronRight,
-  ClipboardList,
   Clock,
-  Compass,
   Dumbbell,
-  Info,
-  Lightbulb,
-  Lock,
-  Maximize2,
-  Minimize2,
+  MoreHorizontal,
   Play,
   Repeat,
-  RotateCcw,
-  Sliders,
+  SkipForward,
   Sparkles,
-  Target,
+  Lock,
   Timer,
-  Trophy,
-  Weight,
-  Wrench
+  Trophy
 } from "lucide-react";
 import { hasPaidAccess } from "../utils/accessControl";
 import { useApp } from "../context/AppContext";
@@ -43,7 +31,11 @@ import {
   getWorkoutPlayerProgressPercent,
   goToNextWorkoutExercise,
   goToPreviousWorkoutExercise,
-  returnToWorkoutSummary
+  returnToWorkoutSummary,
+  markExerciseDone,
+  getCompletedExerciseCount,
+  getSkippedExerciseCount,
+  canCompleteWorkoutSession
 } from "../utils/sequentialWorkoutPlayer";
 import { PUBLIC_INSTRUCTIONS_HEADING, sanitizeFormInstructions } from "../utils/formInstructions";
 import { setWorkoutFocusActive } from "../utils/workoutFocusSignal";
@@ -126,6 +118,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
   exercisesCompletedCount?: number;
   streakCount?: number;
   onOpenCoach?: () => void;
+  onExerciseCompleted?: (exercise: T, index: number) => void;
 }
 
 export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
@@ -161,7 +154,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   caloriesBurned,
   exercisesCompletedCount,
   streakCount,
-  onOpenCoach
+  onOpenCoach,
+  onExerciseCompleted
 }: SequentialWorkoutPlayerProps<T>) {
   const effectiveCardioAssignment = useMemo(() => {
     if (cardioAssignment !== undefined) return cardioAssignment;
@@ -179,7 +173,11 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const [setLoggerOpen, setSetLoggerOpen] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<WorkoutDifficultyRating | null>(null);
   const [completionError, setCompletionError] = useState<string | null>(null);
-  const [visitedIndices, setVisitedIndices] = useState<number[]>([0]);
+  const [completedIndices, setCompletedIndices] = useState<number[]>(() =>
+    safeExercises
+      .map((ex, i) => (ex?.isCompleted ? i : -1))
+      .filter((i) => i >= 0)
+  );
   const [setLogsByExercise, setSetLogsByExercise] = useState<Record<string, SetLogEntry[]>>({});
   const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
 
@@ -205,7 +203,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     setSessionElapsedSec(0);
     setSelectedDifficulty(null);
     setCompletionError(null);
-    setVisitedIndices([0]);
+    setCompletedIndices(
+      safeExercises
+        .map((ex, i) => (ex?.isCompleted ? i : -1))
+        .filter((i) => i >= 0)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workoutKey]);
 
   const [cardioTrackerOpen, setCardioTrackerOpen] = useState(false);
@@ -231,7 +234,6 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
   const [playerState, setPlayerState] = useState<WorkoutPlayerState>(() =>
     createWorkoutPlayerState(totalExercises, activeIndex ?? 0)
   );
-  // Active workout sessions with a back callback automatically lock to a single non-scrolling phone screen
   const [isFullscreenFocus, setIsFullscreenFocus] = useState<boolean>(
     Boolean(defaultFocusMode || onBackToChallenge)
   );
@@ -246,9 +248,6 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
 
   useEffect(() => {
     setActiveSheet(null);
-    setVisitedIndices((prev) =>
-      prev.includes(playerState.currentIndex) ? prev : [...prev, playerState.currentIndex]
-    );
   }, [playerState.currentIndex, workoutKey]);
 
   useEffect(() => {
@@ -439,11 +438,17 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     );
   }
 
-  // Workout Congratulations & Post-Workout Difficulty Feedback Screen (no separate review step)
+  // Workout completion screen: skipped exercises are never counted
   if (playerState.isCompletedView) {
-    const completedCount = exercisesCompletedCount ?? totalExercises;
+    const completedCount = getCompletedExerciseCount(completedIndices, totalExercises);
+    const skippedCount = getSkippedExerciseCount(completedIndices, totalExercises);
+    const hasCompletedAny = canCompleteWorkoutSession(completedIndices, totalExercises);
     const durationText = formatWorkoutDuration(sessionElapsedSec);
-    const dayBadgeText = dayNumber ? `Day ${dayNumber} Complete` : "Workout Complete";
+    const dayBadgeText = hasCompletedAny
+      ? dayNumber
+        ? `Day ${dayNumber} Complete`
+        : "Workout Complete"
+      : "No Exercises Done";
 
     return (
       <div
@@ -464,7 +469,6 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         }
       >
         <div className="max-w-md mx-auto w-full space-y-5 text-center">
-          {/* ALEXFITNESSHUB Brand Header */}
           <div className="flex flex-col items-center gap-2">
             <div className="h-1 w-16 rounded-full bg-[#E10600]" />
             <div className="flex items-center gap-2">
@@ -476,17 +480,27 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           </div>
 
           <div className="space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-[#E10600]/20 border border-[#E10600]/50 text-[#E10600] flex items-center justify-center mx-auto shadow-lg">
-              <Trophy className="w-8 h-8" />
+            <div
+              className={`w-16 h-16 rounded-2xl border flex items-center justify-center mx-auto shadow-lg ${
+                hasCompletedAny
+                  ? "bg-[var(--success)]/15 border-[var(--success)]/50 text-[var(--success)]"
+                  : "bg-[#E10600]/20 border-[#E10600]/50 text-[#E10600]"
+              }`}
+            >
+              {hasCompletedAny ? <Trophy className="w-8 h-8" /> : <AlertTriangle className="w-8 h-8" />}
             </div>
             <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#E10600]">
               {dayBadgeText}
             </p>
             <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white">
-              Congratulations!
+              {hasCompletedAny ? "Great Work!" : "Workout Not Counted"}
             </h3>
             <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-              Every rep you just finished moved you closer to a stronger, more disciplined you. Keep showing up.
+              {hasCompletedAny
+                ? skippedCount > 0
+                  ? `${completedCount} of ${totalExercises} exercises done (${skippedCount} skipped and not counted).`
+                  : `All ${completedCount} exercises completed.`
+                : "You skipped every exercise. Finish at least 1 exercise to count this workout."}
             </p>
           </div>
 
@@ -494,23 +508,23 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-2xl bg-white/5 border border-white/10 px-2 py-3 text-center">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                Day
+                Done
               </span>
               <span className="block text-base font-black text-white tabular-nums mt-0.5">
-                {dayNumber ? `Day ${dayNumber}` : "Done"}
+                {completedCount}/{totalExercises}
               </span>
             </div>
             <div className="rounded-2xl bg-white/5 border border-white/10 px-2 py-3 text-center">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                Exercises
+                Skipped
               </span>
               <span className="block text-base font-black text-white tabular-nums mt-0.5">
-                {completedCount}
+                {skippedCount}
               </span>
             </div>
             <div className="rounded-2xl bg-white/5 border border-white/10 px-2 py-3 text-center">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                Duration
+                Time
               </span>
               <span className="block text-base font-black text-white tabular-nums mt-0.5">
                 {durationText}
@@ -518,38 +532,39 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           </div>
 
-          {/* Simple Post-Workout Feedback Question */}
-          <div className="rounded-2xl bg-white/5 border border-white/12 p-4 space-y-3 text-left">
-            <p className="text-sm font-black text-white text-center">
-              How did your workout feel today?
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {WORKOUT_DIFFICULTY_RATINGS.map((rating, idx) => {
-                const isSelected = selectedDifficulty === rating;
-                const isLastOdd = idx === WORKOUT_DIFFICULTY_RATINGS.length - 1;
-                return (
-                  <button
-                    key={rating}
-                    type="button"
-                    data-testid={`feedback-rating-${rating.toLowerCase().replace(/\s+/g, "-")}`}
-                    onClick={() => {
-                      setSelectedDifficulty(rating);
-                      setCompletionError(null);
-                    }}
-                    className={`min-h-[42px] px-3 rounded-xl border text-xs font-black uppercase tracking-wider transition cursor-pointer ${
-                      isLastOdd ? "sm:col-span-2" : ""
-                    } ${
-                      isSelected
-                        ? "bg-[#E10600] border-[#E10600] text-white shadow-md"
-                        : "bg-black/40 border-white/15 text-neutral-200 hover:border-white/40"
-                    }`}
-                  >
-                    {rating}
-                  </button>
-                );
-              })}
+          {hasCompletedAny && (
+            <div className="rounded-2xl bg-white/5 border border-white/12 p-4 space-y-3 text-left">
+              <p className="text-sm font-black text-white text-center">
+                How did your workout feel today?
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {WORKOUT_DIFFICULTY_RATINGS.map((rating, idx) => {
+                  const isSelected = selectedDifficulty === rating;
+                  const isLastOdd = idx === WORKOUT_DIFFICULTY_RATINGS.length - 1;
+                  return (
+                    <button
+                      key={rating}
+                      type="button"
+                      data-testid={`feedback-rating-${rating.toLowerCase().replace(/\s+/g, "-")}`}
+                      onClick={() => {
+                        setSelectedDifficulty(rating);
+                        setCompletionError(null);
+                      }}
+                      className={`min-h-[42px] px-3 rounded-xl border text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                        isLastOdd ? "sm:col-span-2" : ""
+                      } ${
+                        isSelected
+                          ? "bg-[#E10600] border-[#E10600] text-white shadow-md"
+                          : "bg-black/40 border-white/15 text-neutral-200 hover:border-white/40"
+                      }`}
+                    >
+                      {rating}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {completionError && (
             <div className="rounded-xl bg-[#E10600]/15 border border-[#E10600]/50 px-3 py-2 text-xs font-semibold text-red-200">
@@ -558,7 +573,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           )}
 
           <div className="space-y-2.5 pt-1">
-            {onCompleteWorkout && (
+            {hasCompletedAny && onCompleteWorkout && (
               <button
                 type="button"
                 disabled={isSavingCompletion || !selectedDifficulty}
@@ -592,8 +607,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                   {isSavingCompletion
                     ? "Saving..."
                     : selectedDifficulty
-                    ? "Save & View Next Workout"
-                    : "Select Feedback to Continue"}
+                    ? "Save Workout"
+                    : "Select Feedback to Save"}
                 </span>
               </button>
             )}
@@ -744,53 +759,33 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     : "—";
   const repsMetricValue = hasReps ? String(currentExercise.reps).trim() : "—";
 
-  const infoSheetButtons: {
-    id: Exclude<InfoSheetId, null>;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }[] = [
-    { id: "details", label: "Details", icon: ClipboardList },
-    { id: "how-to", label: "How To", icon: Lightbulb },
-    { id: "tip", label: "Tip", icon: Target },
-    { id: "equipment", label: "Equipment", icon: Wrench },
-    { id: "modifications", label: "Modify", icon: Sliders },
-    { id: "more", label: "More Info", icon: Info }
-  ];
-
   const activeCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
   const loggedCardioRecord = loggedCardioByKey[activeCardioKey];
   const hasCardioAssigned = effectiveCardioAssignment?.enabled === true;
 
-  const sheetTitleMap: Record<Exclude<InfoSheetId, null>, string> = {
-    details: "Workout Details",
-    "how-to": "How to Perform",
-    tip: "Coaching Tip",
-    equipment: "Equipment",
-    modifications: "Modifications",
-    more: "More Info"
+  const isCurrentExerciseDone = completedIndices.includes(currentIndex);
+  const doneCountSoFar = getCompletedExerciseCount(completedIndices, totalExercises);
+
+  const handleMarkDoneAndAdvance = () => {
+    setActiveSheet(null);
+    const updatedDone = markExerciseDone(completedIndices, currentIndex, totalExercises);
+    setCompletedIndices(updatedDone);
+    onExerciseCompleted?.(currentExercise, currentIndex);
+
+    if (isLastExercise) {
+      setPlayerState({
+        currentIndex: totalExercises - 1,
+        isCompletedView: true,
+        totalExercises
+      });
+      return;
+    }
+    handleNext();
   };
 
-  const handlePrimaryRightAction = () => {
+  const handleSkipExercise = () => {
     setActiveSheet(null);
     if (isLastExercise) {
-      const nextVisited = visitedIndices.includes(currentIndex)
-        ? visitedIndices
-        : [...visitedIndices, currentIndex];
-      const missingCount = Math.max(0, totalExercises - nextVisited.length);
-      if (missingCount > 0) {
-        // Jump to the first unvisited exercise so users cannot skip required exercises
-        for (let i = 0; i < totalExercises; i++) {
-          if (!nextVisited.includes(i)) {
-            setPlayerState({
-              currentIndex: i,
-              isCompletedView: false,
-              totalExercises
-            });
-            if (onActiveIndexChange) onActiveIndexChange(i);
-            return;
-          }
-        }
-      }
       setPlayerState({
         currentIndex: totalExercises - 1,
         isCompletedView: true,
@@ -835,7 +830,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               aria-label={backToChallengeLabel}
               className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 text-white" />
+              <ChevronLeft className="w-4 h-4 text-white" />
             </button>
           ) : (
             <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
@@ -848,7 +843,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               {displayName}
             </h2>
             <p className="text-[10px] font-medium text-white/85 truncate leading-tight">
-              {[resolvedDayIndicator, `${currentIndex + 1} of ${totalExercises}`]
+              {[resolvedDayIndicator, `${currentIndex + 1} of ${totalExercises}`, `${doneCountSoFar} done`]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -863,32 +858,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           >
             {formatDurationClock(sessionElapsedSec)}
           </span>
-          {loggerSummary.setsLogged > 0 && (
-            <span
-              data-testid="workout-player-live-volume"
-              className="inline-flex px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap"
-              title="Total weight lifted & sets completed"
-            >
-              {loggerSummary.totalVolumeKg}kg · {loggerSummary.setsLogged}s
-            </span>
-          )}
-          <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-mono font-bold tabular-nums whitespace-nowrap">
-            {currentIndex + 1}/{totalExercises}
-          </span>
-          {!onBackToChallenge && (
-            <button
-              type="button"
-              onClick={() => setIsFullscreenFocus((v) => !v)}
-              aria-label={isFullscreenFocus ? "Exit full screen" : "Open full screen"}
-              className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center cursor-pointer"
-            >
-              {isFullscreenFocus ? (
-                <Minimize2 className="w-3.5 h-3.5 text-white" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5 text-white" />
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setActiveSheet("more")}
+            aria-label="More exercise options"
+            data-testid="workout-player-more-btn"
+            className="min-h-[32px] px-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <MoreHorizontal className="w-3.5 h-3.5" />
+            <span>More</span>
+          </button>
         </div>
       </header>
 
@@ -900,7 +879,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         />
       </div>
 
-      {/* 2. FLEXIBLE GIF STAGE (absorbs remaining height so nothing scrolls) */}
+      {/* 2. FLEXIBLE ANIMATION STAGE */}
       <div className="flex-1 min-h-0 px-3 pt-2.5 pb-1.5 flex flex-col gap-1 max-w-xl mx-auto w-full">
         <div
           onTouchStart={handleMediaTouchStart}
@@ -921,30 +900,22 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             fallbackType="dumbbell"
             showInteractiveControls={false}
           />
-        </div>
-
-        <div
-          className="shrink-0 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-[var(--fg-muted)] select-none"
-          aria-label="Swipe hint"
-        >
-          <ChevronLeft className="w-3 h-3 text-[var(--primary)] shrink-0" />
-          <span>
-            {totalExercises > 1
-              ? "Swipe left or right to switch exercise"
-              : "Single drill for this session"}
-          </span>
-          <ChevronRight className="w-3 h-3 text-[var(--primary)] shrink-0" />
+          {isCurrentExerciseDone && (
+            <span className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[var(--success)] text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow">
+              <CheckCircle2 className="w-3 h-3" />
+              Done
+            </span>
+          )}
         </div>
       </div>
 
-      {/* 3. FIXED COMPACT CONTROLS (Metrics + 6 Bottom-Sheet Triggers + Actions + Nav) */}
-      <div className="shrink-0 px-3 pb-2.5 pt-1 space-y-2 max-w-xl mx-auto w-full">
-        {/* Compact Sets / Reps / Rest Strip */}
+      {/* 3. CORE CONTROLS: SETS/REPS + TIMER + DONE (rest tucked under More) */}
+      <div className="shrink-0 px-3 pb-3 pt-1.5 space-y-2.5 max-w-xl mx-auto w-full">
         <div
           data-testid="workout-metrics-strip"
           className="grid grid-cols-3 gap-2"
         >
-          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-2 px-2 text-center min-w-0">
             <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
               <Dumbbell className="w-3 h-3 text-[var(--primary)]" />
               <span>Sets</span>
@@ -954,12 +925,12 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           </div>
 
-          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-2 px-2 text-center min-w-0">
             <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
               {isCardioOrTimeExercise ? (
                 <>
                   <Clock className="w-3 h-3 text-[var(--primary)]" />
-                  <span>Duration</span>
+                  <span>Time</span>
                 </>
               ) : (
                 <>
@@ -975,311 +946,220 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
             </div>
           </div>
 
-          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] py-1.5 px-2 text-center min-w-0">
-            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
-              <Timer className="w-3 h-3 text-[var(--primary)]" />
-              <span>Rest</span>
-            </div>
-            <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
-              {resolvedRestLabel}
-            </div>
-          </div>
-        </div>
-
-        {/* 6 Pop-up Bottom Sheet Triggers (2 rows × 3 columns) */}
-        <div
-          data-testid="workout-coaching-sections"
-          className="grid grid-cols-3 gap-1.5"
-        >
-          {infoSheetButtons.map((btn) => {
-            const IconComp = btn.icon;
-            const isOpen = activeSheet === btn.id;
-            return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => setActiveSheet(btn.id)}
-                className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                  isOpen
-                    ? "bg-[var(--primary)] border-[var(--primary)] text-white"
-                    : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)] hover:border-[var(--primary)]"
-                }`}
-              >
-                <IconComp className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{btn.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Guided Timer + Optional Log Sets / Cardio Row */}
-        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleLaunchGuidedTimer}
-            className="flex-1 min-h-[40px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--primary)] text-[var(--fg)] text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
+            className="rounded-xl bg-[var(--surface)] border border-[var(--primary)] py-2 px-2 text-center min-w-0 cursor-pointer hover:bg-[var(--primary)]/5"
           >
-            <Play className="w-3.5 h-3.5 text-[var(--primary)] fill-current shrink-0" />
-            <span className="truncate">Timer</span>
-          </button>
-
-          {workoutLoggerEnabled && (
-            <button
-              type="button"
-              data-testid="workout-player-log-sets-btn"
-              onClick={() => setSetLoggerOpen(true)}
-              className={`flex-1 min-h-[40px] px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer ${
-                currentCompletedSetsCount > 0
-                  ? "bg-[var(--success)]/15 border-[var(--success)]/40 text-[var(--success)]"
-                  : "bg-[var(--primary)]/10 border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)]/15"
-              }`}
-            >
-              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {currentCompletedSetsCount > 0
-                  ? `${currentCompletedSetsCount} Sets${currentExerciseVolumeKg > 0 ? ` · ${currentExerciseVolumeKg.toLocaleString()}kg` : ""}${currentExerciseHasPR ? " · PR" : ""}`
-                  : "Log Sets"}
-              </span>
-            </button>
-          )}
-
-          {hasCardioAssigned && (
-            <button
-              type="button"
-              onClick={() => setCardioTrackerOpen(true)}
-              className={`min-h-[40px] px-3 rounded-xl border text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
-                loggedCardioRecord
-                  ? "bg-[var(--success)]/15 border-[var(--success)]/35 text-[var(--success)]"
-                  : "bg-[var(--surface)] border-[var(--line)] text-[var(--fg)]"
-              }`}
-            >
-              <Activity className="w-3.5 h-3.5 shrink-0" />
-              <span>{loggedCardioRecord ? "Cardio Done" : "Cardio"}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-testid="workout-player-ai-coach-btn"
-            onClick={() => {
-              setIsFullscreenFocus(false);
-              if (onOpenCoach) {
-                onOpenCoach();
-              } else {
-                setView("coach");
-              }
-            }}
-            className="min-h-[40px] px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[var(--fg)] text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-            title={hasPaidAccess(user) ? "Open AI Coach" : "Premium Feature · AI Coach"}
-          >
-            {hasPaidAccess(user) ? (
-              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
-            ) : (
-              <Lock className="w-3.5 h-3.5 text-[var(--fg-muted)] shrink-0" />
-            )}
-            <span>AI Coach</span>
+            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
+              <Play className="w-3 h-3 fill-current" />
+              <span>Timer</span>
+            </div>
+            <div className="text-sm font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
+              {resolvedRestLabel}
+            </div>
           </button>
         </div>
 
-        {renderHeaderActions && (
-          <div
-            data-testid="workout-header-actions-row"
-            className="grid grid-cols-2 gap-2 [&>*]:w-full [&>*]:min-h-[38px] [&>*]:text-[11px] [&>*]:py-1 [&>*]:justify-center [&>*]:rounded-xl [&>*:only-child]:col-span-2"
-          >
-            {renderHeaderActions(currentExercise, currentIndex)}
-          </div>
-        )}
-
-        {/* Bottom Prev / Next (or Finish ONLY on the last exercise) */}
+        {/* Bottom Prev / Skip / Done */}
         <div
           data-testid="workout-player-nav"
-          className="grid grid-cols-[1fr_1.4fr] gap-2"
+          className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2"
         >
           <button
             type="button"
             onClick={handlePrevious}
             disabled={currentIndex === 0}
-            className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+            aria-label="Previous exercise"
+            className="min-h-[48px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 transition disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4 shrink-0" />
-            <span>Previous</span>
+            <span>Back</span>
           </button>
 
           <button
             type="button"
-            onClick={handlePrimaryRightAction}
-            className={`min-h-[44px] px-4 rounded-xl text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              isLastExercise
-                ? "bg-[var(--success)] hover:opacity-90"
-                : "bg-[var(--primary)] hover:opacity-90"
-            }`}
+            onClick={handleSkipExercise}
+            aria-label="Skip exercise without counting"
+            data-testid="workout-player-skip-btn"
+            className="min-h-[48px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg-muted)] hover:text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer"
           >
-            {isLastExercise ? (
-              <>
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{isWorkoutCompleted ? "Done" : "Finish Workout"}</span>
-              </>
-            ) : (
-              <>
-                <span>Next Exercise</span>
-                <ChevronRight className="w-4 h-4 shrink-0" />
-              </>
-            )}
+            <SkipForward className="w-3.5 h-3.5 shrink-0" />
+            <span>Skip</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleMarkDoneAndAdvance}
+            data-testid="workout-player-done-btn"
+            className="min-h-[48px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer shadow-md"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{isLastExercise ? "Done & Finish" : "Done"}</span>
           </button>
         </div>
       </div>
 
-      {/* POP-UP BOTTOM SHEET FOR ALL 6 COACHING SECTIONS */}
+      {/* UNIFIED "MORE" SHEET — instructions, coaching tip, equipment, sets logger, cardio, AI Coach */}
       <ExerciseInfoSheet
         open={activeSheet !== null}
-        title={activeSheet ? sheetTitleMap[activeSheet] : ""}
+        title="More"
         subtitle={displayName}
         onClose={() => setActiveSheet(null)}
       >
-        {activeSheet === "details" && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-center gap-2 text-xs">
-              <span className="text-[var(--fg-muted)] font-semibold">Difficulty</span>
+        <div className="space-y-4">
+          {/* Quick Actions inside More */}
+          <div className="grid grid-cols-2 gap-2">
+            {workoutLoggerEnabled && (
+              <button
+                type="button"
+                data-testid="workout-player-log-sets-btn"
+                onClick={() => {
+                  setActiveSheet(null);
+                  setSetLoggerOpen(true);
+                }}
+                className="min-h-[42px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Timer className="w-3.5 h-3.5 text-[var(--primary)]" />
+                <span>
+                  {currentCompletedSetsCount > 0 ? `${currentCompletedSetsCount} Sets Logged` : "Log Sets"}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="workout-player-ai-coach-btn"
+              onClick={() => {
+                setActiveSheet(null);
+                setIsFullscreenFocus(false);
+                if (onOpenCoach) {
+                  onOpenCoach();
+                } else {
+                  setView("coach");
+                }
+              }}
+              className="min-h-[42px] px-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {hasPaidAccess(user) ? (
+                <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-[var(--fg-muted)]" />
+              )}
+              <span>AI Coach</span>
+            </button>
+          </div>
+
+          {hasCardioAssigned && effectiveCardioAssignment && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSheet(null);
+                setCardioTrackerOpen(true);
+              }}
+              className="w-full min-h-[42px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+            >
+              {loggedCardioRecord
+                ? `Cardio Logged (${formatDurationClock(loggedCardioRecord.movingTimeSec)})`
+                : `Start Assigned ${effectiveCardioAssignment.sport.toUpperCase()} Cardio`}
+            </button>
+          )}
+
+          {renderHeaderActions && (
+            <div className="space-y-2">{renderHeaderActions(currentExercise, currentIndex)}</div>
+          )}
+
+          <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1.5 text-xs">
+            <div>
+              <span className="font-semibold text-[var(--fg-muted)]">Difficulty: </span>
               <span className="font-bold text-[var(--fg)]">{difficultyLabel}</span>
             </div>
-            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-start gap-2 text-xs">
-              <span className="text-[var(--fg-muted)] font-semibold">Equipment</span>
+            <div>
+              <span className="font-semibold text-[var(--fg-muted)]">Equipment: </span>
               <span className="font-bold text-[var(--fg)]">{equipmentPreview}</span>
             </div>
-            <div className="grid grid-cols-[108px_minmax(0,1fr)] items-start gap-2 text-xs">
-              <span className="text-[var(--fg-muted)] font-semibold">Prescription</span>
-              <span className="font-bold text-[var(--fg)]">
-                {setsMetricValue} sets × {repsMetricValue} · Rest {resolvedRestLabel}
-              </span>
-            </div>
             {recommendedLoadText && (
-              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-[var(--warning)]">
-                  <Weight className="w-3.5 h-3.5" />
-                  <span>Recommended Load</span>
-                </div>
-                <p className="text-xs text-[var(--fg)]">{recommendedLoadText}</p>
-              </div>
-            )}
-            {savedFormInstructions && (
-              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
-                <p className="text-[11px] font-black uppercase text-[var(--primary)]">
-                  {PUBLIC_INSTRUCTIONS_HEADING}
-                </p>
-                <p className="text-xs text-[var(--fg)] whitespace-pre-line leading-relaxed">
-                  {savedFormInstructions}
-                </p>
-              </div>
-            )}
-            {commonMistakesList.length > 0 && (
-              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-black uppercase text-[var(--danger)]">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Common Mistakes</span>
-                </div>
-                <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--fg-muted)]">
-                  {commonMistakesList.map((m, idx) => (
-                    <li key={idx}>{m}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {hasCardioAssigned && effectiveCardioAssignment && (
-              <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[var(--fg)]">
-                  <Compass className="w-4 h-4 text-[var(--primary)]" />
-                  <span>
-                    Assigned Cardio: {effectiveCardioAssignment.sport.toUpperCase()}
-                    {effectiveCardioAssignment.targetMinutes
-                      ? ` · ${effectiveCardioAssignment.targetMinutes} min`
-                      : ""}
-                    {effectiveCardioAssignment.targetDistanceKm
-                      ? ` · ${effectiveCardioAssignment.targetDistanceKm} km`
-                      : ""}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveSheet(null);
-                    setCardioTrackerOpen(true);
-                  }}
-                  className="w-full min-h-[40px] rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
-                >
-                  {loggedCardioRecord
-                    ? `Track Again (${formatDurationClock(loggedCardioRecord.movingTimeSec)})`
-                    : "Start Cardio"}
-                </button>
+              <div>
+                <span className="font-semibold text-[var(--fg-muted)]">Load: </span>
+                <span className="font-bold text-[var(--fg)]">{recommendedLoadText}</span>
               </div>
             )}
           </div>
-        )}
 
-        {activeSheet === "how-to" && (
-          <div className="space-y-3">
+          <div className="space-y-1.5">
+            <h4 className="text-[11px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
+              How to Perform
+            </h4>
             {instructionsList.length > 0 ? (
-              <ol className="space-y-2.5 text-sm leading-relaxed">
+              <ol className="space-y-1.5 text-xs text-[var(--fg)] leading-relaxed list-decimal pl-4">
                 {instructionsList.map((step, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-[var(--surface-2)] border border-[var(--line)] text-[var(--primary)] font-mono font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      {idx + 1}
-                    </span>
-                    <span className="text-[var(--fg)]">{step}</span>
-                  </li>
+                  <li key={idx}>{step}</li>
                 ))}
               </ol>
             ) : (
-              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">{howToPreview}</p>
+              <p className="text-xs text-[var(--fg-muted)] leading-relaxed">{howToPreview}</p>
             )}
           </div>
-        )}
 
-        {activeSheet === "tip" && (
-          <p className="text-sm text-[var(--fg)] leading-relaxed">{tipPreview}</p>
-        )}
+          <div className="space-y-1">
+            <h4 className="text-[11px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
+              Coaching Tip
+            </h4>
+            <p className="text-xs text-[var(--fg)] leading-relaxed">{tipPreview}</p>
+          </div>
 
-        {activeSheet === "equipment" && (
-          <p className="text-sm text-[var(--fg)] leading-relaxed">{equipmentPreview}</p>
-        )}
+          {savedFormInstructions && (
+            <div className="space-y-1">
+              <h4 className="text-[11px] font-black uppercase tracking-wider text-[var(--primary)]">
+                {PUBLIC_INSTRUCTIONS_HEADING}
+              </h4>
+              <p className="text-xs text-[var(--fg)] whitespace-pre-line leading-relaxed">
+                {savedFormInstructions}
+              </p>
+            </div>
+          )}
 
-        {activeSheet === "modifications" && (
-          <div className="space-y-2">
-            {modificationItems.length > 0 ? (
-              modificationItems.map((line, idx) => (
+          {modificationItems.length > 0 && (
+            <div className="space-y-1.5">
+              <h4 className="text-[11px] font-black uppercase tracking-wider text-[var(--fg-muted)]">
+                Modifications
+              </h4>
+              {modificationItems.map((line, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 text-xs text-[var(--fg)]"
+                  className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2 text-xs text-[var(--fg)]"
                 >
                   {line}
                 </div>
-              ))
-            ) : (
-              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
-                Adjust tempo, reduce load, or limit range of motion to match your level today.
-              </p>
-            )}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
 
-        {activeSheet === "more" && (
-          <div className="space-y-2.5">
-            {additionalInfoItems.length > 0 ? (
-              additionalInfoItems.map((line, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] px-3 py-2.5 text-xs text-[var(--fg)]"
-                >
+          {commonMistakesList.length > 0 && (
+            <div className="space-y-1">
+              <h4 className="text-[11px] font-black uppercase tracking-wider text-[var(--primary)]">
+                Common Mistakes
+              </h4>
+              <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--fg-muted)]">
+                {commonMistakesList.map((m, idx) => (
+                  <li key={idx}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {additionalInfoItems.length > 0 && (
+            <div className="space-y-1.5">
+              {additionalInfoItems.map((line, idx) => (
+                <p key={idx} className="text-xs text-[var(--fg-muted)]">
                   {line}
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-[var(--fg-muted)] leading-relaxed">
-                Inhale during the lowering phase and exhale smoothly through the effort phase. Stop if you feel sharp joint pain.
-              </p>
-            )}
-            {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
-          </div>
-        )}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {renderExtraDetails && renderExtraDetails(currentExercise, currentIndex)}
+        </div>
       </ExerciseInfoSheet>
 
       {cardioTrackerOpen && effectiveCardioAssignment?.enabled === true && (() => {
@@ -1352,6 +1232,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 new CustomEvent("afh:workout-cardio-completed", { detail: saved })
               );
             }
+            setCompletedIndices((prev) => markExerciseDone(prev, currentIndex, totalExercises));
             onCardioExerciseCompleted?.(currentExercise, currentIndex, saved);
             onWorkoutCardioLogged?.(saved);
           }}
@@ -1385,17 +1266,20 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           sessionVolumeKg={loggerSummary.totalVolumeKg}
           sessionSetsCompleted={loggerSummary.setsLogged}
           isLastExercise={isLastExercise}
-          onNextExercise={handlePrimaryRightAction}
+          onNextExercise={handleMarkDoneAndAdvance}
           onGoToNutrition={() => {
             setIsFullscreenFocus(false);
             setView("nutrition");
           }}
-          onSetsChange={(next) =>
+          onSetsChange={(next) => {
             setSetLogsByExercise((prev) => ({
               ...prev,
               [currentExerciseKey]: next,
-            }))
-          }
+            }));
+            if (next.some((s) => s.completed)) {
+              setCompletedIndices((prev) => markExerciseDone(prev, currentIndex, totalExercises));
+            }
+          }}
         />
       )}
     </div>
