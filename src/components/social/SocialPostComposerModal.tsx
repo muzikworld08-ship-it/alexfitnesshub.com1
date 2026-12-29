@@ -1,16 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
+  Clock,
+  Dumbbell,
+  Eye,
+  Flame,
   ImagePlus,
   Loader2,
   Mic,
-  Pause,
-  Play,
+  PenLine,
+  Plus,
   Send,
   Square,
+  Trash2,
   Trophy,
-  Video as VideoIcon,
   X,
 } from "lucide-react";
 import { useApp, checkIsUserPremium, isEmailAdmin } from "../../context/AppContext";
@@ -22,6 +28,13 @@ import {
 } from "../../services/communityService";
 import { AudioRecorderManager, AudioRecordingResult } from "../../utils/audioRecorder";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
+import {
+  WORKOUT_TYPE_OPTIONS,
+  validateAndNormalizeManualPRs,
+  validateAndNormalizeManualStats,
+  type ManualPRInput,
+} from "../../utils/socialPostStats";
+import { SocialPostCard } from "./SocialPostCard";
 import type { CommunityCategory, CommunityPost } from "../../types";
 
 export const OPEN_POST_COMPOSER_EVENT = "afh:open-post-composer";
@@ -40,10 +53,11 @@ export const COMMUNITY_CATEGORIES: CommunityCategory[] = [
   "General Discussion",
 ];
 
-interface SelectedImageItem {
+interface MixedMediaItem {
   id: string;
   file?: File;
   url: string;
+  type: "image" | "video";
   storagePath?: string;
   isExisting?: boolean;
 }
@@ -61,8 +75,9 @@ interface SocialPostComposerModalProps {
   onPostUpdated?: (post: CommunityPost) => void;
 }
 
+const MAX_MEDIA_ITEMS = 8;
 const MAX_CAPTION_LEN = 1200;
-const MAX_PHOTOS = 6;
+const MAX_TITLE_LEN = 120;
 
 export function SocialPostComposerModal({
   isOpen: controlledOpen,
@@ -80,158 +95,48 @@ export function SocialPostComposerModal({
   const editingPost = controlledEditPost !== undefined ? controlledEditPost : eventEditPost;
   const isEditing = Boolean(editingPost);
 
+  const [composerTab, setComposerTab] = useState<"edit" | "preview">("edit");
+  const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
+  const [workoutType, setWorkoutType] = useState<string>("Strength");
   const [category, setCategory] = useState<CommunityCategory>("Workout Result");
   const [selectedChallengeId, setSelectedChallengeId] = useState("");
   const [challengeDayNum, setChallengeDayNum] = useState<number | undefined>(undefined);
 
-  // Media state
-  const [selectedImages, setSelectedImages] = useState<SelectedImageItem[]>([]);
-  const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
-  const [existingVideoPath, setExistingVideoPath] = useState<string | undefined>(undefined);
+  // Manual workout stats (all optional, never auto-calculated)
+  const [tonnageInput, setTonnageInput] = useState("");
+  const [hoursInput, setHoursInput] = useState("");
+  const [minutesInput, setMinutesInput] = useState("");
+  const [caloriesInput, setCaloriesInput] = useState("");
 
-  const [audioResult, setAudioResult] = useState<AudioRecordingResult | null>(null);
-  const [existingAudioUrl, setExistingAudioUrl] = useState<string>("");
-  const [existingAudioDuration, setExistingAudioDuration] = useState<number | undefined>(undefined);
-  const [existingAudioPath, setExistingAudioPath] = useState<string | undefined>(undefined);
-  const [removedPathsOnEdit, setRemovedPathsOnEdit] = useState<string[]>([]);
+  // Optional personal records
+  const [prRows, setPrRows] = useState<ManualPRInput[]>([]);
 
-  // Voice recorder state
+  // Mixed media (up to 8 reorderable photos/videos)
+  const [mediaItems, setMediaItems] = useState<MixedMediaItem[]>([]);
+  const [removedStoragePaths, setRemovedStoragePaths] = useState<string[]>([]);
+
+  // Audio voice note support
+  const audioManagerRef = useRef<AudioRecorderManager | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
-  const [audioLevel, setAudioLevel] = useState(0);
-  const recorderRef = useRef<AudioRecorderManager | null>(null);
+  const [recordedAudio, setRecordedAudio] = useState<AudioRecordingResult | null>(null);
+  const [existingAudioUrl, setExistingAudioUrl] = useState<string | null>(null);
+  const [existingAudioDuration, setExistingAudioDuration] = useState<number | undefined>(undefined);
 
-  // Submission & upload state
   const [submitting, setSubmitting] = useState(false);
-  const [uploadPct, setUploadPct] = useState(0);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadPct, setUploadPct] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const submitLockRef = useRef(false);
 
-  const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Subscribe to global composer launch event (triggered from bottom bar + button or feed shortcuts)
-  useEffect(() => {
-    if (controlledOpen !== undefined) return;
-    const handleOpen = (e: Event) => {
-      const detail = (e as CustomEvent<OpenPostComposerDetail>).detail || {};
-      setEventEditPost(detail.postToEdit || null);
-      setEventOpen(true);
-
-      if (detail.initialMode === "photo") {
-        window.setTimeout(() => photoInputRef.current?.click(), 180);
-      } else if (detail.initialMode === "video") {
-        window.setTimeout(() => videoInputRef.current?.click(), 180);
-      }
-    };
-    window.addEventListener(OPEN_POST_COMPOSER_EVENT, handleOpen);
-    return () => window.removeEventListener(OPEN_POST_COMPOSER_EVENT, handleOpen);
-  }, [controlledOpen]);
-
-  // Populate fields when opening in Edit or Create mode
-  useEffect(() => {
-    if (!isOpen) return;
-    setErrorMsg(null);
-    setUploadPct(0);
-    setUploadStatus("");
-    setRemovedPathsOnEdit([]);
-
-    if (editingPost) {
-      setCaption(editingPost.content || "");
-      setCategory(editingPost.category || "Workout Result");
-      setSelectedChallengeId(editingPost.challengeId || "");
-      setChallengeDayNum(editingPost.challengeDayNumber);
-
-      const urls =
-        Array.isArray(editingPost.mediaUrls) && editingPost.mediaUrls.length > 0
-          ? editingPost.mediaUrls
-          : editingPost.imageUrl
-          ? [editingPost.imageUrl]
-          : [];
-      const paths = Array.isArray(editingPost.mediaPaths) ? editingPost.mediaPaths : [];
-
-      setSelectedImages(
-        urls.map((url, idx) => ({
-          id: `existing_${idx}`,
-          url,
-          storagePath: paths[idx],
-          isExisting: true,
-        }))
-      );
-      setVideoFile(null);
-      setVideoPreviewUrl(editingPost.videoUrl || "");
-      setExistingVideoPath(editingPost.videoUrl ? paths[0] : undefined);
-      setAudioResult(null);
-      setExistingAudioUrl(editingPost.audioUrl || "");
-      setExistingAudioDuration(editingPost.audioDurationSec);
-      setExistingAudioPath(editingPost.audioUrl ? paths[0] : undefined);
-    } else {
-      setCaption("");
-      setCategory("Workout Result");
-      setSelectedChallengeId("");
-      setChallengeDayNum(undefined);
-      setSelectedImages([]);
-      setVideoFile(null);
-      setVideoPreviewUrl("");
-      setExistingVideoPath(undefined);
-      setAudioResult(null);
-      setExistingAudioUrl("");
-      setExistingAudioDuration(undefined);
-      setExistingAudioPath(undefined);
-    }
-  }, [isOpen, editingPost]);
-
-  // Register back overlay handler
-  useEffect(() => {
-    if (!isOpen) return;
-    return registerOverlayBackHandler("social-post-composer", () => {
-      if (!submitting) {
-        handleClose();
-      }
-      return true;
-    });
-  }, [isOpen, submitting]);
-
-  // Cleanup recorder if closed while recording
-  useEffect(() => {
-    if (!isOpen && isRecording) {
-      recorderRef.current?.cancel();
-      setIsRecording(false);
-      setIsPaused(false);
-      setRecordingSec(0);
-    }
-  }, [isOpen, isRecording]);
-
-  const handleClose = () => {
+  const closeModal = () => {
     if (submitting) return;
-    if (isRecording) {
-      recorderRef.current?.cancel();
+    if (audioManagerRef.current && isRecording) {
+      audioManagerRef.current.cancel();
       setIsRecording(false);
-      setIsPaused(false);
-      setRecordingSec(0);
     }
-    selectedImages.forEach((img) => {
-      if (!img.isExisting && img.url.startsWith("blob:")) {
-        try {
-          URL.revokeObjectURL(img.url);
-        } catch {}
-      }
-    });
-    if (videoFile && videoPreviewUrl.startsWith("blob:")) {
-      try {
-        URL.revokeObjectURL(videoPreviewUrl);
-      } catch {}
-    }
-    if (audioResult?.previewUrl?.startsWith("blob:")) {
-      try {
-        URL.revokeObjectURL(audioResult.previewUrl);
-      } catch {}
-    }
-
     if (controlledClose) {
       controlledClose();
     } else {
@@ -240,870 +145,989 @@ export function SocialPostComposerModal({
     }
   };
 
-  const hasAnyMedia = useMemo(() => {
-    return (
-      selectedImages.length > 0 ||
-      Boolean(videoFile || videoPreviewUrl) ||
-      Boolean(audioResult || existingAudioUrl)
-    );
-  }, [selectedImages.length, videoFile, videoPreviewUrl, audioResult, existingAudioUrl]);
+  // Register global opener event
+  useEffect(() => {
+    const onOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<OpenPostComposerDetail>).detail;
+      setEventEditPost(detail?.postToEdit || null);
+      setEventOpen(true);
+    };
+    window.addEventListener(OPEN_POST_COMPOSER_EVENT, onOpen as EventListener);
+    return () => window.removeEventListener(OPEN_POST_COMPOSER_EVENT, onOpen as EventListener);
+  }, []);
 
-  const canPublish = useMemo(() => {
-    const hasContent = caption.trim().length > 0 || hasAnyMedia;
-    return Boolean(user) && hasContent && !submitting && !isRecording;
-  }, [user, caption, hasAnyMedia, submitting, isRecording]);
+  // Android/hardware back button support
+  useEffect(() => {
+    if (!isOpen) return;
+    return registerOverlayBackHandler("social_post_composer", () => {
+      if (composerTab === "preview") {
+        setComposerTab("edit");
+        return true;
+      }
+      closeModal();
+      return true;
+    });
+  });
 
-  const handlePickPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Reset or populate state when opened
+  useEffect(() => {
+    if (!isOpen) return;
+    setComposerTab("edit");
+    setErrorMsg(null);
+    setUploadStatus("");
+    setUploadPct(0);
+    setRemovedStoragePaths([]);
+    setRecordedAudio(null);
+
+    if (editingPost) {
+      setTitle(editingPost.title || "");
+      setCaption(editingPost.content || "");
+      setWorkoutType(editingPost.workoutType || "Strength");
+      setCategory(editingPost.category || "Workout Result");
+      setSelectedChallengeId(editingPost.challengeId || "");
+      setChallengeDayNum(editingPost.challengeDayNumber);
+
+      // Manual stats (pre-fill exactly as saved)
+      const ms = editingPost.manualStats;
+      if (ms) {
+        setTonnageInput(ms.tonnageKg ? String(ms.tonnageKg) : "");
+        const h =
+          typeof ms.timeHours === "number"
+            ? ms.timeHours
+            : ms.totalMinutes
+            ? Math.floor(ms.totalMinutes / 60)
+            : 0;
+        const m =
+          typeof ms.timeMinutes === "number"
+            ? ms.timeMinutes
+            : ms.totalMinutes
+            ? ms.totalMinutes % 60
+            : 0;
+        setHoursInput(h > 0 ? String(h) : "");
+        setMinutesInput(m > 0 ? String(m) : "");
+        setCaloriesInput(ms.calories ? String(Math.round(ms.calories)) : "");
+      } else {
+        setTonnageInput("");
+        setHoursInput("");
+        setMinutesInput("");
+        setCaloriesInput("");
+      }
+
+      // Manual PRs
+      if (Array.isArray(editingPost.manualPRs) && editingPost.manualPRs.length > 0) {
+        setPrRows(
+          editingPost.manualPRs.map((p) => ({
+            exerciseName: p.exerciseName,
+            oneRmKg: String(p.oneRmKg),
+          }))
+        );
+      } else {
+        setPrRows([]);
+      }
+
+      // Mixed media items
+      const restored: MixedMediaItem[] = [];
+      if (Array.isArray(editingPost.mediaItems) && editingPost.mediaItems.length > 0) {
+        editingPost.mediaItems.forEach((m, i) => {
+          if (m?.url) {
+            restored.push({
+              id: `existing_${i}_${m.url.slice(-8)}`,
+              url: m.url,
+              type: m.type === "video" ? "video" : "image",
+              storagePath: editingPost.mediaPaths?.[i],
+              isExisting: true,
+            });
+          }
+        });
+      } else if (Array.isArray(editingPost.mediaUrls) && editingPost.mediaUrls.length > 0) {
+        editingPost.mediaUrls.forEach((u, i) => {
+          if (u) {
+            const isVid = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u) || u.startsWith("data:video/");
+            restored.push({
+              id: `existing_${i}`,
+              url: u,
+              type: isVid ? "video" : "image",
+              storagePath: editingPost.mediaPaths?.[i],
+              isExisting: true,
+            });
+          }
+        });
+      } else if (editingPost.imageUrl) {
+        restored.push({
+          id: "existing_0",
+          url: editingPost.imageUrl,
+          type: "image",
+          storagePath: editingPost.mediaPaths?.[0],
+          isExisting: true,
+        });
+      }
+      if (editingPost.videoUrl && !restored.some((r) => r.url === editingPost.videoUrl)) {
+        restored.push({
+          id: "existing_vid",
+          url: editingPost.videoUrl,
+          type: "video",
+          isExisting: true,
+        });
+      }
+      setMediaItems(restored.slice(0, MAX_MEDIA_ITEMS));
+      setExistingAudioUrl(editingPost.audioUrl || null);
+      setExistingAudioDuration(editingPost.audioDurationSec);
+    } else {
+      setTitle("");
+      setCaption("");
+      setWorkoutType("Strength");
+      setCategory("Workout Result");
+      setSelectedChallengeId("");
+      setChallengeDayNum(undefined);
+      setTonnageInput("");
+      setHoursInput("");
+      setMinutesInput("");
+      setCaloriesInput("");
+      setPrRows([]);
+      setMediaItems([]);
+      setExistingAudioUrl(null);
+      setExistingAudioDuration(undefined);
+
+      // Apply optional post-workout prefill passed from PostWorkoutCheckInModal
+      try {
+        const rawPrefill = window.sessionStorage.getItem("afh_open_create_post_from_workout");
+        if (rawPrefill) {
+          const pre = JSON.parse(rawPrefill);
+          window.sessionStorage.removeItem("afh_open_create_post_from_workout");
+          if (pre.title) setTitle(String(pre.title));
+          if (pre.captionHint) setCaption(String(pre.captionHint));
+          if (pre.workoutType) setWorkoutType(String(pre.workoutType));
+          if (pre.tonnageKg) setTonnageInput(String(pre.tonnageKg));
+          if (pre.timeHours) setHoursInput(String(pre.timeHours));
+          if (pre.timeMinutes !== undefined) setMinutesInput(String(pre.timeMinutes));
+          if (Array.isArray(pre.personalRecords) && pre.personalRecords.length > 0) {
+            setPrRows(
+              pre.personalRecords.map((pr: any) => ({
+                exerciseName: String(pr.exerciseName || ""),
+                oneRmKg: String(pr.oneRmKg || ""),
+              }))
+            );
+          }
+        }
+      } catch {}
+    }
+  }, [isOpen, editingPost]);
+
+  const handleSelectFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
 
-    setErrorMsg(null);
-    // Mutual exclusion with video / audio to keep post presentation clean
-    if (videoFile || videoPreviewUrl) {
-      if (videoPreviewUrl.startsWith("blob:")) URL.revokeObjectURL(videoPreviewUrl);
-      if (existingVideoPath) setRemovedPathsOnEdit((p) => [...p, existingVideoPath]);
-      setVideoFile(null);
-      setVideoPreviewUrl("");
-      setExistingVideoPath(undefined);
-    }
-    if (audioResult || existingAudioUrl) {
-      if (audioResult?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(audioResult.previewUrl);
-      if (existingAudioPath) setRemovedPathsOnEdit((p) => [...p, existingAudioPath]);
-      setAudioResult(null);
-      setExistingAudioUrl("");
-      setExistingAudioPath(undefined);
-    }
-
-    const remainingSlots = MAX_PHOTOS - selectedImages.length;
-    if (remainingSlots <= 0) {
-      setErrorMsg(`You can attach up to ${MAX_PHOTOS} photos per post.`);
+    const remaining = MAX_MEDIA_ITEMS - mediaItems.length;
+    if (remaining <= 0) {
+      setErrorMsg(`You can attach up to ${MAX_MEDIA_ITEMS} photos or videos per post.`);
       return;
     }
 
-    const allowedImageExts = new Set(["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"]);
-    const allowedImageMimes = new Set([
-      "image/jpeg",
-      "image/jpg",
-      "image/pjpeg",
-      "image/png",
-      "image/x-png",
-      "image/webp",
-      "image/gif",
-      "image/heic",
-      "image/heif",
-    ]);
-
-    const validToAdd: SelectedImageItem[] = [];
-    for (const file of files.slice(0, remainingSlots)) {
-      if (!file || file.size <= 0) {
-        setErrorMsg(`"${file?.name || "Selected photo"}" appears empty. Please select another image.`);
+    const toAdd: MixedMediaItem[] = [];
+    for (const file of files.slice(0, remaining)) {
+      const isVid = file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+      const isImg = file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif|heic|heif)$/i.test(file.name);
+      if (!isVid && !isImg) continue;
+      if (isVid && file.size > 50 * 1024 * 1024) {
+        setErrorMsg("Each video must be under 50 MB.");
         continue;
       }
-      if (file.size > 25 * 1024 * 1024) {
-        setErrorMsg(`"${file.name}" exceeds the 25MB photo limit.`);
+      if (isImg && file.size > 25 * 1024 * 1024) {
+        setErrorMsg("Each photo must be under 25 MB.");
         continue;
       }
-      const ext = (file.name?.split(".").pop() || "").toLowerCase();
-      const rawMime = String(file.type || "").split(";")[0].trim().toLowerCase();
-      if (rawMime && !allowedImageMimes.has(rawMime) && !rawMime.startsWith("image/")) {
-        setErrorMsg(`"${file.name}" is not a supported image format. Use JPG, JPEG, PNG, or WEBP.`);
-        continue;
-      }
-      if (!rawMime && ext && !allowedImageExts.has(ext)) {
-        setErrorMsg(`"${file.name}" is not a supported image format. Use JPG, JPEG, PNG, or WEBP.`);
-        continue;
-      }
-
-      const normalizedMime =
-        rawMime === "image/jpg" || rawMime === "image/pjpeg"
-          ? "image/jpeg"
-          : rawMime === "image/x-png"
-          ? "image/png"
-          : rawMime || (ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg");
-
-      // Snapshot raw bytes eagerly so Android/iOS photo pickers cannot invalidate the File handle before Publish
-      let stableFile: File = file;
-      try {
-        const bytes = await file.arrayBuffer();
-        if (bytes.byteLength > 0) {
-          stableFile = new File([bytes], file.name || `photo_${Date.now()}.jpg`, {
-            type: normalizedMime,
-            lastModified: Date.now(),
-          });
-        }
-      } catch {
-        // Keep original File handle if immediate read isn't available yet
-      }
-
-      validToAdd.push({
-        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        file: stableFile,
-        url: URL.createObjectURL(stableFile),
-        isExisting: false,
+      toAdd.push({
+        id: `new_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        url: URL.createObjectURL(file),
+        type: isVid ? "video" : "image",
       });
     }
-    if (validToAdd.length > 0) {
-      setSelectedImages((prev) => [...prev, ...validToAdd]);
+    if (toAdd.length > 0) {
+      setMediaItems((prev) => [...prev, ...toAdd].slice(0, MAX_MEDIA_ITEMS));
+      setErrorMsg(null);
     }
   };
 
-  const handleRemoveImage = (id: string) => {
-    setSelectedImages((prev) => {
-      const target = prev.find((i) => i.id === id);
-      if (target) {
-        if (!target.isExisting && target.url.startsWith("blob:")) {
-          try {
-            URL.revokeObjectURL(target.url);
-          } catch {}
-        }
-        if (target.isExisting && target.storagePath) {
-          setRemovedPathsOnEdit((p) => [...p, target.storagePath!]);
-        }
+  const handleMoveMedia = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= mediaItems.length) return;
+    setMediaItems((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(index, 1);
+      copy.splice(target, 0, moved);
+      return copy;
+    });
+  };
+
+  const handleRemoveMedia = (index: number) => {
+    const item = mediaItems[index];
+    if (!item) return;
+    if (item.isExisting && item.storagePath) {
+      setRemovedStoragePaths((prev) => [...prev, item.storagePath!]);
+    }
+    if (!item.isExisting && item.url.startsWith("blob:")) {
+      URL.revokeObjectURL(item.url);
+    }
+    setMediaItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAddPRRow = () => {
+    if (prRows.length >= 10) return;
+    setPrRows((prev) => [...prev, { exerciseName: "", oneRmKg: "" }]);
+  };
+
+  const handleUpdatePRRow = (idx: number, field: keyof ManualPRInput, val: string) => {
+    const cleaned = field === "oneRmKg" ? val.replace(/[^0-9.]/g, "") : val;
+    setPrRows((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: cleaned } : row)));
+  };
+
+  const handleRemovePRRow = (idx: number) => {
+    setPrRows((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const id = window.setInterval(() => {
+      setRecordingSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isRecording]);
+
+  const handleToggleRecord = async () => {
+    if (isRecording) {
+      try {
+        const res = await audioManagerRef.current?.stop();
+        if (res) setRecordedAudio(res);
+      } catch (err: any) {
+        setErrorMsg(err?.message || "Could not stop voice recording.");
       }
-      return prev.filter((i) => i.id !== id);
-    });
-  };
-
-  const handlePickVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setErrorMsg(null);
-
-    if (file.size > 50 * 1024 * 1024) {
-      setErrorMsg("Short video limit is 50MB. Please choose a shorter or compressed clip.");
+      setIsRecording(false);
       return;
-    }
-
-    // Clear photos/audio
-    selectedImages.forEach((img) => {
-      if (!img.isExisting && img.url.startsWith("blob:")) URL.revokeObjectURL(img.url);
-      if (img.isExisting && img.storagePath) setRemovedPathsOnEdit((p) => [...p, img.storagePath!]);
-    });
-    setSelectedImages([]);
-    if (audioResult || existingAudioUrl) {
-      if (audioResult?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(audioResult.previewUrl);
-      if (existingAudioPath) setRemovedPathsOnEdit((p) => [...p, existingAudioPath]);
-      setAudioResult(null);
-      setExistingAudioUrl("");
-      setExistingAudioPath(undefined);
-    }
-
-    if (videoFile && videoPreviewUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(videoPreviewUrl);
-    }
-    setVideoFile(file);
-    setVideoPreviewUrl(URL.createObjectURL(file));
-    setExistingVideoPath(undefined);
-  };
-
-  const handleRemoveVideo = () => {
-    if (videoFile && videoPreviewUrl.startsWith("blob:")) {
-      URL.revokeObjectURL(videoPreviewUrl);
-    }
-    if (existingVideoPath) {
-      setRemovedPathsOnEdit((p) => [...p, existingVideoPath]);
-    }
-    setVideoFile(null);
-    setVideoPreviewUrl("");
-    setExistingVideoPath(undefined);
-  };
-
-  const handleStartVoiceRecording = async () => {
-    setErrorMsg(null);
-    // Clear photos/video
-    selectedImages.forEach((img) => {
-      if (!img.isExisting && img.url.startsWith("blob:")) URL.revokeObjectURL(img.url);
-      if (img.isExisting && img.storagePath) setRemovedPathsOnEdit((p) => [...p, img.storagePath!]);
-    });
-    setSelectedImages([]);
-    if (videoFile || videoPreviewUrl) {
-      handleRemoveVideo();
     }
 
     try {
       const mgr = new AudioRecorderManager();
-      mgr.onTimeUpdate = (sec) => setRecordingSec(sec);
-      mgr.onVolumeChange = (level) => setAudioLevel(level);
-      recorderRef.current = mgr;
-      setIsRecording(true);
-      setIsPaused(false);
-      setRecordingSec(0);
+      audioManagerRef.current = mgr;
       await mgr.start();
+      setRecordingSec(0);
+      setRecordedAudio(null);
+      setIsRecording(true);
+      setErrorMsg(null);
     } catch (err: any) {
-      setIsRecording(false);
-      setErrorMsg(err?.message || "Microphone access is required to record a voice note.");
+      setErrorMsg(err?.message || "Microphone access is required for voice notes.");
     }
   };
 
-  const handleStopVoiceRecording = async () => {
-    if (!recorderRef.current) return;
-    try {
-      const result = await recorderRef.current.stop();
-      setIsRecording(false);
-      setIsPaused(false);
-      setAudioLevel(0);
-      if (result) {
-        setAudioResult(result);
-        setExistingAudioUrl("");
-      }
-    } catch {
-      setIsRecording(false);
-    }
-  };
+  const previewPost = useMemo<CommunityPost>(() => {
+    const statsCheck = validateAndNormalizeManualStats({
+      tonnageKg: tonnageInput,
+      timeHours: hoursInput,
+      timeMinutes: minutesInput,
+      calories: caloriesInput,
+    });
+    const prCheck = validateAndNormalizeManualPRs(prRows);
+    const isAdminUser = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
+    const isPro = Boolean(user && checkIsUserPremium(user));
 
-  const handleTogglePauseVoice = () => {
-    if (!recorderRef.current) return;
-    if (isPaused) {
-      recorderRef.current.resume();
-      setIsPaused(false);
-    } else {
-      recorderRef.current.pause();
-      setIsPaused(true);
-    }
-  };
-
-  const handleRemoveVoice = () => {
-    if (audioResult?.previewUrl?.startsWith("blob:")) {
-      URL.revokeObjectURL(audioResult.previewUrl);
-    }
-    if (existingAudioPath) {
-      setRemovedPathsOnEdit((p) => [...p, existingAudioPath]);
-    }
-    setAudioResult(null);
-    setExistingAudioUrl("");
-    setExistingAudioDuration(undefined);
-    setExistingAudioPath(undefined);
-  };
-
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${m}:${String(s).padStart(2, "0")}`;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      setErrorMsg("Please sign in before publishing.");
-      return;
-    }
-    if (!canPublish || submitLockRef.current) return;
-
-    submitLockRef.current = true;
-    setSubmitting(true);
-    setErrorMsg(null);
-    setUploadPct(4);
-    setUploadStatus("Preparing your post...");
-
-    const postId = editingPost?.id || `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-    try {
-      let finalMediaType: "image" | "video" | "audio" | "none" = "none";
-      const finalMediaUrls: string[] = [];
-      const finalMediaPaths: string[] = [];
-      let finalVideoUrl: string | undefined = undefined;
-      let finalAudioUrl: string | undefined = undefined;
-      let finalAudioDuration: number | undefined = undefined;
-
-      // 1. Upload photos
-      if (selectedImages.length > 0) {
-        finalMediaType = "image";
-        const newImagesCount = selectedImages.filter((i) => !i.isExisting && i.file).length;
-        let uploadedCount = 0;
-
-        for (const item of selectedImages) {
-          if (item.isExisting) {
-            finalMediaUrls.push(item.url);
-            if (item.storagePath) finalMediaPaths.push(item.storagePath);
-          } else if (item.file) {
-            const idx = uploadedCount;
-            const res = await uploadCommunityMediaWithPath(
-              item.file,
-              user.uid,
-              postId,
-              "image",
-              (pct, st) => {
-                const overall = Math.round(((idx + pct / 100) / Math.max(1, newImagesCount)) * 90);
-                setUploadPct(Math.max(5, overall));
-                setUploadStatus(
-                  newImagesCount > 1
-                    ? `Uploading photo ${idx + 1} of ${newImagesCount} (${pct}%)...`
-                    : st
-                );
-              }
-            );
-            finalMediaUrls.push(res.url);
-            finalMediaPaths.push(res.path);
-            uploadedCount += 1;
-          }
-        }
-      } else if (videoFile) {
-        finalMediaType = "video";
-        const res = await uploadCommunityMediaWithPath(
-          videoFile,
-          user.uid,
-          postId,
-          "video",
-          (pct, st) => {
-            setUploadPct(Math.max(5, Math.round(pct * 0.92)));
-            setUploadStatus(st);
-          }
-        );
-        finalVideoUrl = res.url;
-        finalMediaPaths.push(res.path);
-      } else if (videoPreviewUrl) {
-        finalMediaType = "video";
-        finalVideoUrl = videoPreviewUrl;
-        if (existingVideoPath) finalMediaPaths.push(existingVideoPath);
-      } else if (audioResult) {
-        finalMediaType = "audio";
-        const res = await uploadCommunityMediaWithPath(
-          audioResult.blob,
-          user.uid,
-          postId,
-          "audio",
-          (pct, st) => {
-            setUploadPct(Math.max(5, Math.round(pct * 0.92)));
-            setUploadStatus(st);
-          }
-        );
-        finalAudioUrl = res.url;
-        finalAudioDuration = audioResult.durationSec;
-        finalMediaPaths.push(res.path);
-      } else if (existingAudioUrl) {
-        finalMediaType = "audio";
-        finalAudioUrl = existingAudioUrl;
-        finalAudioDuration = existingAudioDuration;
-        if (existingAudioPath) finalMediaPaths.push(existingAudioPath);
-      }
-
-      setUploadPct(95);
-      setUploadStatus(isEditing ? "Saving post changes..." : "Publishing to feed...");
-
-      const matchedChallenge = (customChallenges || []).find((c) => c.id === selectedChallengeId);
-      const isVerifiedAuthor = Boolean(
-        checkIsUserPremium(user) || user.role === "admin" || (user.email && isEmailAdmin(user.email))
-      );
-      const tierLabel = user.role === "admin" ? "admin" : checkIsUserPremium(user) ? "premium" : "free";
-
-      if (isEditing && editingPost) {
-        // Delete any media removed during editing
-        if (removedPathsOnEdit.length > 0) {
-          await Promise.all(removedPathsOnEdit.map((p) => deleteStorageMediaPath(p)));
-        }
-
-        const updatedPatch = await updateCommunityPost(editingPost.id, user.uid, {
-          content: caption.trim(),
-          category,
-          mediaType: finalMediaType,
-          imageUrl: finalMediaUrls[0] || "",
-          mediaUrls: finalMediaUrls,
-          mediaPaths: finalMediaPaths,
-          videoUrl: finalVideoUrl || "",
-          audioUrl: finalAudioUrl || "",
-          audioDurationSec: finalAudioDuration,
-          challengeId: selectedChallengeId || "",
-          challengeTitle: matchedChallenge?.title || "",
-          challengeDayNumber: challengeDayNum,
-        });
-
-        const mergedPost: CommunityPost = {
-          ...editingPost,
-          ...updatedPatch,
-          content: caption.trim(),
-          category,
-          mediaType: finalMediaType,
-          imageUrl: finalMediaUrls[0],
-          mediaUrls: finalMediaUrls,
-          mediaPaths: finalMediaPaths,
-          videoUrl: finalVideoUrl,
-          audioUrl: finalAudioUrl,
-          audioDurationSec: finalAudioDuration,
-          challengeId: selectedChallengeId || undefined,
-          challengeTitle: matchedChallenge?.title || undefined,
-          challengeDayNumber: challengeDayNum,
-          isEdited: true,
-        };
-
-        window.dispatchEvent(new CustomEvent(POST_UPDATED_EVENT, { detail: { post: mergedPost } }));
-        onPostUpdated?.(mergedPost);
-      } else {
-        const created = await createCommunityPost({
-          id: postId,
-          userId: user.uid,
-          userDisplayName: user.displayName || user.username || "Athlete",
-          ...(user.username ? { userUsername: user.username } : {}),
-          ...(user.photoURL ? { userPhotoUrl: user.photoURL } : {}),
-          userEmail: user.email || "",
-          authorVerified: isVerifiedAuthor,
-          authorTier: tierLabel,
-          content: caption.trim(),
-          category,
-          mediaType: finalMediaType,
-          ...(finalMediaUrls[0] ? { imageUrl: finalMediaUrls[0] } : {}),
-          ...(finalMediaUrls.length > 0 ? { mediaUrls: finalMediaUrls } : {}),
-          ...(finalMediaPaths.length > 0 ? { mediaPaths: finalMediaPaths } : {}),
-          ...(finalVideoUrl ? { videoUrl: finalVideoUrl } : {}),
-          ...(finalAudioUrl ? { audioUrl: finalAudioUrl } : {}),
-          ...(typeof finalAudioDuration === "number" ? { audioDurationSec: finalAudioDuration } : {}),
-          ...(selectedChallengeId ? { challengeId: selectedChallengeId } : {}),
-          ...(matchedChallenge?.title ? { challengeTitle: matchedChallenge.title } : {}),
-          ...(challengeDayNum ? { challengeDayNumber: challengeDayNum } : {}),
-          likes: [],
-          comments: [],
-        });
-
-        window.dispatchEvent(new CustomEvent(POST_CREATED_EVENT, { detail: { post: created } }));
-        onPostCreated?.(created);
-      }
-
-      setUploadPct(100);
-      submitLockRef.current = false;
-      setSubmitting(false);
-
-      // Force clean close
-      if (controlledClose) {
-        controlledClose();
-      } else {
-        setEventOpen(false);
-        setEventEditPost(null);
-      }
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Failed to publish post. Please try again.");
-    } finally {
-      submitLockRef.current = false;
-      setSubmitting(false);
-    }
-  };
+    return {
+      id: editingPost?.id || "preview_post",
+      userId: user?.uid || "preview_user",
+      userDisplayName: user?.displayName || "Athlete",
+      userUsername: user?.username || (user?.displayName || "athlete").toLowerCase().replace(/\s+/g, "_"),
+      userPhotoUrl: user?.photoURL || undefined,
+      userEmail: user?.email || "",
+      authorVerified: isPro || isAdminUser,
+      authorTier: isAdminUser ? "admin" : isPro ? "premium" : "free",
+      authorBadgeTitle: isAdminUser ? "COACH" : isPro ? "PRO ATHLETE" : undefined,
+      authorBadgeVariant: isAdminUser || isPro ? "gold" : "silver",
+      title: title.trim() || undefined,
+      content: caption.trim(),
+      workoutType,
+      category,
+      mediaType: mediaItems.length > 0 ? mediaItems[0].type : recordedAudio || existingAudioUrl ? "audio" : "none",
+      imageUrl: mediaItems.find((m) => m.type === "image")?.url,
+      videoUrl: mediaItems.find((m) => m.type === "video")?.url,
+      mediaUrls: mediaItems.map((m) => m.url),
+      mediaItems: mediaItems.map((m) => ({ url: m.url, type: m.type })),
+      audioUrl: recordedAudio?.previewUrl || existingAudioUrl || undefined,
+      audioDurationSec: recordedAudio?.durationSec || existingAudioDuration,
+      manualStats: statsCheck.ok ? statsCheck.stats : undefined,
+      manualPRs: prCheck.ok && prCheck.prs.length > 0 ? prCheck.prs : undefined,
+      likeCount: editingPost?.likeCount ?? 0,
+      commentCount: editingPost?.commentCount ?? 0,
+      likes: [],
+      comments: [],
+      status: "active",
+      createdAt: editingPost?.createdAt || new Date().toISOString(),
+    };
+  }, [
+    editingPost,
+    user,
+    title,
+    caption,
+    workoutType,
+    category,
+    mediaItems,
+    recordedAudio,
+    existingAudioUrl,
+    existingAudioDuration,
+    tonnageInput,
+    hoursInput,
+    minutesInput,
+    caloriesInput,
+    prRows,
+  ]);
 
   if (!isOpen) return null;
 
-  const userInitial = (user?.displayName || user?.username || "A").charAt(0).toUpperCase();
-  const displayHandle = user?.username ? `@${user.username}` : user?.displayName || "Athlete";
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.uid) {
+      setErrorMsg("Please sign in to publish a post.");
+      return;
+    }
+
+    const statsRes = validateAndNormalizeManualStats({
+      tonnageKg: tonnageInput,
+      timeHours: hoursInput,
+      timeMinutes: minutesInput,
+      calories: caloriesInput,
+    });
+    if (!statsRes.ok) {
+      setErrorMsg(statsRes.error || "Please check your workout stats values.");
+      setComposerTab("edit");
+      return;
+    }
+
+    const prRes = validateAndNormalizeManualPRs(prRows);
+    if (!prRes.ok) {
+      setErrorMsg(prRes.error || "Please check your personal record entries.");
+      setComposerTab("edit");
+      return;
+    }
+
+    const hasMedia = mediaItems.length > 0 || Boolean(recordedAudio || existingAudioUrl);
+    if (!title.trim() && !caption.trim() && !hasMedia) {
+      setErrorMsg("Add a title, caption, photo, video, or voice note before posting.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMsg(null);
+    setUploadStatus("Preparing post...");
+    setUploadPct(5);
+
+    try {
+      const targetPostId = editingPost?.id || `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      // Upload any newly selected media files while preserving exact user ordering
+      const uploadedItems: Array<{ url: string; type: "image" | "video" }> = [];
+      const uploadedPaths: string[] = [];
+      const newCount = mediaItems.filter((m) => Boolean(m.file)).length;
+      let doneNew = 0;
+
+      for (const item of mediaItems) {
+        if (item.isExisting || !item.file) {
+          uploadedItems.push({ url: item.url, type: item.type });
+          if (item.storagePath) uploadedPaths.push(item.storagePath);
+          continue;
+        }
+        const res = await uploadCommunityMediaWithPath(
+          item.file,
+          user.uid,
+          targetPostId,
+          item.type,
+          (pct, status) => {
+            const overall = newCount > 0 ? Math.round(((doneNew + pct / 100) / newCount) * 80) : 50;
+            setUploadPct(overall);
+            setUploadStatus(status);
+          }
+        );
+        doneNew += 1;
+        uploadedItems.push({ url: res.url, type: item.type });
+        if (res.path) uploadedPaths.push(res.path);
+      }
+
+      let audioUrl = existingAudioUrl || undefined;
+      let audioDurationSec = existingAudioDuration;
+      if (recordedAudio?.blob) {
+        setUploadStatus("Uploading voice note...");
+        const audioRes = await uploadCommunityMediaWithPath(
+          recordedAudio.blob,
+          user.uid,
+          targetPostId,
+          "audio"
+        );
+        audioUrl = audioRes.url;
+        audioDurationSec = recordedAudio.durationSec;
+        if (audioRes.path) uploadedPaths.push(audioRes.path);
+      }
+
+      const firstImage = uploadedItems.find((i) => i.type === "image")?.url;
+      const firstVideo = uploadedItems.find((i) => i.type === "video")?.url;
+      const primaryMediaType: "image" | "video" | "audio" | "none" =
+        uploadedItems.length > 0
+          ? uploadedItems[0].type
+          : audioUrl
+          ? "audio"
+          : "none";
+
+      const selectedCh = customChallenges.find((c) => c.id === selectedChallengeId);
+
+      setUploadStatus(isEditing ? "Saving changes..." : "Publishing...");
+      setUploadPct(92);
+
+      if (isEditing && editingPost) {
+        const updates = {
+          title: title.trim() || undefined,
+          workoutType,
+          content: caption.trim(),
+          category,
+          mediaType: primaryMediaType,
+          imageUrl: firstImage,
+          videoUrl: firstVideo,
+          mediaUrls: uploadedItems.map((i) => i.url),
+          mediaItems: uploadedItems,
+          mediaPaths: uploadedPaths,
+          audioUrl,
+          audioDurationSec,
+          challengeId: selectedChallengeId || undefined,
+          challengeTitle: selectedCh?.title || editingPost.challengeTitle,
+          challengeDayNumber: challengeDayNum,
+          manualStats: statsRes.stats,
+          manualPRs: prRes.prs.length > 0 ? prRes.prs : undefined,
+        };
+        const saved = await updateCommunityPost(editingPost.id, user.uid, updates);
+        await Promise.allSettled(removedStoragePaths.map((p) => deleteStorageMediaPath(p)));
+
+        const updatedPost: CommunityPost = {
+          ...editingPost,
+          ...updates,
+          ...saved,
+        };
+        onPostUpdated?.(updatedPost);
+        window.dispatchEvent(new CustomEvent(POST_UPDATED_EVENT, { detail: updatedPost }));
+      } else {
+        const isAdminUser = Boolean(user.role === "admin" || (user.email && isEmailAdmin(user.email)));
+        const isPro = Boolean(checkIsUserPremium(user));
+        const created = await createCommunityPost({
+          id: targetPostId,
+          userId: user.uid,
+          userDisplayName: user.displayName || "Athlete",
+          userUsername: user.username || undefined,
+          userPhotoUrl: user.photoURL || undefined,
+          userEmail: user.email || "",
+          authorVerified: isPro || isAdminUser,
+          authorTier: isAdminUser ? "admin" : isPro ? "premium" : "free",
+          title: title.trim() || undefined,
+          workoutType,
+          content: caption.trim(),
+          category,
+          mediaType: primaryMediaType,
+          imageUrl: firstImage,
+          videoUrl: firstVideo,
+          mediaUrls: uploadedItems.map((i) => i.url),
+          mediaItems: uploadedItems,
+          mediaPaths: uploadedPaths,
+          audioUrl,
+          audioDurationSec,
+          challengeId: selectedChallengeId || undefined,
+          challengeTitle: selectedCh?.title || undefined,
+          challengeDayNumber: challengeDayNum,
+          manualStats: statsRes.stats,
+          manualPRs: prRes.prs.length > 0 ? prRes.prs : undefined,
+          likes: [],
+          comments: [],
+          visibility: "public",
+        });
+        onPostCreated?.(created);
+        window.dispatchEvent(new CustomEvent(POST_CREATED_EVENT, { detail: created }));
+      }
+
+      setUploadPct(100);
+      setUploadStatus("Done!");
+      closeModal();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not publish post. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4"
-      onClick={() => {
-        if (!submitting) handleClose();
-      }}
-      data-no-tab-swipe="true"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEditing ? "Edit Post" : "Create Post"}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[92dvh] bg-[var(--surface)] text-[var(--fg)] border-t sm:border border-[var(--line)] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-smooth-in"
-        style={{
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
-      >
-        {/* Drag Indicator (mobile) + Header */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[var(--line)]" />
-        </div>
+      <div className="w-full sm:max-w-lg max-h-[94dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#1E1E20] border border-white/10 text-white shadow-2xl overflow-hidden">
+        {/* Top bar */}
+        <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-black tracking-tight text-white">
+              {isEditing ? "Edit Post & Stats" : "Create Post"}
+            </h2>
+          </div>
 
-        <header className="px-4 sm:px-5 py-3 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {user?.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={displayHandle}
-                referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-full object-cover border border-[var(--line)] shrink-0"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-full bg-[var(--primary)] text-white font-black text-xs flex items-center justify-center shrink-0">
-                {userInitial}
-              </div>
-            )}
-            <div className="min-w-0">
-              <h2 className="text-sm font-black uppercase tracking-tight text-[var(--fg)] truncate">
-                {isEditing ? "Edit Post" : "Create Post"}
-              </h2>
-              <p className="text-[11px] font-medium text-[var(--fg-muted)] truncate">
-                {displayHandle}
-              </p>
-            </div>
+          <div className="flex items-center gap-1.5 bg-[#121214] p-0.5 rounded-xl border border-white/10">
+            <button
+              type="button"
+              onClick={() => setComposerTab("edit")}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+                composerTab === "edit" ? "bg-[#E10600] text-white" : "text-[#8E8E93] hover:text-white"
+              }`}
+            >
+              <PenLine className="w-3 h-3" />
+              <span>Write</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setComposerTab("preview")}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+                composerTab === "preview" ? "bg-[#F5A623] text-black" : "text-[#8E8E93] hover:text-white"
+              }`}
+            >
+              <Eye className="w-3 h-3" />
+              <span>Preview</span>
+            </button>
           </div>
 
           <button
             type="button"
-            onClick={handleClose}
             disabled={submitting}
+            onClick={closeModal}
             aria-label="Close composer"
-            className="w-10 h-10 rounded-full bg-[var(--surface-2)] hover:bg-[var(--line)] text-[var(--fg-muted)] hover:text-[var(--fg)] flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-50"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-[#8E8E93] hover:text-white cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
-        </header>
+        </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
-            {/* Error Banner */}
-            {errorMsg && (
-              <div
-                role="alert"
-                className="p-3 rounded-2xl bg-red-500/10 border border-red-500/35 text-red-600 dark:text-red-300 text-xs font-semibold flex items-start gap-2.5"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span className="flex-1 leading-snug">{errorMsg}</span>
-                <button
-                  type="button"
-                  onClick={() => setErrorMsg(null)}
-                  className="text-current opacity-70 hover:opacity-100 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+          <div className="flex-1 overflow-y-auto">
+            {composerTab === "preview" ? (
+              <div className="bg-[#0A0A0C] py-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93] text-center pb-2.5">
+                  Live Feed Preview
+                </p>
+                <SocialPostCard
+                  post={previewPost}
+                  currentUserId={user?.uid}
+                  isLiked={false}
+                  isBookmarked={false}
+                  isFollowingAuthor={false}
+                  previewMode
+                  onToggleLike={() => {}}
+                  onOpenComments={() => {}}
+                  onSharePost={() => {}}
+                  onToggleBookmark={() => {}}
+                  onEditPost={() => {}}
+                  onDeletePost={() => {}}
+                  onToggleFollow={() => {}}
+                  onReportPost={() => {}}
+                  onBlockAuthor={() => {}}
+                  onOpenAuthorProfile={() => {}}
+                />
               </div>
-            )}
+            ) : (
+              <div className="p-4 space-y-4">
+                {errorMsg && (
+                  <div className="rounded-xl bg-[#E10600]/15 border border-[#E10600]/45 px-3 py-2.5 text-xs text-red-200 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E10600]" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
 
-            {/* Caption Input */}
-            <div className="space-y-1.5">
-              <label htmlFor="social-post-caption" className="sr-only">
-                Post caption
-              </label>
-              <textarea
-                id="social-post-caption"
-                rows={4}
-                maxLength={MAX_CAPTION_LEN}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                disabled={submitting}
-                placeholder="Share a workout win, PR, progress update, or nutrition tip..."
-                className="w-full min-h-[112px] p-3.5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] focus:border-[var(--primary)] focus:outline-none text-sm leading-relaxed text-[var(--fg)] placeholder:text-[var(--fg-muted)] resize-none"
-              />
-              <div className="flex items-center justify-between text-[11px] text-[var(--fg-muted)] px-1">
-                <span>Photos, short videos &amp; voice notes supported</span>
-                <span className="font-mono tabular-nums">
-                  {caption.length}/{MAX_CAPTION_LEN}
-                </span>
-              </div>
-            </div>
-
-            {/* Category & Challenge Linking */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label
-                  htmlFor="social-post-category"
-                  className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] block"
-                >
-                  Category
-                </label>
-                <select
-                  id="social-post-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as CommunityCategory)}
-                  disabled={submitting}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-semibold text-[var(--fg)] focus:border-[var(--primary)] focus:outline-none"
-                >
-                  {COMMUNITY_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="social-post-challenge"
-                  className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] flex items-center gap-1"
-                >
-                  <Trophy className="w-3 h-3 text-amber-500" />
-                  <span>Link Challenge (Optional)</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    id="social-post-challenge"
-                    value={selectedChallengeId}
-                    onChange={(e) => setSelectedChallengeId(e.target.value)}
-                    disabled={submitting}
-                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-semibold text-[var(--fg)] focus:border-[var(--primary)] focus:outline-none"
-                  >
-                    <option value="">None</option>
-                    {(customChallenges || []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
-                  {selectedChallengeId && (
+                {/* Media Picker + Reorderable Grid (up to 8 photos/videos) */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                      Photos &amp; Videos ({mediaItems.length}/{MAX_MEDIA_ITEMS})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={mediaItems.length >= MAX_MEDIA_ITEMS || submitting}
+                      onClick={() => mediaInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-[#F5A623]" />
+                      <span>Add Media</span>
+                    </button>
                     <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={challengeDayNum ?? ""}
-                      onChange={(e) =>
-                        setChallengeDayNum(e.target.value ? Math.max(1, Number(e.target.value)) : undefined)
-                      }
-                      placeholder="Day"
-                      aria-label="Challenge day number"
-                      disabled={submitting}
-                      className="w-[70px] min-h-[44px] px-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-mono font-bold text-center text-[var(--fg)]"
+                      ref={mediaInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,video/*"
+                      onChange={handleSelectFiles}
+                      className="hidden"
                     />
+                  </div>
+
+                  {mediaItems.length > 0 ? (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {mediaItems.map((item, idx) => (
+                        <div
+                          key={item.id}
+                          className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[#121214] border border-white/15 group"
+                        >
+                          {item.type === "video" ? (
+                            <video
+                              src={item.url}
+                              muted
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img src={item.url} alt="" className="w-full h-full object-cover" />
+                          )}
+
+                          <span className="absolute top-1 left-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-black flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMedia(idx)}
+                            aria-label="Remove media"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 text-white hover:bg-[#E10600] flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+
+                          {mediaItems.length > 1 && (
+                            <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveMedia(idx, -1)}
+                                aria-label="Move left"
+                                className="w-6 h-6 rounded-full bg-black/75 text-white disabled:opacity-25 flex items-center justify-center cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === mediaItems.length - 1}
+                                onClick={() => handleMoveMedia(idx, 1)}
+                                aria-label="Move right"
+                                className="w-6 h-6 rounded-full bg-black/75 text-white disabled:opacity-25 flex items-center justify-center cursor-pointer"
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => mediaInputRef.current?.click()}
+                      className="w-full py-6 rounded-2xl border border-dashed border-white/20 bg-[#141416] hover:border-[#F5A623]/60 text-center space-y-1 cursor-pointer transition"
+                    >
+                      <ImagePlus className="w-6 h-6 text-[#8E8E93] mx-auto" />
+                      <p className="text-xs font-bold text-white">Tap to add up to 8 photos or videos</p>
+                      <p className="text-[11px] text-[#8E8E93]">Reorder anytime before posting</p>
+                    </button>
                   )}
                 </div>
-              </div>
-            </div>
 
-            {/* Attachment Action Buttons */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] block">
-                Add Media
-              </span>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => photoInputRef.current?.click()}
-                  disabled={submitting || isRecording || selectedImages.length >= MAX_PHOTOS}
-                  className="min-h-[46px] px-2 py-2 rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--primary)]/10 border border-[var(--line)] hover:border-[var(--primary)]/40 text-xs font-bold text-[var(--fg)] flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-45"
-                >
-                  <ImagePlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                  <span className="truncate">
-                    Photos{selectedImages.length > 0 ? ` (${selectedImages.length})` : ""}
-                  </span>
-                </button>
+                {/* Title */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                    Post Title
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={MAX_TITLE_LEN}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Heavy Upper Pull & Back Day"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#141416] border border-white/15 text-sm font-bold text-white placeholder-[#8E8E93] focus:outline-none focus:border-[#E10600]"
+                  />
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => videoInputRef.current?.click()}
-                  disabled={submitting || isRecording}
-                  className="min-h-[46px] px-2 py-2 rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--primary)]/10 border border-[var(--line)] hover:border-[var(--primary)]/40 text-xs font-bold text-[var(--fg)] flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-45"
-                >
-                  <VideoIcon className="w-4 h-4 text-sky-500 shrink-0" />
-                  <span className="truncate">Video</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isRecording) {
-                      void handleStopVoiceRecording();
-                    } else {
-                      void handleStartVoiceRecording();
-                    }
-                  }}
-                  disabled={submitting}
-                  className={`min-h-[46px] px-2 py-2 rounded-2xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-45 ${
-                    isRecording
-                      ? "bg-[#E10600] text-white border-[#E10600] animate-pulse"
-                      : "bg-[var(--surface-2)] hover:bg-[var(--primary)]/10 border-[var(--line)] hover:border-[var(--primary)]/40 text-[var(--fg)]"
-                  }`}
-                >
-                  <Mic className={`w-4 h-4 shrink-0 ${isRecording ? "text-white" : "text-amber-500"}`} />
-                  <span className="truncate">{isRecording ? "Stop" : "Voice"}</span>
-                </button>
-              </div>
-
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/jpg,image/png,image/webp,image/*"
-                multiple
-                onChange={handlePickPhotos}
-                className="hidden"
-              />
-              <input
-                ref={videoInputRef}
-                type="file"
-                accept="video/*"
-                onChange={handlePickVideo}
-                className="hidden"
-              />
-            </div>
-
-            {/* Voice Recording Live Controls */}
-            {isRecording && (
-              <div className="p-3.5 rounded-2xl bg-[#E10600]/10 border border-[#E10600]/35 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E10600] animate-ping shrink-0" />
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold text-[var(--fg)] block">
-                      {isPaused ? "Recording Paused" : "Recording Voice Note..."}
+                {/* Caption */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                      Caption
+                    </label>
+                    <span className="text-[10px] text-[#8E8E93] tabular-nums">
+                      {caption.length}/{MAX_CAPTION_LEN}
                     </span>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="font-mono text-xs font-black text-[#E10600] tabular-nums">
-                        {formatTimer(recordingSec)} / 3:00
-                      </span>
-                      <div className="w-20 h-1.5 rounded-full bg-black/15 dark:bg-white/15 overflow-hidden">
-                        <div
-                          className="h-full bg-[#E10600] transition-all duration-75"
-                          style={{ width: `${Math.min(100, Math.max(8, audioLevel * 100))}%` }}
+                  </div>
+                  <textarea
+                    rows={3}
+                    maxLength={MAX_CAPTION_LEN}
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    placeholder="Share how the session went..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-white/15 text-sm text-white placeholder-[#8E8E93] focus:outline-none focus:border-[#E10600] resize-none"
+                  />
+                </div>
+
+                {/* Workout Type + Feed Category */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                      Workout Type
+                    </label>
+                    <select
+                      value={workoutType}
+                      onChange={(e) => setWorkoutType(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl bg-[#141416] border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#E10600]"
+                    >
+                      {WORKOUT_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt} className="bg-[#1E1E20]">
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                      Category
+                    </label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as CommunityCategory)}
+                      className="w-full h-10 px-3 rounded-xl bg-[#141416] border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-[#E10600]"
+                    >
+                      {COMMUNITY_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat} className="bg-[#1E1E20]">
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Manual Workout Stats (optional, never auto-calculated) */}
+                <div className="rounded-2xl bg-[#141416] border border-white/10 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                      <Dumbbell className="w-3.5 h-3.5 text-[#E10600]" />
+                      <span>Workout Stats</span>
+                    </span>
+                    <span className="text-[10px] font-semibold text-[#8E8E93]">Optional · Manual</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#8E8E93]">
+                        Tonnage (kg)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g., 12500.5"
+                        value={tonnageInput}
+                        onChange={(e) => setTonnageInput(e.target.value.replace(/[^0-9.]/g, ""))}
+                        className="w-full h-10 px-3 rounded-xl bg-[#1E1E20] border border-white/15 text-sm font-bold text-white tabular-nums placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#E10600]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#8E8E93] flex items-center gap-1">
+                        <Flame className="w-3 h-3 text-[#E10600]" />
+                        <span>Calories (kcal)</span>
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="e.g., 380"
+                        value={caloriesInput}
+                        onChange={(e) => setCaloriesInput(e.target.value.replace(/[^0-9]/g, ""))}
+                        className="w-full h-10 px-3 rounded-xl bg-[#1E1E20] border border-white/15 text-sm font-bold text-white tabular-nums placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#E10600]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#8E8E93] flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-[#8E8E93]" />
+                      <span>Time</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="0"
+                          value={hoursInput}
+                          onChange={(e) => setHoursInput(e.target.value.replace(/[^0-9]/g, ""))}
+                          className="w-full h-10 pl-3 pr-10 rounded-xl bg-[#1E1E20] border border-white/15 text-sm font-bold text-white tabular-nums placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#E10600]"
                         />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#8E8E93]">
+                          hrs
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="0"
+                          value={minutesInput}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/[^0-9]/g, "");
+                            if (digits === "" || Number(digits) <= 59) {
+                              setMinutesInput(digits);
+                            }
+                          }}
+                          className="w-full h-10 pl-3 pr-10 rounded-xl bg-[#1E1E20] border border-white/15 text-sm font-bold text-white tabular-nums placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#E10600]"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#8E8E93]">
+                          min
+                        </span>
                       </div>
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleTogglePauseVoice}
-                    aria-label={isPaused ? "Resume recording" : "Pause recording"}
-                    className="w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center cursor-pointer"
-                  >
-                    {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleStopVoiceRecording()}
-                    aria-label="Finish recording"
-                    className="w-10 h-10 rounded-xl bg-[#E10600] text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <Square className="w-4 h-4 fill-current" />
-                  </button>
-                </div>
-              </div>
-            )}
 
-            {/* Selected Multi-Photo Preview Grid */}
-            {selectedImages.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-[var(--fg-muted)]">
-                  <span className="font-bold">
-                    {selectedImages.length} photo{selectedImages.length === 1 ? "" : "s"} selected (max {MAX_PHOTOS})
-                  </span>
-                  {selectedImages.length < MAX_PHOTOS && (
+                {/* Optional Personal Records */}
+                <div className="rounded-2xl bg-[#141416] border border-[#F5A623]/25 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-[#F5A623] flex items-center gap-1.5">
+                      <Trophy className="w-3.5 h-3.5" />
+                      <span>Personal Records</span>
+                    </span>
                     <button
                       type="button"
-                      onClick={() => photoInputRef.current?.click()}
-                      className="text-xs font-bold text-[var(--primary)] hover:underline cursor-pointer"
+                      onClick={handleAddPRRow}
+                      className="px-2.5 py-1 rounded-lg bg-[#F5A623]/15 hover:bg-[#F5A623]/25 border border-[#F5A623]/35 text-[11px] font-bold text-[#F5A623] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      + Add more
+                      <Plus className="w-3 h-3" />
+                      <span>{prRows.length === 0 ? "Add PR" : "Add another PR"}</span>
                     </button>
+                  </div>
+
+                  {prRows.length === 0 ? (
+                    <p className="text-[11px] text-[#8E8E93]">
+                      Highlight an exercise PR and 1RM weight over your photo (optional).
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {prRows.map((row, idx) => (
+                        <div key={idx} className="grid grid-cols-[1fr_92px_28px] gap-2 items-center">
+                          <input
+                            type="text"
+                            placeholder="Exercise (e.g., Squat)"
+                            value={row.exerciseName}
+                            onChange={(e) => handleUpdatePRRow(idx, "exerciseName", e.target.value)}
+                            className="w-full h-9 px-3 rounded-xl bg-[#1E1E20] border border-white/15 text-xs font-bold text-white placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#F5A623]"
+                          />
+                          <div className="relative">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="1RM"
+                              value={row.oneRmKg}
+                              onChange={(e) => handleUpdatePRRow(idx, "oneRmKg", e.target.value)}
+                              className="w-full h-9 pl-2.5 pr-7 rounded-xl bg-[#1E1E20] border border-white/15 text-xs font-bold text-[#F5A623] tabular-nums placeholder-[#8E8E93]/60 focus:outline-none focus:border-[#F5A623]"
+                            />
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#8E8E93]">
+                              kg
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePRRow(idx)}
+                            aria-label="Remove PR"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8E8E93] hover:text-[#E10600] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-                <div
-                  className={`grid gap-2 ${
-                    selectedImages.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"
-                  }`}
-                >
-                  {selectedImages.map((img, idx) => (
-                    <div
-                      key={img.id}
-                      className="relative rounded-2xl overflow-hidden border border-[var(--line)] bg-black/5 dark:bg-black/40 aspect-[4/3]"
-                    >
-                      <img
-                        src={img.url}
-                        alt={`Selected upload ${idx + 1}`}
-                        className="w-full h-full object-cover"
-                      />
+
+                {/* Optional Voice Note */}
+                <div className="flex items-center justify-between rounded-2xl bg-[#141416] border border-white/10 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-white">
+                    <Mic className="w-4 h-4 text-[#E10600]" />
+                    <span>
+                      {isRecording
+                        ? `Recording ${recordingSec}s...`
+                        : recordedAudio || existingAudioUrl
+                        ? "Voice note attached"
+                        : "Add voice note (optional)"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(recordedAudio || existingAudioUrl) && !isRecording && (
                       <button
                         type="button"
-                        onClick={() => handleRemoveImage(img.id)}
-                        disabled={submitting}
-                        aria-label={`Remove photo ${idx + 1}`}
-                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-[#E10600] transition cursor-pointer shadow"
+                        onClick={() => {
+                          setRecordedAudio(null);
+                          setExistingAudioUrl(null);
+                          setExistingAudioDuration(undefined);
+                        }}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#E10600] cursor-pointer"
                       >
-                        <X className="w-4 h-4" />
+                        Remove
                       </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Selected Video Preview */}
-            {videoPreviewUrl && (
-              <div className="relative rounded-2xl overflow-hidden border border-[var(--line)] bg-black">
-                <video
-                  src={videoPreviewUrl}
-                  controls
-                  playsInline
-                  className="w-full max-h-[260px] object-contain"
-                />
-                <button
-                  type="button"
-                  onClick={handleRemoveVideo}
-                  disabled={submitting}
-                  aria-label="Remove selected video"
-                  className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-black/80 text-white flex items-center justify-center hover:bg-[#E10600] transition cursor-pointer shadow"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Recorded / Existing Voice Note Preview */}
-            {(audioResult || existingAudioUrl) && !isRecording && (
-              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--fg)] flex items-center gap-1.5">
-                    <Mic className="w-3.5 h-3.5 text-amber-500" />
-                    Voice Note ({formatTimer(audioResult?.durationSec ?? existingAudioDuration ?? 0)})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRemoveVoice}
-                    disabled={submitting}
-                    className="text-xs font-bold text-[#E10600] hover:underline cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-                <audio
-                  src={audioResult?.previewUrl || existingAudioUrl}
-                  controls
-                  className="w-full h-10"
-                />
-              </div>
-            )}
-
-            {/* Upload Progress Bar */}
-            {submitting && (
-              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-[var(--fg)]">
-                  <span className="flex items-center gap-2 truncate">
-                    {uploadPct >= 100 ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    ) : (
-                      <Loader2 className="w-4 h-4 text-[var(--primary)] animate-spin shrink-0" />
                     )}
-                    <span className="truncate">{uploadStatus || "Publishing..."}</span>
-                  </span>
-                  <span className="font-mono tabular-nums shrink-0">{uploadPct}%</span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-[var(--line)] overflow-hidden">
-                  <div
-                    className="h-full bg-[var(--primary)] rounded-full transition-all duration-200"
-                    style={{ width: `${Math.min(100, Math.max(4, uploadPct))}%` }}
-                  />
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleRecord()}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                        isRecording ? "bg-[#E10600] text-white" : "bg-white/10 text-white"
+                      }`}
+                    >
+                      {isRecording ? <Square className="w-3 h-3 fill-current" /> : <Mic className="w-3 h-3" />}
+                      <span>{isRecording ? "Stop" : "Record"}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Sticky Footer Publish Bar */}
-          <div className="px-4 sm:px-5 py-3 border-t border-[var(--line)] bg-[var(--surface)] flex items-center justify-end gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={submitting}
-              className="min-h-[44px] px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] cursor-pointer disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!canPublish}
-              className="afh-btn-red-glow min-h-[44px] px-6 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{isEditing ? "Saving..." : "Publishing..."}</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  <span>{isEditing ? "Save Changes" : "Publish Post"}</span>
-                </>
+          {/* Sticky footer submit */}
+          <div className="px-4 py-3 border-t border-white/10 bg-[#18181A] space-y-2 shrink-0">
+            {submitting && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#8E8E93]">
+                  <span>{uploadStatus || "Saving..."}</span>
+                  <span className="tabular-nums">{uploadPct}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#E10600] transition-all duration-200"
+                    style={{ width: `${Math.max(5, uploadPct)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              {composerTab === "edit" && (
+                <button
+                  type="button"
+                  onClick={() => setComposerTab("preview")}
+                  className="min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Eye className="w-4 h-4 text-[#F5A623]" />
+                  <span>Preview</span>
+                </button>
               )}
-            </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex-1 min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+              >
+                {submitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : uploadPct === 100 ? (
+                  <CheckCircle2 className="w-4 h-4" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span>{isEditing ? "Save Changes" : "Publish Post"}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

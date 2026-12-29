@@ -1455,8 +1455,12 @@ function HabitTrackerView() {
 
       <div className="flex justify-between items-center bg-[#F7F7F7] dark:bg-[#141414] px-5 py-4 rounded-2xl border border-[#E5E5E5] dark:border-[#303030]">
         <div className="text-left">
-          <h3 className="text-xs font-black uppercase text-[#171717] dark:text-white font-sans">Streak Checkpoint</h3>
-          <p className="text-[10px] text-[#666666] dark:text-[#BDBDBD] font-medium">Log 3 or more daily habits to retain your active streak.</p>
+          <h3 className="text-xs font-black uppercase text-[#171717] dark:text-white font-sans">
+            Streak Checkpoint · {habits.filter((h) => h.done).length}/{habits.length} completed
+          </h3>
+          <p className="text-[10px] text-[#666666] dark:text-[#BDBDBD] font-medium">
+            Complete 3 of 5 daily habits to retain your active streak.
+          </p>
         </div>
         <div className="bg-[#D4AF37]/15 text-[#B38B1E] dark:text-[#F4D06F] px-4 py-2.5 rounded-2xl border border-[#D4AF37]/30 flex items-center gap-2">
           <Flame className="w-5 h-5 fill-[#D4AF37]/20 shrink-0 animate-pulse text-[#D4AF37]" />

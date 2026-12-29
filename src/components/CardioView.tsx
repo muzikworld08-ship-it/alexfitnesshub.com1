@@ -121,7 +121,7 @@ type CardioSectionId =
 const CARDIO_NAV_ITEMS: ModuleNavItem[] = [
   { id: "home", label: "Track", icon: Footprints, route: "/cardio/home" },
   { id: "maps", label: "Maps", icon: MapIcon, route: "/cardio/maps" },
-  { id: "workout", label: "Intervals", icon: Timer, route: "/cardio/workout" },
+  { id: "workout", label: "Workout", icon: Timer, route: "/cardio/workout" },
   { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" },
   { id: "main-home", label: "Home", icon: Home, route: "/" }
 ];
@@ -1114,7 +1114,7 @@ export default function CardioView({ setView }: CardioViewProps) {
                 className="p-3.5 rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/60 text-left space-y-1 cursor-pointer"
               >
                 <Timer className="w-4 h-4 text-[var(--primary)]" />
-                <div className="text-xs font-black uppercase text-[var(--fg)]">Intervals</div>
+                <div className="text-xs font-black uppercase text-[var(--fg)]">Workout</div>
                 <div className="text-[11px] text-[var(--fg-muted)] truncate">Guided work/rest</div>
               </button>
 

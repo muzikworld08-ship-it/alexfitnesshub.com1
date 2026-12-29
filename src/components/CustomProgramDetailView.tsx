@@ -20,7 +20,7 @@ import {
 } from "../utils/programWaitManager";
 import { getUserTimeZone, msUntilNextMidnight } from "../utils/timezone";
 import { filterExercisesForInjuries } from "../utils/injuryFilter";
-import { formatProgramStartDate, getProgramDayDateInfo } from "../utils/programDates";
+import { formatProgramStartDate, getProgramDayDateInfo, calculateCurrentChallengeDay } from "../utils/programDates";
 import {
   ProgramChecklistPanel,
   ProgramStatsPanel,
@@ -103,7 +103,10 @@ export function CustomProgramDetailView({
   const isPaidMember = hasPaidAccess(user);
   const isFreeEntry = Boolean(entry && isFreeProgramId(entry.id));
   const isLocked = Boolean(entry && !isFreeEntry && entry.isPremium && !isPaidMember);
-  const completedIds = progress?.completedWorkoutIds || [];
+  const [optimisticCompletedIds, setOptimisticCompletedIds] = useState<string[]>([]);
+  const completedIds = useMemo(() => {
+    return Array.from(new Set([...(progress?.completedWorkoutIds || []), ...optimisticCompletedIds]));
+  }, [progress?.completedWorkoutIds, optimisticCompletedIds]);
   const programKey = entry?.progressKey || entry?.id || "";
   const activeTimeZone = getUserTimeZone(user?.timeZone);
   const [unlockTick, setUnlockTick] = useState(0);
@@ -350,9 +353,11 @@ export function CustomProgramDetailView({
         userEmail: user.email,
         timeZone: activeTimeZone
       });
+      setOptimisticCompletedIds((prev) => (prev.includes(workoutId) ? prev : [...prev, workoutId]));
       setUnlockTick((t) => t + 1);
     } catch (err: any) {
       setActionError(err?.message || "Unable to save completion to your profile. Please retry.");
+      throw err;
     } finally {
       setCompletingDayId(null);
     }
@@ -494,10 +499,16 @@ export function CustomProgramDetailView({
   const isEnrolled = Boolean(progress?.enrolled);
   const enrolledAt = progress?.enrolledAt || null;
   const startDateLabel = isEnrolled ? formatProgramStartDate(enrolledAt, activeTimeZone) : null;
-  const firstUncompleted = workoutItems.find((w) => !completedIds.includes(w.id));
-  const activeDayNumber = firstUncompleted ? firstUncompleted.dayNumber : Number.MAX_SAFE_INTEGER;
-  const isCoolingDown = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
   const totalSessionsCount = Math.max(workoutItems.length, entry.totalDays || 0);
+  const todayChallengeDay = isEnrolled && enrolledAt
+    ? calculateCurrentChallengeDay(enrolledAt, activeTimeZone, Date.now(), totalSessionsCount || undefined)
+    : 1;
+  const firstUncompleted = workoutItems.find((w) => !completedIds.includes(w.id));
+  // Strict real-date progression: do not unlock days beyond today's official calendar challenge day
+  const activeDayNumber = isEnrolled
+    ? Math.min(todayChallengeDay, firstUncompleted ? firstUncompleted.dayNumber : todayChallengeDay)
+    : (firstUncompleted ? firstUncompleted.dayNumber : 1);
+  const isCoolingDown = Boolean(waitState?.isWaiting && waitState.completedDay > 0);
   const resolvedProgressPct =
     typeof progress?.progressPercent === "number"
       ? progress.progressPercent
@@ -507,11 +518,16 @@ export function CustomProgramDetailView({
 
   // Single-screen no-scroll launcher for enrolled or free programs
   if (!isLocked && (isEnrolled || isFreeEntry) && workoutItems.length > 0) {
+    // Anchor today's session to the official calendar challenge day (never leap ahead to future days)
+    const scheduledTodaySession = workoutItems.find((s) => s.dayNumber === todayChallengeDay);
     const nextSession =
-      workoutItems.find((s) => !completedIds.includes(s.id) && s.exercises.length > 0) ||
-      workoutItems.find((s) => s.exercises.length > 0) ||
+      scheduledTodaySession ||
+      workoutItems.find((s) => s.dayNumber <= todayChallengeDay && !completedIds.includes(s.id) && s.exercises.length > 0) ||
+      workoutItems.find((s) => s.dayNumber <= todayChallengeDay && s.exercises.length > 0) ||
       workoutItems[0];
-    const displayDayNum = nextSession?.dayNumber || progress?.currentDay || 1;
+    const displayDayNum = nextSession?.dayNumber || todayChallengeDay;
+    const isUpcomingSession = Boolean(isEnrolled && enrolledAt && displayDayNum > todayChallengeDay);
+    const isRestDaySession = Boolean(nextSession && (!Array.isArray(nextSession.exercises) || nextSession.exercises.length === 0));
     const dateInfo = isEnrolled
       ? getProgramDayDateInfo(enrolledAt, displayDayNum, activeTimeZone)
       : null;
@@ -527,13 +543,16 @@ export function CustomProgramDetailView({
           dateKey={dateInfo?.dateKey || undefined}
           exerciseCount={nextSession?.exercises?.length || 0}
           isCompleted={isCompletedToday}
-          isLockedCooldown={isCoolingDown}
+          isUpcoming={isUpcomingSession}
+          isRestDay={isRestDaySession}
+          restNotes={isRestDaySession ? (nextSession?.notes || "Active recovery, light stretching, and hydration today.") : undefined}
+          isLockedCooldown={isCoolingDown && isCompletedToday}
           completedDay={waitState?.completedDay || displayDayNum}
           nextDay={waitState?.nextDay}
           nextUnlockAt={waitState?.nextUnlockAt || 0}
           onUnlocked={() => setUnlockTick((t) => t + 1)}
           onStartWorkout={() => {
-            if (nextSession && nextSession.exercises.length > 0) {
+            if (!isUpcomingSession && !isRestDaySession && nextSession && nextSession.exercises.length > 0) {
               setActiveWorkoutSessionId(nextSession.id);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }
@@ -717,7 +736,9 @@ export function CustomProgramDetailView({
 
                 {workoutItems.map((session) => {
                   const isDone = completedIds.includes(session.id);
+                  const isRestSession = !Array.isArray(session.exercises) || session.exercises.length === 0;
                   const isFutureLocked =
+                    session.dayNumber > todayChallengeDay ||
                     session.dayNumber > activeDayNumber ||
                     (isCoolingDown && session.dayNumber >= activeDayNumber && !isDone);
                   const isSaving = completingDayId === session.id;
@@ -725,7 +746,31 @@ export function CustomProgramDetailView({
                     ? getProgramDayDateInfo(enrolledAt, session.dayNumber, activeTimeZone)
                     : null;
 
-                  // Hide next-day workout details while locked / cooling down
+                  // Rest days display explicitly without Start Workout button
+                  if (isRestSession && !isFutureLocked) {
+                    return (
+                      <div
+                        key={session.id}
+                        className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)]/70 px-4 py-3.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[var(--fg)] truncate">
+                            Day {session.dayNumber} · Rest Day
+                          </p>
+                          {dateInfo && (
+                            <p className="text-[11px] font-medium text-[var(--fg-muted)]">
+                              {dateInfo.fullLabel}{dateInfo.isToday ? " (Today)" : ""}
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] shrink-0">
+                          Recovery
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  // Hide next-day workout details while upcoming / cooling down
                   if (isFutureLocked) {
                     return (
                       <div
@@ -736,7 +781,9 @@ export function CustomProgramDetailView({
                         <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--fg-muted)] min-w-0">
                           <Lock className="w-4 h-4 shrink-0" />
                           <div className="min-w-0">
-                            <p className="truncate">Day {session.dayNumber}</p>
+                            <p className="truncate">
+                              Day {session.dayNumber}{isRestSession ? " · Rest Day" : ""}
+                            </p>
                             {dateInfo && (
                               <p className="text-[11px] font-medium text-[var(--fg-subtle)]">
                                 {dateInfo.fullLabel}
@@ -744,10 +791,10 @@ export function CustomProgramDetailView({
                             )}
                           </div>
                         </div>
-                        <span className="text-[11px] font-semibold text-[var(--fg-muted)] shrink-0">
+                        <span className="text-[11px] font-semibold text-amber-500 shrink-0">
                           {isCoolingDown && session.dayNumber === activeDayNumber
                             ? "Unlocks at 00:00"
-                            : "Locked"}
+                            : "Upcoming"}
                         </span>
                       </div>
                     );

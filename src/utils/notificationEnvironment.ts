@@ -219,8 +219,10 @@ export function detectNotificationEnvironment(
     overrides?.hasNativePushPlugin ??
     Boolean(
       typeof window !== "undefined" &&
-        (window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor?.Plugins
-          ?.PushNotifications
+        ((window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor?.Plugins
+          ?.FirebaseMessaging ||
+          (window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor?.Plugins
+            ?.PushNotifications)
     );
 
   // 1. Capacitor Native Containers
@@ -243,7 +245,7 @@ export function detectNotificationEnvironment(
       requiresIosHomeScreenInstall: false,
       missingNativeIntegration: hasNativePushPlugin
         ? null
-        : "Remote FCM server push in the Android Capacitor APK requires installing and configuring @capacitor/push-notifications with google-services.json. On-device scheduled reminders use @capacitor/local-notifications.",
+        : "Remote FCM server push in the Android Capacitor app requires @capacitor-firebase/messaging with google-services.json synced. On-device scheduled reminders use @capacitor/local-notifications.",
       permissionInstructions: getPermissionInstructionsForEnv(env)
     };
   }
@@ -267,7 +269,7 @@ export function detectNotificationEnvironment(
       requiresIosHomeScreenInstall: false,
       missingNativeIntegration: hasNativePushPlugin
         ? null
-        : "Remote APNs/FCM push in the iOS Capacitor app requires @capacitor/push-notifications, APNs entitlement, and Push Notification capability in Xcode. On-device scheduled reminders use @capacitor/local-notifications.",
+        : "Remote APNs/FCM push in the iOS Capacitor app requires @capacitor-firebase/messaging, GoogleService-Info.plist, APNs key, and Push Notification capability in Xcode. On-device scheduled reminders use @capacitor/local-notifications.",
       permissionInstructions: getPermissionInstructionsForEnv(env)
     };
   }

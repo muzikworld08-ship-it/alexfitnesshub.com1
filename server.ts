@@ -395,6 +395,42 @@ if (!fs.existsSync(ASSETS_DIR)) {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 }
 
+// Dedicated permanent vault for admin/device-uploaded GIFs outside dist/ and assets/.
+// Never purged by builds, restarts, cache cleanups, or imported-GIF cleanup routines.
+const PERMANENT_GIFS_DIR = path.join(process.cwd(), "persistent_media", "gifs");
+const PERMANENT_GIFS_MANIFEST_PATH = path.join(PERMANENT_GIFS_DIR, "manifest.json");
+if (!fs.existsSync(PERMANENT_GIFS_DIR)) {
+  fs.mkdirSync(PERMANENT_GIFS_DIR, { recursive: true });
+}
+
+function recordPermanentGifManifest(entry: {
+  sha256: string;
+  filename: string;
+  exerciseId?: string;
+  uploadedBy?: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}) {
+  try {
+    let manifest: Record<string, any> = {};
+    if (fs.existsSync(PERMANENT_GIFS_MANIFEST_PATH)) {
+      manifest = JSON.parse(fs.readFileSync(PERMANENT_GIFS_MANIFEST_PATH, "utf-8") || "{}");
+    }
+    manifest[entry.filename] = entry;
+    const tmpPath = `${PERMANENT_GIFS_MANIFEST_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(manifest, null, 2), "utf-8");
+    fs.renameSync(tmpPath, PERMANENT_GIFS_MANIFEST_PATH);
+  } catch (err) {
+    console.warn("[Permanent GIF Vault] Manifest update notice:", err);
+  }
+}
+
+function isValidGifBuffer(buf: Buffer): boolean {
+  if (!buf || buf.length < 6) return false;
+  const header = buf.subarray(0, 6).toString("ascii");
+  return header === "GIF87a" || header === "GIF89a";
+}
+
 // Custom asset handler for stateless Cloud Run containers: NEVER auto-downloads third-party GIFs to disk.
 app.get("/assets/:filename", async (req, res, next) => {
   const { filename } = req.params;
@@ -3590,15 +3626,21 @@ Make sure to populate all 7 days of the week, with ${timeCtx.dayName} as today's
     if (Array.isArray(generatedProgram?.schedule)) {
       for (const dayItem of generatedProgram.schedule) {
         if (!Array.isArray(dayItem?.exercises)) continue;
+        const seenNames = new Set<string>();
+        const deduped: any[] = [];
         for (const ex of dayItem.exercises) {
           const k = String(ex?.name || "").trim().toLowerCase();
+          if (!k || seenNames.has(k)) continue;
+          seenNames.add(k);
           const match = byName.get(k);
           if (match) {
             ex.exerciseId = String(match.id || match.exerciseId || "");
             const realGif = String(match.gifUrl || match.gif || "").trim();
             if (realGif.startsWith("https://")) ex.gifUrl = realGif;
           }
+          deduped.push(ex);
         }
+        dayItem.exercises = deduped;
       }
     }
     return res.json({ success: true, model: "gemini-3.5-flash-lite", program: generatedProgram });
@@ -5582,11 +5624,42 @@ app.post("/api/media/register-hash", requireAdmin, (req, res) => {
   return res.json({ success: true });
 });
 
-// GET media file served from local assets, public assets, or reconstructed from media_hash_index data URL
+// GET permanent admin-uploaded GIF strictly from the immutable local vault (outside dist/)
+app.get("/api/media/gif/:filename", (req, res) => {
+  const safeFilename = path.basename(String(req.params.filename || "").trim());
+  if (!safeFilename || !/^[a-zA-Z0-9._-]+\.gif$/i.test(safeFilename)) {
+    return res.status(400).send("Invalid GIF filename");
+  }
+  const vaultPath = path.join(PERMANENT_GIFS_DIR, safeFilename);
+  if (fs.existsSync(vaultPath)) {
+    res.setHeader("Content-Type", "image/gif");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.sendFile(vaultPath);
+  }
+  const fallbackAssetPath = path.join(ASSETS_DIR, safeFilename);
+  if (fs.existsSync(fallbackAssetPath)) {
+    res.setHeader("Content-Type", "image/gif");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.sendFile(fallbackAssetPath);
+  }
+  return res.status(404).send("GIF not found");
+});
+
+// GET media file served from permanent GIF vault, local assets, public assets, or reconstructed from media_hash_index
 app.get("/api/media/file/:filename", (req, res) => {
   const { filename } = req.params;
   const safeFilename = path.basename(String(filename || "").trim());
   if (!safeFilename) return res.status(400).send("Bad filename");
+
+  const vaultGifPath = path.join(PERMANENT_GIFS_DIR, safeFilename);
+  if (fs.existsSync(vaultGifPath)) {
+    res.setHeader("Content-Type", "image/gif");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.sendFile(vaultGifPath);
+  }
 
   const localFilePath = path.join(ASSETS_DIR, safeFilename);
   if (fs.existsSync(localFilePath)) {
@@ -5858,6 +5931,32 @@ app.post("/api/media/upload", async (req: any, res: any) => {
         : `uploads/${decodedUser.uid}`;
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
+    const isGifUpload = ext === "gif" || detectedMime === "image/gif";
+    let permanentGifLocalPath: string | null = null;
+
+    // Validate GIF magic header and save permanently in immutable vault outside dist/
+    if (isGifUpload) {
+      if (!isValidGifBuffer(buffer)) {
+        return res.status(400).json({ success: false, error: "Invalid GIF file header." });
+      }
+      const vaultFilePath = path.join(PERMANENT_GIFS_DIR, fullFilename);
+      try {
+        if (!fs.existsSync(vaultFilePath)) {
+          fs.writeFileSync(vaultFilePath, buffer);
+        }
+        permanentGifLocalPath = `/api/media/gif/${fullFilename}`;
+        recordPermanentGifManifest({
+          sha256,
+          filename: fullFilename,
+          exerciseId: safeExerciseId || undefined,
+          uploadedBy: decodedUser.uid,
+          sizeBytes: buffer.length,
+          uploadedAt: new Date().toISOString(),
+        });
+      } catch (vaultErr) {
+        console.error("[Permanent GIF Vault] Write failed:", vaultErr);
+      }
+    }
 
     // Always persist to local disk cache first so it is instantly readable
     const localFilePath = path.join(ASSETS_DIR, fullFilename);
@@ -5885,7 +5984,9 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     // Build the persistent host URL
     const reqHost = req.get("host") || "localhost:3000";
     const protocol = req.protocol === "http" && !reqHost.includes("localhost") ? "https" : req.protocol;
-    const persistentHostUrl = `${protocol}://${reqHost}/api/media/file/${fullFilename}`;
+    const persistentHostUrl = isGifUpload
+      ? `${protocol}://${reqHost}/api/media/gif/${fullFilename}`
+      : `${protocol}://${reqHost}/api/media/file/${fullFilename}`;
 
     const cloudUpload = await uploadFileToFirebaseStorageServer(
       buffer,
@@ -5897,7 +5998,9 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       decodedUser.uid
     );
 
-    const finalUrl = (cloudUpload.url && /^https?:\/\//i.test(cloudUpload.url) && !cloudUpload.url.startsWith("data:"))
+    const finalUrl = isGifUpload && isUploaderAdmin && permanentGifLocalPath
+      ? persistentHostUrl
+      : (cloudUpload.url && /^https?:\/\//i.test(cloudUpload.url) && !cloudUpload.url.startsWith("data:"))
       ? cloudUpload.url
       : persistentHostUrl;
 
@@ -5911,6 +6014,7 @@ app.post("/api/media/upload", async (req: any, res: any) => {
         customMediaUrl: finalUrl,
         gifUrl: finalUrl,
         imageUrl: finalUrl,
+        ...(permanentGifLocalPath ? { permanentLocalUrl: permanentGifLocalPath } : {}),
         sha256,
         customMediaType: detectedMime.includes("video") ? "video" : "image",
         updatedAt: new Date().toISOString()
@@ -5921,7 +6025,12 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     return res.json({
       success: true,
       url: finalUrl,
-      storage: finalUrl === cloudUpload.url ? "firebase" : "server_permanent",
+      ...(permanentGifLocalPath ? { permanentLocalUrl: permanentGifLocalPath } : {}),
+      storage: permanentGifLocalPath && finalUrl === persistentHostUrl
+        ? "local_permanent_vault"
+        : finalUrl === cloudUpload.url
+        ? "firebase"
+        : "server_permanent",
       path: `${resolvedFolder}/${fullFilename}`,
       firestoreSaved,
       sha256
@@ -6993,7 +7102,8 @@ async function runImportedExerciseAndGifPurge(userToken?: string): Promise<{
   try {
     const isImportedFilename = (fname: string) => {
       const l = fname.toLowerCase();
-      if (l.includes("custom_ex_")) return false;
+      // NEVER delete admin/device-uploaded permanent files or hash-addressed vault assets
+      if (l.includes("custom_ex_") || l.startsWith("sha256_")) return false;
       return (
         l.startsWith("exercise-") ||
         l.startsWith("exercise_") ||

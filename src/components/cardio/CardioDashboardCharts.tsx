@@ -318,25 +318,34 @@ export default function CardioDashboardCharts({
           </span>
         </div>
 
-        <div className="h-60 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={timeSeriesData}>
-              <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-              <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} width={36} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--surface)",
-                  borderColor: "var(--border)",
-                  borderRadius: "12px",
-                  color: "var(--text)",
-                  fontSize: "12px"
-                }}
-              />
-              <Bar dataKey="km" name="Distance (KM)" fill="#E10600" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {filteredActivities.length === 0 ? (
+          <div className="h-44 w-full flex flex-col items-center justify-center rounded-2xl bg-[var(--surface-2)] border border-dashed border-[var(--line)] text-center px-4">
+            <p className="text-sm font-bold text-[var(--fg)]">No data yet</p>
+            <p className="text-xs text-[var(--fg-muted)] mt-1">
+              Complete a cardio session to see your distance trajectory.
+            </p>
+          </div>
+        ) : (
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={timeSeriesData}>
+                <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={36} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
+                    borderRadius: "12px",
+                    color: "var(--text)",
+                    fontSize: "12px"
+                  }}
+                />
+                <Bar dataKey="km" name="Distance (KM)" fill="#E10600" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
 
       {/* Category Breakdown & 6-Zone Pace Distribution */}

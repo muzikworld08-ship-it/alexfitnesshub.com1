@@ -641,7 +641,7 @@ service cloud.firestore {
       allow create: if isAdmin() || (
         isSignedIn() &&
         request.resource.data.userId == request.auth.uid &&
-        request.resource.data.keys().size() <= 35 &&
+        request.resource.data.keys().size() <= 45 &&
         (!('likeCount' in request.resource.data) || request.resource.data.likeCount == 0) &&
         (!('commentCount' in request.resource.data) || request.resource.data.commentCount == 0) &&
         (!('sharesCount' in request.resource.data) || request.resource.data.sharesCount == 0) &&
@@ -653,13 +653,16 @@ service cloud.firestore {
             resource.data.userId == request.auth.uid &&
             request.resource.data.userId == resource.data.userId &&
             request.resource.data.createdAt == resource.data.createdAt &&
-            request.resource.data.keys().size() <= 35 &&
+            request.resource.data.keys().size() <= 45 &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'title',
+              'workoutType',
               'content',
               'category',
               'imageUrl',
               'mediaUrls',
               'mediaPaths',
+              'mediaItems',
               'videoUrl',
               'audioUrl',
               'audioDurationSec',
@@ -667,6 +670,8 @@ service cloud.firestore {
               'challengeId',
               'challengeTitle',
               'challengeDayNumber',
+              'manualStats',
+              'manualPRs',
               'visibility',
               'isEdited',
               'updatedAt'

@@ -204,8 +204,16 @@ export default function NotificationSettingsPanel() {
           setSettings(next);
           await saveNotificationSettings(next);
           await syncNativeCategoryReminders(true, schedulesMap, hasPaidAccess(user));
-          setStatusTone("ok");
-          setStatusMsg("Native device reminders turned on.");
+          const fcmRes = await enableWebPushForUser(uid);
+          if (fcmRes.ok === true) {
+            setStatusTone("ok");
+            setStatusMsg("Native reminders & remote push notifications turned on.");
+          } else {
+            setStatusTone("warn");
+            setStatusMsg(
+              `On-device reminders turned on. ${"message" in fcmRes ? fcmRes.message : ""}`.trim()
+            );
+          }
         } else {
           setStatusTone("err");
           setStatusMsg("Notification permission was denied in OS settings.");
@@ -217,10 +225,11 @@ export default function NotificationSettingsPanel() {
           enabled: false
         };
         setSettings(next);
+        await disableWebPushForUser(uid);
         await saveNotificationSettings(next);
         await syncNativeCategoryReminders(false, schedulesMap, hasPaidAccess(user));
         setStatusTone("ok");
-        setStatusMsg("Native device reminders paused.");
+        setStatusMsg("Native reminders & push notifications paused.");
       }
       setSaving(false);
       return;

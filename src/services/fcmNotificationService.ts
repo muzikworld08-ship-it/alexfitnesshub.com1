@@ -21,6 +21,7 @@ import {
 } from "../lib/firebase";
 import { isCapacitorNative } from "../platform/apiClient";
 import { isIOSDevice, isStandalonePWA } from "../utils/iosCompat";
+import { ensureNativeNotificationChannel } from "../utils/pushNotificationService";
 import {
   buildDefaultCategorySchedules,
   CategoryReminderSchedule,
@@ -456,6 +457,19 @@ async function upsertDeviceToken(uid: string, token: string): Promise<string> {
   return tokenHash;
 }
 
+/**
+ * Persists a freshly rotated native FCM token in Firestore under the authenticated user.
+ */
+export async function saveNativeFcmTokenForUser(uid: string, token: string): Promise<string | null> {
+  if (!uid || !token || !db) return null;
+  try {
+    return await upsertDeviceToken(uid, token);
+  } catch (err) {
+    logFirebaseError("firestore", "write", "user_device_tokens", err);
+    return null;
+  }
+}
+
 export async function enableWebPushForUser(uid: string): Promise<EnablePushResult> {
   const env = detectNotificationEnvironment();
 
@@ -469,14 +483,44 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
   }
 
   if (env.isCapacitor) {
-    return {
-      ok: false,
-      reason: "native_bridge_missing",
-      message:
-        env.missingNativeIntegration ||
-        "Native server push requires @capacitor/push-notifications. On-device scheduled reminders are active via Local Notifications.",
-      environment: env
-    };
+    try {
+      const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+      await ensureNativeNotificationChannel();
+      const perm = await FirebaseMessaging.requestPermissions();
+      if (perm.receive !== "granted") {
+        return {
+          ok: false,
+          reason: "permission_denied",
+          message: "Notification permission was denied in device settings.",
+          environment: env
+        };
+      }
+      const { token } = await FirebaseMessaging.getToken();
+      if (!token) {
+        return {
+          ok: false,
+          reason: "native_bridge_missing",
+          message:
+            env.isIOS
+              ? "FCM token unavailable yet. Add GoogleService-Info.plist and enable APNs + Push Notifications in Xcode."
+              : "FCM token unavailable yet. Add android/app/google-services.json from Firebase Console and rebuild.",
+          environment: env
+        };
+      }
+      const tokenHash = await upsertDeviceToken(uid, token);
+      return { ok: true, tokenHash, environment: env };
+    } catch (err: any) {
+      logFirebaseError("firestore", "write", "user_device_tokens", err);
+      return {
+        ok: false,
+        reason: "native_bridge_missing",
+        message:
+          env.isIOS
+            ? "Native FCM registration requires GoogleService-Info.plist, APNs key, and Push Notifications capability in Xcode. On-device reminders remain active."
+            : "Native FCM registration requires android/app/google-services.json from Firebase Console. On-device reminders remain active.",
+        environment: env
+      };
+    }
   }
 
   if (env.environment === "ios_safari_tab") {
@@ -572,6 +616,25 @@ export async function enableWebPushForUser(uid: string): Promise<EnablePushResul
  */
 export async function refreshDevicePushTokenIfGranted(uid: string): Promise<void> {
   if (!uid || !db || !app) return;
+
+  if (isCapacitorNative()) {
+    try {
+      const settings = await loadNotificationSettings(uid);
+      if (!settings.pushEnabled) return;
+      const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+      const perm = await FirebaseMessaging.checkPermissions();
+      if (perm.receive !== "granted") return;
+      await ensureNativeNotificationChannel();
+      const { token } = await FirebaseMessaging.getToken();
+      if (token) {
+        await upsertDeviceToken(uid, token);
+      }
+    } catch {
+      // Non-fatal if native google-services.json / GoogleService-Info.plist is not yet attached
+    }
+    return;
+  }
+
   if (needsIOSHomeScreenForPush() || !isPushApiSupported()) return;
   if (Notification.permission !== "granted") return;
   const vapidKey = getVapidKey();
@@ -611,7 +674,10 @@ export async function disableWebPushForUser(uid: string): Promise<void> {
   } catch {}
 
   try {
-    if (!isCapacitorNative()) {
+    if (isCapacitorNative()) {
+      const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+      await FirebaseMessaging.deleteToken().catch(() => {});
+    } else {
       const { isSupported, getMessaging, deleteToken } = await import("firebase/messaging");
       if (app && (await isSupported().catch(() => false))) {
         const messaging = getMessaging(app);
@@ -661,7 +727,38 @@ export async function sendSelfTestPush(): Promise<{
 export async function subscribeForegroundPushMessages(
   onPayload: (payload: { title: string; body: string; url?: string; category?: string }) => void
 ): Promise<() => void> {
-  if (typeof window === "undefined" || !app || !isPushApiSupported()) {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  // On Capacitor Native, listen to events forwarded from @capacitor-firebase/messaging in nativeBridge.ts
+  if (isCapacitorNative()) {
+    const handleNativeForeground = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        title?: string;
+        body?: string;
+        url?: string;
+        category?: string;
+      }>).detail;
+      if (!detail) return;
+      if (detail.category) {
+        const today = getLocalDateKey(Date.now(), resolveUserTimeZone());
+        markCategoryReminderDispatched(detail.category, today);
+      }
+      onPayload({
+        title: detail.title || "ALEXFITNESSHUB",
+        body: detail.body || "",
+        url: detail.url,
+        category: detail.category
+      });
+    };
+    window.addEventListener("afh:fcm-foreground-message", handleNativeForeground);
+    return () => {
+      window.removeEventListener("afh:fcm-foreground-message", handleNativeForeground);
+    };
+  }
+
+  if (!app || !isPushApiSupported()) {
     return () => {};
   }
   if (Notification.permission !== "granted") {

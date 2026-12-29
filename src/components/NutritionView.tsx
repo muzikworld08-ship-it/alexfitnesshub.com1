@@ -2066,13 +2066,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 <button
                   type="button"
                   onClick={() => setDeductActive((v) => !v)}
-                  className={`px-2.5 py-1 rounded-full border text-[10px] uppercase font-black cursor-pointer transition shrink-0 ${
+                  className={`px-2.5 py-1 rounded-full border text-[10px] font-black cursor-pointer transition shrink-0 ${
                     deductActive
                       ? "bg-[#E10600]/15 border-[#E10600]/45 text-[#E10600]"
                       : "bg-[var(--surface-2)] border-[var(--line)] text-[var(--fg-muted)]"
                   }`}
                 >
-                  Deduct {deductActive ? "ON" : "OFF"}
+                  Exercise calories: {deductActive ? "Included" : "Not included"}
                 </button>
               </div>
             )}
@@ -2194,6 +2194,49 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                 </div>
               </div>
             )}
+
+            {/* Next Meal Card (Order: 1. Calories/Macros/Water -> 2. Next Meal Log & Swap -> 3. Logged Meals -> 4. Tabs) */}
+            {(() => {
+              const hr = new Date().getHours();
+              const nextSlot: "Breakfast" | "Lunch" | "Snack" | "Dinner" =
+                hr < 11 ? "Breakfast" : hr < 15 ? "Lunch" : hr < 18 ? "Snack" : "Dinner";
+              const suggestion = LOCAL_NAIRA_MEALS[
+                (hr + (dayTotals.foodsBySlot[nextSlot]?.length || 0)) % LOCAL_NAIRA_MEALS.length
+              ];
+              return (
+                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#E10600]">
+                      Next Meal · {nextSlot}
+                    </p>
+                    <p className="text-sm font-black text-[var(--fg)] truncate mt-0.5">
+                      {suggestion?.name || `${nextSlot} Meal`}
+                    </p>
+                    {suggestion && (
+                      <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
+                        {suggestion.calories} kcal · {suggestion.proteinG}g P · {formatNaira(suggestion.priceNaira)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openFoodCamera(nextSlot)}
+                      className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[11px] font-bold text-[var(--fg)] cursor-pointer"
+                    >
+                      Swap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => suggestion && void handleLogLocalNairaMeal(suggestion)}
+                      className="min-h-[38px] px-3.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      Log
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* 5. Nutrition Shortcuts (Daily Meals, Recipes, Macros, Barcode) */}
             <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3 shadow-sm">
@@ -3158,8 +3201,10 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             {/* Deduct Active Calories Toggle */}
             <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl px-4 py-3 flex items-center justify-between shadow-sm">
               <div>
-                <div className="text-xs font-bold text-[var(--fg)]">Deduct Active Calories</div>
-                <div className="text-[11px] text-[var(--fg-muted)]">Subtract logged exercise from daily intake</div>
+                <div className="text-xs font-bold text-[var(--fg)]">Exercise Calories</div>
+                <div className="text-[11px] text-[var(--fg-muted)]">
+                  Exercise calories: {deductActive ? "Included" : "Not included"}
+                </div>
               </div>
               <button
                 type="button"

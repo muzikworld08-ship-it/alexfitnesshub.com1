@@ -654,7 +654,7 @@ export default function ChallengePlanWizardModal({
 
               {mode === "change" && (
                 <p className="text-xs text-[var(--fg-muted)] text-center">
-                  All your existing progress and purchases stay saved in Profile.
+                  Confirming switches your active plan to this program. Your previous plan will be archived with all completed workouts and history preserved in Progress &amp; Profile.
                 </p>
               )}
 

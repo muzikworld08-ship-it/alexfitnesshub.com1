@@ -81,7 +81,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [weight, setWeight] = useState<string>(() => (user?.weight ? String(user.weight) : ""));
   const [height, setHeight] = useState<string>(() => (user?.height ? String(user.height) : ""));
-  const [gender, setGender] = useState<string>(() => user?.gender || "");
+  const [gender, setGender] = useState<string>(() => normalizeUserGender(user?.gender || user?.workoutTrack || ""));
   const [fitnessGoals, setFitnessGoals] = useState<string>(() => user?.fitnessGoals || "");
   const [savingStats, setSavingStats] = useState(false);
   const [statsNotice, setStatsNotice] = useState<string | null>(null);
@@ -93,9 +93,9 @@ export default function ProfileView({ setView }: ProfileViewProps) {
     setUsernameInput(user?.username || "");
     setWeight(user?.weight ? String(user.weight) : "");
     setHeight(user?.height ? String(user.height) : "");
-    setGender(user?.gender || "");
+    setGender(normalizeUserGender(user?.gender || user?.workoutTrack || ""));
     setFitnessGoals(user?.fitnessGoals || "");
-  }, [user?.username, user?.weight, user?.height, user?.gender, user?.fitnessGoals]);
+  }, [user?.username, user?.weight, user?.height, user?.gender, user?.workoutTrack, user?.fitnessGoals]);
 
   useEffect(() => {
     let active = true;
@@ -217,7 +217,13 @@ export default function ProfileView({ setView }: ProfileViewProps) {
           : {}),
         weight: weight ? parseFloat(weight) : undefined,
         height: height ? parseFloat(height) : undefined,
-        gender: gender || undefined,
+        gender: normalizeUserGender(gender) || undefined,
+        workoutTrack:
+          normalizeUserGender(gender) === "Female"
+            ? "female"
+            : normalizeUserGender(gender) === "Male"
+            ? "male"
+            : undefined,
         fitnessGoals: fitnessGoals.trim() || undefined
       });
       setStatsNotice("Personal profile details saved.");
@@ -751,8 +757,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
             <button
               type="button"
               onClick={() => {
-                logout();
-                setView("home");
+                void logout();
               }}
               className="min-h-[44px] px-5 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
             >

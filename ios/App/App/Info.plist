@@ -93,11 +93,14 @@
 	<string>ALEXFITNESSHUB uses background location access so GPS cardio tracking continues accurately while your screen is locked or when switching apps.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>ALEXFITNESSHUB uses background location access to keep tracking your run, walk, ride, or hike while the screen is locked.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ALEXFITNESSHUB uses your microphone when you record workout videos or voice posts for the community feed.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>ALEXFITNESSHUB uses motion sensors to assist auto-pause detection and cadence stability during cardio sessions.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

@@ -67,9 +67,8 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
     }
   };
 
-  // Primary top program (most recently stopped / active)
+  // Only show the single active plan
   const primaryProgram = activePrograms[0];
-  const otherPrograms = activePrograms.slice(1);
 
   return (
     <div className="space-y-4 w-full">
@@ -102,7 +101,7 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/20 border border-red-500/30 text-red-300 text-[9px] font-black uppercase tracking-wider">
                   <Flame className="w-3 h-3" />
-                  Active Program
+                  Active Plan
                 </span>
                 {primaryProgram.category && (
                   <span className="text-[9px] font-mono text-slate-400 uppercase">
@@ -162,54 +161,6 @@ export default function ContinueProgramTracker({ compact = false, onNavigate }: 
           </div>
         </div>
       </motion.div>
-
-      {/* Other Enrolled Programs Grid (if more than 1) */}
-      {otherPrograms.length > 0 && !compact && (
-        <div className="space-y-2">
-          <h4 className="text-xs font-black uppercase tracking-wider text-[#8A6D12] dark:text-[#D4AF37] px-1 font-sans">
-            Other Active Programs
-          </h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {otherPrograms.map((prog) => (
-              <div 
-                key={prog.programId}
-                className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 hover:border-[#D4AF37]/50 rounded-2xl p-4 flex items-center justify-between gap-4 transition shadow-xs"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  {prog.imageUrl && (
-                    <img 
-                      src={prog.imageUrl} 
-                      alt={prog.programTitle} 
-                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[#E5E5E5] dark:border-neutral-700"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <h5 className="text-xs sm:text-sm font-bold text-[#171717] dark:text-white line-clamp-2 leading-snug">
-                      {prog.programTitle}
-                    </h5>
-                    <p className="text-xs text-neutral-600 dark:text-neutral-300 font-medium break-words mt-0.5">
-                      Stopped at: <span className="text-[#E53935] font-bold">{prog.lastStoppedWorkoutName}</span>
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-neutral-600 dark:text-neutral-300 mt-1">
-                      <span>Day {prog.currentDay || 1}</span>
-                      <span>•</span>
-                      <span className="text-[#8A6D12] dark:text-[#F4D06F]">{prog.progressPercent || 0}% done</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => handleResume(prog)}
-                  className="min-h-[40px] px-3.5 py-2 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition shrink-0 cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
-                >
-                  <span>Continue</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

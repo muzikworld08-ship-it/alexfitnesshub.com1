@@ -278,13 +278,26 @@ export default function ProgressTrackerView({
     };
   }, [cardioStorageKey, mealStorageKey, measurementsStorageKey]);
 
-  // Hydrate Firestore cardio_activities on mount / account change
+  // Hydrate Firestore cardio_activities (+ recovered legacy diary entries) on mount / account change
   useEffect(() => {
     if (!user?.uid) return;
     let active = true;
     loadUserCardioActivitiesPage(user.uid, 50)
       .then((res) => {
-        if (!active || !res.items.length) return;
+        if (!active) return;
+        if (res.items.length > 0) {
+          const converted: CardioLog[] = res.items.map((a) => ({
+            id: a.id,
+            type: `${a.title} (${Number(a.distanceKm || 0).toFixed(2)} KM)`,
+            durationMinutes: Math.max(1, Math.round((a.movingTimeSec || 60) / 60)),
+            distanceKm: Number((a.distanceKm || 0).toFixed(2)),
+            caloriesBurned: Math.round(a.caloriesBurned || 0),
+            date: a.date,
+            notes: a.description
+          }));
+          setCardioLogs(converted);
+          return;
+        }
         try {
           const savedCardio = localStorage.getItem(cardioStorageKey);
           if (savedCardio) setCardioLogs(JSON.parse(savedCardio));

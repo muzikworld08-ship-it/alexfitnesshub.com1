@@ -4,8 +4,10 @@ import { useApp } from "../context/AppContext";
 import {
   refreshDevicePushTokenIfGranted,
   resolveNotificationTargetView,
+  saveNativeFcmTokenForUser,
   subscribeForegroundPushMessages
 } from "../services/fcmNotificationService";
+import { FCM_TOKEN_RECEIVED_EVENT } from "../platform/nativeBridge";
 import { hasPaidAccess } from "../utils/accessControl";
 
 interface ToastMessage {
@@ -31,6 +33,15 @@ export default function ForegroundNotificationToast({
     // Keep FCM token fresh on app open without triggering a permission prompt
     void refreshDevicePushTokenIfGranted(user.uid);
 
+    // Persist rotated native FCM tokens automatically when issued by Android/iOS OS
+    const handleNativeToken = (e: Event) => {
+      const token = (e as CustomEvent<{ token?: string }>).detail?.token;
+      if (token && active) {
+        void saveNativeFcmTokenForUser(user.uid, token);
+      }
+    };
+    window.addEventListener(FCM_TOKEN_RECEIVED_EVENT, handleNativeToken);
+
     subscribeForegroundPushMessages((msg) => {
       if (!active) return;
       setToast(msg);
@@ -45,6 +56,7 @@ export default function ForegroundNotificationToast({
 
     return () => {
       active = false;
+      window.removeEventListener(FCM_TOKEN_RECEIVED_EVENT, handleNativeToken);
       if (timer) clearTimeout(timer);
       unsub?.();
     };

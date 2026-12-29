@@ -1,5 +1,5 @@
 import React from "react";
-import { Dumbbell, MessageSquare, Play, Sparkles, CheckCircle2 } from "lucide-react";
+import { Dumbbell, MessageSquare, Play, Sparkles, CheckCircle2, Lock } from "lucide-react";
 import { triggerHaptic } from "../platform/nativeBridge";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import RestDayCard from "./RestDayCard";
@@ -15,6 +15,7 @@ export interface ProgramTodayStageProps {
   dateKey?: string;
   exerciseCount: number;
   isCompleted?: boolean;
+  isUpcoming?: boolean;
   /** Opens the full-screen GIF workout player */
   onStartWorkout?: () => void;
   /** Opens the AI Coach screen */
@@ -66,6 +67,7 @@ export default function ProgramTodayStage({
   dateKey,
   exerciseCount,
   isCompleted = false,
+  isUpcoming = false,
   onStartWorkout,
   onChatWithCoach,
   track,
@@ -277,24 +279,46 @@ export default function ProgramTodayStage({
 
         <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 sm:p-5 space-y-4">
           <div className="space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
-              {formattedDayHeader}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                {formattedDayHeader}
+              </p>
+              {isUpcoming && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 text-[10px] font-black uppercase tracking-wider">
+                  Upcoming
+                </span>
+              )}
+            </div>
             <p className="text-sm sm:text-base font-black text-[var(--fg)] leading-snug">
-              {exerciseCount} {exerciseCount === 1 ? "exercise" : "exercises"} ready in
-              full-screen view.
+              {isUpcoming
+                ? `${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"} scheduled. Unlocks on ${weekdayLabel || "scheduled day"}.`
+                : `${exerciseCount} ${exerciseCount === 1 ? "exercise" : "exercises"} ready in full-screen view.`}
             </p>
           </div>
 
           <button
             type="button"
-            onClick={handleStart}
-            className="w-full min-h-[50px] px-6 py-3.5 rounded-2xl bg-[var(--primary)] hover:opacity-90 active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
+            onClick={isUpcoming ? undefined : handleStart}
+            disabled={isUpcoming}
+            className={`w-full min-h-[50px] px-6 py-3.5 rounded-2xl text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition touch-manipulation ${
+              isUpcoming
+                ? "bg-[var(--surface)] border border-[var(--line)] text-[var(--fg-muted)] cursor-not-allowed opacity-75"
+                : "bg-[var(--primary)] hover:opacity-90 active:scale-[0.99] text-white cursor-pointer"
+            }`}
           >
-            <Play className="w-4 h-4 fill-current shrink-0" />
-            <span>
-              {startLabel || (isCompleted ? "Replay Workout" : "Start Workout")}
-            </span>
+            {isUpcoming ? (
+              <>
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>Upcoming Session</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>
+                  {startLabel || (isCompleted ? "Replay Workout" : "Start Workout")}
+                </span>
+              </>
+            )}
           </button>
         </div>
       </div>

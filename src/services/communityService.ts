@@ -671,6 +671,8 @@ export async function updateCommunityPost(
   postId: string,
   userId: string,
   updates: {
+    title?: string;
+    workoutType?: string;
     content?: string;
     category?: CommunityCategory;
     challengeId?: string;
@@ -679,10 +681,22 @@ export async function updateCommunityPost(
     imageUrl?: string;
     mediaUrls?: string[];
     mediaPaths?: string[];
+    mediaItems?: Array<{ url: string; type: "image" | "video" }>;
     videoUrl?: string;
     audioUrl?: string;
     audioDurationSec?: number;
     mediaType?: "image" | "video" | "audio" | "none";
+    manualStats?: {
+      tonnageKg?: number;
+      timeHours?: number;
+      timeMinutes?: number;
+      totalMinutes?: number;
+      calories?: number;
+    };
+    manualPRs?: Array<{
+      exerciseName: string;
+      oneRmKg: number;
+    }>;
   }
 ): Promise<Partial<CommunityPost>> {
   const safePostId = sanitizeId(postId);

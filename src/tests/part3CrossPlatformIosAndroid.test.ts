@@ -96,7 +96,7 @@ test("Environment detector distinguishes Browser, Installed PWA (Android/iOS/Des
   assert.equal(capAndroid.supportsLocalNotifications, true);
   assert.equal(capAndroid.supportsWebPush, false);
   assert.equal(capAndroid.nativeRemotePushSupported, false);
-  assert.ok(capAndroid.missingNativeIntegration?.includes("@capacitor/push-notifications"));
+  assert.ok(capAndroid.missingNativeIntegration?.includes("@capacitor-firebase/messaging"));
 
   const capIos = detectNotificationEnvironment({
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)",

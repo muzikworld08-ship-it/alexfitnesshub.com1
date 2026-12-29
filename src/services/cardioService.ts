@@ -596,10 +596,89 @@ export async function loadUserCardioActivitiesPage(
 
     if (!cursor) {
       const queueItems = getPendingSyncQueue(uid).map((qItem) => qItem.activity);
-      const remoteIds = new Set(remoteItems.map((r) => r.id));
+      const seenIds = new Set([...remoteItems.map((r) => r.id), ...queueItems.map((q) => q.id)]);
+      const seenFingerprints = new Set(
+        [...remoteItems, ...queueItems].map(
+          (item) => `${String(item.date || "").slice(0, 10)}_${Number(item.distanceKm || 0).toFixed(2)}`
+        )
+      );
+
+      // Recover legacy saved cardio diary entries (e.g., 4.11 km / 10 km manual logs) without double counting
+      const legacyEntries = readJson<
+        Array<{
+          id: string;
+          type: string;
+          durationMinutes: number;
+          distanceKm?: number;
+          caloriesBurned: number;
+          date: string;
+          notes?: string;
+        }>
+      >(getLegacyCardioLogsKey(uid), []);
+
+      const recoveredLegacy: CardioActivityRecord[] = legacyEntries
+        .filter((entry) => {
+          if (!entry || !entry.id || seenIds.has(entry.id)) return false;
+          const dist = Number(entry.distanceKm || 0);
+          const fp = `${String(entry.date || "").slice(0, 10)}_${dist.toFixed(2)}`;
+          if (dist > 0 && seenFingerprints.has(fp)) return false;
+          return true;
+        })
+        .map((entry) => {
+          const distKm = Number(entry.distanceKm || 0);
+          const movingSec = Math.max(60, Math.round(Number(entry.durationMinutes || 1) * 60));
+          const titleRaw = String(entry.type || "Cardio Session").replace(/\s*\([^)]*KM\)\s*$/i, "").trim();
+          const lower = titleRaw.toLowerCase();
+          const actType: CardioActivityRecord["activityType"] =
+            lower.includes("walk")
+              ? "walking"
+              : lower.includes("cycl") || lower.includes("ride") || lower.includes("bike")
+              ? "cycling"
+              : lower.includes("hik")
+              ? "hiking"
+              : lower.includes("trail")
+              ? "trail_running"
+              : "running";
+          const isoDate = entry.date || new Date().toISOString();
+          const avgSpeedKmh = movingSec > 0 ? Number(((distKm / movingSec) * 3600).toFixed(2)) : 0;
+          return {
+            id: entry.id,
+            userId: verifiedUid,
+            userDisplayName: "Athlete",
+            title: titleRaw || "Cardio Activity",
+            description: entry.notes || "",
+            activityType: actType,
+            date: isoDate,
+            startTime: isoDate,
+            endTime: isoDate,
+            distanceKm: Number(distKm.toFixed(2)),
+            movingTimeSec: movingSec,
+            elapsedTimeSec: movingSec,
+            avgPaceSecPerKm: distKm > 0.05 ? Math.round(movingSec / distKm) : 0,
+            avgSpeedKmh,
+            maxSpeedKmh: avgSpeedKmh,
+            elevationGainM: 0,
+            caloriesBurned: Math.round(Number(entry.caloriesBurned || 0)),
+            splits: [],
+            hasHeartRate: false,
+            routePreview: [],
+            routePointCount: 0,
+            photos: [],
+            visibility: "private",
+            kudosCount: 0,
+            commentCount: 0,
+            moderationStatus: "active",
+            isManualOrIndoor: true,
+            syncState: "synced",
+            createdAt: isoDate,
+            updatedAt: isoDate,
+          };
+        });
+
       const merged = [
-        ...queueItems.filter((qItem) => !remoteIds.has(qItem.id)),
-        ...remoteItems
+        ...queueItems.filter((qItem) => !remoteItems.some((r) => r.id === qItem.id)),
+        ...remoteItems,
+        ...recoveredLegacy,
       ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
       saveCachedCardioActivities(uid, merged);

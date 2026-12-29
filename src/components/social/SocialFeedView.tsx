@@ -52,6 +52,7 @@ import {
   POST_CREATED_EVENT,
   POST_UPDATED_EVENT,
 } from "./SocialPostComposerModal";
+import { buildSampleShowcasePosts, isSamplePost } from "../../utils/socialPostStats";
 import type {
   CommunityCommentItem,
   CommunityPost,
@@ -148,6 +149,13 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
             const existing = new Set(prev.map((p) => p.id));
             return [...prev, ...res.posts.filter((p) => !existing.has(p.id))];
           });
+        } else if (
+          res.posts.length === 0 &&
+          feedTab === "discover" &&
+          selectedCategory === "All" &&
+          !searchQuery.trim()
+        ) {
+          setPosts(buildSampleShowcasePosts());
         } else {
           setPosts(res.posts);
         }
@@ -202,15 +210,28 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
 
   // Listen to global composer post-created / post-updated events & pull-to-refresh
   useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("afh_open_create_post_from_workout")) {
+        window.dispatchEvent(
+          new CustomEvent(OPEN_POST_COMPOSER_EVENT, { detail: { initialMode: "photo" } })
+        );
+      }
+    } catch {}
+
     const onPostCreated = (e: Event) => {
-      const post = (e as CustomEvent<{ post?: CommunityPost }>).detail?.post;
+      const detail = (e as CustomEvent<any>).detail;
+      const post: CommunityPost | undefined = detail?.post || (detail?.id ? detail : undefined);
       if (post) {
-        setPosts((prev) => [post, ...prev.filter((p) => p.id !== post.id)]);
+        setPosts((prev) => [
+          post,
+          ...prev.filter((p) => p.id !== post.id && !isSamplePost(p)),
+        ]);
         notify("Post shared to the ALEXFITNESSHUB feed!", "success");
       }
     };
     const onPostUpdated = (e: Event) => {
-      const post = (e as CustomEvent<{ post?: CommunityPost }>).detail?.post;
+      const detail = (e as CustomEvent<any>).detail;
+      const post: CommunityPost | undefined = detail?.post || (detail?.id ? detail : undefined);
       if (post) {
         setPosts((prev) => prev.map((p) => (p.id === post.id ? post : p)));
         notify("Post updated.", "success");
@@ -267,6 +288,23 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
 
     const wasLiked = likedPostIds.has(post.id);
     const delta = wasLiked ? -1 : 1;
+
+    if (isSamplePost(post)) {
+      setLikedPostIds((prev) => {
+        const next = new Set(prev);
+        if (wasLiked) next.delete(post.id);
+        else next.add(post.id);
+        return next;
+      });
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === post.id
+            ? { ...p, likeCount: Math.max(0, (p.likeCount ?? 0) + delta) }
+            : p
+        )
+      );
+      return;
+    }
 
     setPendingLikeIds((prev) => new Set(prev).add(post.id));
     setLikedPostIds((prev) => {
@@ -620,7 +658,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   return (
     <div
       id="home-view-root"
-      className="min-h-screen w-full max-w-2xl mx-auto px-3 sm:px-4 py-3 sm:py-4 space-y-4 text-[var(--fg)] bg-[var(--background)]"
+      className="min-h-screen w-full max-w-2xl mx-auto px-0 sm:px-0 py-2 sm:py-3 space-y-3 text-white bg-[#121214]"
     >
       <GymPageBackdrop tone="obsidian" />
 
@@ -899,7 +937,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col divide-y divide-white/10">
           {posts.map((post) => (
             <SocialPostCard
               key={post.id}

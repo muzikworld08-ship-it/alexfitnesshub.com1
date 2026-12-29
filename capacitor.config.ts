@@ -30,8 +30,16 @@ const config: CapacitorConfig = {
       backgroundColor: "#080808",
       overlaysWebView: false
     },
+    Keyboard: {
+      resize: "body",
+      style: "DARK",
+      resizeOnFullScreen: true
+    },
     LocalNotifications: {
       iconColor: "#E10600"
+    },
+    FirebaseMessaging: {
+      presentationOptions: ["badge", "sound", "alert"]
     },
     FirebaseAuthentication: {
       skipNativeAuth: false,

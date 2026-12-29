@@ -2970,7 +2970,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lastStoppedAt: now
       };
 
-      const next = { ...prev, [programId]: updated };
+      const next: Record<string, ProgramProgressItem> = {};
+      for (const [k, item] of Object.entries(prev)) {
+        if (!item) continue;
+        if (k === programId) continue;
+        const normK = normalizeProgramCatalogKey(k);
+        const normTarget = normalizeProgramCatalogKey(programId);
+        if (normK === normTarget) {
+          next[k] = item;
+        } else if (item.enrolled) {
+          // Archive previous active plan while preserving all workout completion history
+          next[k] = {
+            ...item,
+            enrolled: false,
+            isArchived: true,
+            archivedAt: now,
+          };
+        } else {
+          next[k] = item;
+        }
+      }
+      next[programId] = {
+        ...updated,
+        isArchived: false,
+        archivedAt: undefined,
+      };
       try {
         const uid = auth?.currentUser?.uid;
         safeSetItem("fit_program_progress_guest", JSON.stringify(next));
@@ -3200,8 +3224,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const explicitId = user?.activeProgramId ? String(user.activeProgramId).trim() : "";
     const explicitNorm = explicitId ? normalizeProgramCatalogKey(explicitId) : "";
 
-    return Object.values(programProgress || {})
-      .filter(p => Boolean(p && p.enrolled && (p.hasJoined || p.enrolledByUser || (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) || (p.progressPercent && p.progressPercent > 0))))
+    const sorted = Object.values(programProgress || {})
+      .filter(p => Boolean(p && !p.isArchived && p.enrolled && (p.hasJoined || p.enrolledByUser || (p.completedWorkoutIds && p.completedWorkoutIds.length > 0) || (p.progressPercent && p.progressPercent > 0))))
       .sort((a, b) => {
         if (explicitNorm) {
           const aMatch = a.programId === explicitId || normalizeProgramCatalogKey(a.programId) === explicitNorm;
@@ -3211,6 +3235,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return new Date(b?.lastStoppedAt || 0).getTime() - new Date(a?.lastStoppedAt || 0).getTime();
       });
+
+    // Enforce strictly one active plan per user
+    return sorted.slice(0, 1);
   }, [programProgress, user?.activeProgramId]);
 
   const setWorkoutFilters = useCallback((filters: Partial<WorkoutLibraryFilters>) => {
@@ -3981,32 +4008,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    setLoading(true);
     const activeUid = user?.uid;
-    if (activeUid) {
-      try {
-        const { disableWebPushForUser } = await import("../services/fcmNotificationService");
-        await disableWebPushForUser(activeUid);
-      } catch (err) {
-        console.warn("Push token cleanup notice:", err);
-      }
-    }
+    // Clear session flags & cached user synchronously FIRST so a single click logs out instantly
     localStorage.setItem("fit_explicitly_logged_out", "true");
     localStorage.removeItem("fit_saved_email");
     localStorage.removeItem("fit_active_uid");
+    localStorage.removeItem("fit_active_user");
     localStorage.removeItem("fit_last_known_user");
     localStorage.removeItem("fit_attempted_view");
+    if (activeUid) {
+      localStorage.removeItem(`fit_user_${activeUid}`);
+    }
     clearFirebaseIdToken();
     verifiedDbAdminUidRef.current = null;
+
+    setUser(null);
+    setSavedWorkouts([]);
+    setActivityLogs([]);
+    setWeightLogs([]);
+    setVitalsLogs([]);
+    setTransactions([]);
+    setChatMessages([]);
+    setCustomPrograms([]);
+    setWeeklyReports([]);
+    setLoading(false);
+    replaceView("home", -1);
+
+    try {
+      if (activeUid) {
+        const { disableWebPushForUser } = await import("../services/fcmNotificationService");
+        await Promise.race([
+          disableWebPushForUser(activeUid),
+          new Promise<void>((resolve) => setTimeout(resolve, 1500))
+        ]);
+      }
+    } catch (err) {
+      console.warn("Push token cleanup notice:", err);
+    }
     try {
       await signOutNative();
       if (auth) await signOut(auth);
     } catch (e) {
       console.warn("SignOut notice:", e);
     }
-    setUser(null);
-    replaceView("home", -1);
-    setLoading(false);
   };
 
   // --- WORKOUT LOGIC ---
@@ -4644,9 +4688,34 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
           )
         : user.nutritionProfile);
 
+    const normalizedNextGender =
+      details.gender !== undefined
+        ? (() => {
+            const raw = String(details.gender || "").trim().toLowerCase();
+            if (raw === "female" || raw === "woman" || raw === "women" || raw === "f") return "Female";
+            if (raw === "male" || raw === "man" || raw === "men" || raw === "m") return "Male";
+            return details.gender;
+          })()
+        : undefined;
+    const syncedTrack: "male" | "female" | undefined =
+      normalizedNextGender === "Female"
+        ? "female"
+        : normalizedNextGender === "Male"
+        ? "male"
+        : details.workoutTrack;
+
     const updated: UserProfile = {
       ...user,
       ...details,
+      ...(normalizedNextGender !== undefined ? { gender: normalizedNextGender } : {}),
+      ...(syncedTrack
+        ? {
+            workoutTrack: syncedTrack,
+            ...(user.trainingPreferences
+              ? { trainingPreferences: { ...user.trainingPreferences, workoutTrack: syncedTrack } }
+              : {})
+          }
+        : {}),
       ...(computedNutrition
         ? {
             nutritionProfile: computedNutrition,

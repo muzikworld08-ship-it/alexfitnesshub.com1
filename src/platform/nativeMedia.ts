@@ -127,3 +127,139 @@ export async function captureNativePhoto(
     throw err;
   }
 }
+
+export interface NativeCapturedMedia {
+  kind: "image" | "video";
+  mimeType: string;
+  fileName: string;
+  file: File;
+  previewUrl: string;
+  durationSec?: number;
+}
+
+/**
+ * Records a video using the native iOS/Android camera via @capacitor/camera.
+ * Returns a persistent File object ready for upload (never raw device file:// paths).
+ * Returns null on Web or if the user cancels.
+ */
+export async function captureNativeVideo(
+  filePrefix: string = "afh_video"
+): Promise<NativeCapturedMedia | null> {
+  if (!isCapacitorNative()) return null;
+
+  try {
+    const status = await Camera.checkPermissions();
+    if (status.camera !== "granted" && status.camera !== "limited") {
+      const requested = await Camera.requestPermissions({ permissions: ["camera"] });
+      if (requested.camera !== "granted" && requested.camera !== "limited") {
+        throw new Error(
+          "Camera permission is required to record workout videos. Enable Camera access in device Settings."
+        );
+      }
+    }
+
+    const result = await Camera.recordVideo({
+      saveToGallery: false
+    });
+    if (!result?.webPath) return null;
+
+    const response = await fetch(result.webPath);
+    const blob = await response.blob();
+    const mimeType = blob.type || "video/mp4";
+    const ext = mimeType.includes("quicktime") ? "mov" : mimeType.includes("webm") ? "webm" : "mp4";
+    const fileName = `${filePrefix}_${Date.now()}.${ext}`;
+    const file = new File([blob], fileName, { type: mimeType });
+    return {
+      kind: "video",
+      mimeType,
+      fileName,
+      file,
+      previewUrl: URL.createObjectURL(blob),
+      durationSec: typeof result.metadata?.duration === "number" ? Math.round(result.metadata.duration) : undefined
+    };
+  } catch (err: any) {
+    if (isCameraCancelError(err)) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Opens native gallery picker supporting photos, videos, or both (and optional multi-selection).
+ * Converts returned items into uploadable File objects so no temporary local paths reach Firestore.
+ */
+export async function chooseNativeMediaFromGallery(options?: {
+  mediaType?: "photo" | "video" | "all";
+  allowMultiple?: boolean;
+  filePrefix?: string;
+}): Promise<NativeCapturedMedia[]> {
+  if (!isCapacitorNative()) return [];
+
+  const mode = options?.mediaType || "all";
+  const prefix = options?.filePrefix || "afh_media";
+  const selection =
+    mode === "photo"
+      ? MediaTypeSelection.Photo
+      : mode === "video"
+        ? MediaTypeSelection.Video
+        : MediaTypeSelection.All;
+
+  try {
+    const status = await Camera.checkPermissions();
+    if (status.photos !== "granted" && status.photos !== "limited") {
+      const requested = await Camera.requestPermissions({ permissions: ["photos"] });
+      if (requested.photos !== "granted" && requested.photos !== "limited") {
+        throw new Error(
+          "Photo & Media Library permission is required. Enable Photos access in device Settings."
+        );
+      }
+    }
+
+    const gallery = await Camera.chooseFromGallery({
+      mediaType: selection,
+      allowMultipleSelection: Boolean(options?.allowMultiple),
+      quality: 88,
+      targetWidth: 1400,
+      targetHeight: 1400,
+      correctOrientation: true
+    });
+
+    const items = gallery.results || [];
+    const output: NativeCapturedMedia[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (!item?.webPath) continue;
+      const response = await fetch(item.webPath);
+      const blob = await response.blob();
+      const mimeType = blob.type || "image/jpeg";
+      const isVideo = mimeType.startsWith("video/");
+      const ext = isVideo
+        ? mimeType.includes("quicktime")
+          ? "mov"
+          : mimeType.includes("webm")
+            ? "webm"
+            : "mp4"
+        : mimeType.includes("png")
+          ? "png"
+          : "jpg";
+      const fileName = `${prefix}_${Date.now()}_${i}.${ext}`;
+      const file = new File([blob], fileName, { type: mimeType });
+      output.push({
+        kind: isVideo ? "video" : "image",
+        mimeType,
+        fileName,
+        file,
+        previewUrl: URL.createObjectURL(blob),
+        durationSec: typeof item.metadata?.duration === "number" ? Math.round(item.metadata.duration) : undefined
+      });
+    }
+    return output;
+  } catch (err: any) {
+    if (isCameraCancelError(err)) {
+      return [];
+    }
+    throw err;
+  }
+}
+

@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["static/web-2DmtkZfH.js","static/dist-C1qkMJPE.js","static/web-BarshH1L.js"])))=>i.map(i=>d[i]);
+import{a as e}from"./dist-C1qkMJPE.js";import{t}from"./preload-helper-BLdHbfdN.js";var n=e(`App`,{web:()=>t(()=>import(`./web-2DmtkZfH.js`).then(e=>new e.AppWeb),__vite__mapDeps([0,1]))}),r=e(`Browser`,{web:()=>t(()=>import(`./web-BarshH1L.js`).then(e=>new e.BrowserWeb),__vite__mapDeps([2,1]))});export{n,r as t};

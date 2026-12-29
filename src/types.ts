@@ -292,6 +292,30 @@ export interface CommunityPost {
     caloriesBurned?: number;
     personalRecords?: Array<{ exerciseName: string; valueDisplay: string }>;
   };
+  title?: string;
+  workoutType?: string;
+  manualStats?: {
+    tonnageKg?: number;
+    timeHours?: number;
+    timeMinutes?: number;
+    totalMinutes?: number;
+    calories?: number;
+  };
+  manualPRs?: Array<{
+    exerciseName: string;
+    oneRmKg: number;
+  }>;
+  mediaItems?: Array<{
+    url: string;
+    type: "image" | "video";
+  }>;
+  authorBadgeTitle?: string;
+  authorBadgeVariant?: "silver" | "gold";
+  authorStreakDays?: number;
+  likedByPreview?: Array<{
+    name: string;
+    avatarUrl?: string;
+  }>;
   likes: string[]; // list of user Uids
   comments: CommunityCommentItem[];
   reports?: string[]; // list of user Uids who reported it
@@ -439,6 +463,8 @@ export interface ProgramProgressItem {
   challengeId?: string | number;
   challengeTitle?: string;
   completedCount?: number;
+  isArchived?: boolean;
+  archivedAt?: string;
   metadata?: Record<string, any>;
   [key: string]: any;
 }

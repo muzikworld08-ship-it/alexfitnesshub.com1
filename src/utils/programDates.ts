@@ -1,4 +1,4 @@
-import { getLocalDateKey, resolveUserTimeZone } from "./timezone";
+import { daysBetweenLocalDateKeys, getLocalDateKey, resolveUserTimeZone } from "./timezone";
 
 export interface ProgramDayDateInfo {
   dateKey: string;
@@ -79,4 +79,49 @@ export function formatProgramStartDate(
 ): string | null {
   const info = getProgramDayDateInfo(enrolledAt, 1, preferredTimeZone);
   return info ? info.fullLabel : null;
+}
+
+/**
+ * Calculates today's official challenge day based on real local calendar dates:
+ * Day 1 is the enrollment calendar date in user's local timezone.
+ * Day 2 is the next calendar date.
+ * Does not advance prematurely on refresh or tab switch.
+ */
+export function calculateCurrentChallengeDay(
+  enrolledAt: string | number | Date | undefined | null,
+  preferredTimeZone?: string | null,
+  nowMs: number = Date.now(),
+  totalDays?: number
+): number {
+  if (!enrolledAt) return 1;
+  const startRaw = new Date(enrolledAt);
+  if (Number.isNaN(startRaw.getTime())) return 1;
+
+  const tz = resolveUserTimeZone(preferredTimeZone);
+  const startKey = getLocalDateKey(startRaw, tz);
+  const todayKey = getLocalDateKey(nowMs, tz);
+
+  if (todayKey < startKey) return 1;
+
+  const daysDiff = daysBetweenLocalDateKeys(startKey, todayKey);
+  const computedDay = Math.max(1, daysDiff + 1);
+
+  if (typeof totalDays === "number" && totalDays > 0) {
+    return Math.min(computedDay, totalDays);
+  }
+  return computedDay;
+}
+
+/**
+ * Helper to determine if a challenge day is in the future (Upcoming).
+ */
+export function isDayUpcoming(
+  dayNumber: number,
+  enrolledAt: string | number | Date | undefined | null,
+  preferredTimeZone?: string | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!enrolledAt) return false;
+  const todayDay = calculateCurrentChallengeDay(enrolledAt, preferredTimeZone, nowMs);
+  return dayNumber > todayDay;
 }

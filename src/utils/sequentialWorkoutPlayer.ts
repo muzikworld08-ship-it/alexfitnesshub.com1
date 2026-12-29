@@ -307,6 +307,7 @@ export function computeElapsedSessionSeconds(
 export interface UnfinishedWorkoutDraft {
   workoutKey: string;
   programId?: string;
+  sessionId?: string;
   dayId?: string;
   dayNumber?: number;
   workoutTitle: string;
@@ -315,6 +316,8 @@ export interface UnfinishedWorkoutDraft {
   skippedIndices: number[];
   elapsedMs: number;
   totalExercises: number;
+  activeGifUrl?: string;
+  setLogsByExercise?: Record<string, unknown[]>;
   savedAt: string;
 }
 
@@ -354,11 +357,12 @@ export function loadUnfinishedWorkoutDraft(
       (Array.isArray(parsed.completedIndices) && parsed.completedIndices.length > 0) ||
       (Array.isArray(parsed.skippedIndices) && parsed.skippedIndices.length > 0) ||
       (typeof parsed.currentIndex === "number" && parsed.currentIndex > 0) ||
-      (typeof parsed.elapsedMs === "number" && parsed.elapsedMs >= 5000);
+      (typeof parsed.elapsedMs === "number" && parsed.elapsedMs >= 1000);
     if (!hasProgress) return null;
     return {
       workoutKey: String(parsed.workoutKey || ""),
       programId: typeof parsed.programId === "string" ? parsed.programId : undefined,
+      sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : undefined,
       dayId: typeof parsed.dayId === "string" ? parsed.dayId : undefined,
       dayNumber: typeof parsed.dayNumber === "number" ? parsed.dayNumber : undefined,
       workoutTitle: String(parsed.workoutTitle || "Workout"),
@@ -367,6 +371,11 @@ export function loadUnfinishedWorkoutDraft(
       skippedIndices: Array.isArray(parsed.skippedIndices) ? parsed.skippedIndices : [],
       elapsedMs: Math.max(0, Math.floor(Number(parsed.elapsedMs) || 0)),
       totalExercises: Math.max(0, Math.floor(Number(parsed.totalExercises) || 0)),
+      activeGifUrl: typeof parsed.activeGifUrl === "string" ? parsed.activeGifUrl : undefined,
+      setLogsByExercise:
+        parsed.setLogsByExercise && typeof parsed.setLogsByExercise === "object"
+          ? parsed.setLogsByExercise
+          : undefined,
       savedAt: String(parsed.savedAt || new Date().toISOString()),
     };
   } catch {

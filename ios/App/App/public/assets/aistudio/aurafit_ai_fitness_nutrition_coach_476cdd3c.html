@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFH Fitness & Nutrition AI Coach</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            emerald: '#10B981',
+                            indigo: '#4F46E5',
+                            slate: '#0F172A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for crisp wellness aesthetic */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.92); }
+        }
+        .animate-pulse-dot {
+            animation: pulse-dot 2s infinite ease-in-out;
+        }
+
+        @keyframes bounce-typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-4px); }
+        }
+        .typing-dot:nth-child(1) { animation: bounce-typing 1.4s infinite 0s; }
+        .typing-dot:nth-child(2) { animation: bounce-typing 1.4s infinite 0.2s; }
+        .typing-dot:nth-child(3) { animation: bounce-typing 1.4s infinite 0.4s; }
+
+        /* Smooth SVG Ring Transition */
+        .ring-progress {
+            transition: stroke-dashoffset 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        /* Toast Transition */
+        .toast-enter {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .toast-exit {
+            transform: translateY(16px);
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 font-sans antialiased overflow-hidden h-screen flex flex-col">
+
+    <!-- Mobile Backdrop Overlay -->
+    <div id="mobileOverlay" class="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity" onclick="closeDrawers()"></div>
+
+    <!-- Main App Container -->
+    <div class="flex h-full w-full overflow-hidden">
+
+        <!-- 1. LEFT SIDEBAR (Navigation & History) -->
+        <aside id="leftSidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0">
+            <!-- Brand Header -->
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-600 flex items-center justify-center shadow-sm">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-900 tracking-tight leading-none">AuraFit AI</h1>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse-dot"></span>
+                            <span class="text-[11px] font-medium text-emerald-600">Coach Online</span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="closeDrawers()" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Mode Switcher Pills -->
+            <div class="px-4 pt-4 pb-2">
+                <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+                    <button onclick="switchMode(this, 'Coach Chat')" class="mode-tab text-[11px] font-semibold py-1.5 px-2 rounded-lg bg-white text-slate-900 shadow-xs transition-all">Chat</button>
+                    <button onclick="switchMode(this, 'Meal Log')" class="mode-tab text-[11px] font-medium py-1.5 px-2 rounded-lg text-slate-500 hover:text-slate-900 transition-all">Meal Log</button>
+                    <button onclick="switchMode(this, 'Workout Plan')" class="mode-tab text-[11px] font-medium py-1.5 px-2 rounded-lg text-slate-500 hover:text-slate-900 transition-all">Workouts</button>
+                </div>
+            </div>
+
+            <!-- New Chat Button -->
+            <div class="px-4 py-2">
+                <button onclick="startNewThread()" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl transition-all shadow-xs active:scale-[0.99]">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    New Check-in
+                </button>
+            </div>
+
+            <!-- Recent Threads -->
+            <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+                <p class="px-2 pb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recent Threads</p>
+                
+                <button class="w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-slate-900 flex items-start gap-2.5 transition-colors">
+                    <i data-lucide="message-circle" class="w-4 h-4 text-indigo-600 mt-0.5 shrink-0"></i>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-semibold truncate">Upper Body Hypertrophy</p>
+                        <p class="text-[11px] text-slate-500 truncate mt-0.5">Shoulder tweak & post-workout...</p>
+                    </div>
+                </button>
+
+                <button onclick="loadSamplePrompt('Can you review my post-workout fueling options for lean bulking?')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-start gap-2.5 transition-colors">
+                    <i data-lucide="utensils" class="w-4 h-4 text-emerald-500 mt-0.5 shrink-0"></i>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-medium truncate">Post-Workout Fueling</p>
+                        <p class="text-[11px] text-slate-400 truncate mt-0.5">Yesterday • High-carb window</p>
+                    </div>
+                </button>
+
+                <button onclick="loadSamplePrompt('How is my weekly check-in looking based on my macros and readiness?')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-start gap-2.5 transition-colors">
+                    <i data-lucide="activity" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0"></i>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-medium truncate">Weekly Check-in</p>
+                        <p class="text-[11px] text-slate-400 truncate mt-0.5">Dec 21 • Readiness 84%</p>
+                    </div>
+                </button>
+
+                <button onclick="loadSamplePrompt('Suggest a high-protein dinner under 650 calories.')" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 text-slate-700 flex items-start gap-2.5 transition-colors">
+                    <i data-lucide="moon" class="w-4 h-4 text-slate-400 mt-0.5 shrink-0"></i>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-medium truncate">Sleep & Evening Recovery</p>
+                        <p class="text-[11px] text-slate-400 truncate mt-0.5">Dec 19 • Magnesium & macros</p>
+                    </div>
+                </button>
+            </div>
+
+            <!-- User Profile Mini-Card -->
+            <div class="p-3 border-t border-slate-100">
+                <div class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                    <div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-semibold text-sm flex items-center justify-center shrink-0">
+                        AM
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-slate-900 truncate">Alex Mercer</p>
+                        <p class="text-[11px] text-slate-500 truncate">Lean Bulk • 2,650 kcal</p>
+                    </div>
+                    <button class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 2. MAIN CHAT AREA (Center) -->
+        <main class="flex-1 flex flex-col min-w-0 bg-[#F8FAFC] relative">
+            
+            <!-- Top Chat Header -->
+            <header class="h-16 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleLeftSidebar()" class="lg:hidden p-2 -ml-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div class="w-9 h-9 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
+                        <i data-lucide="bot" class="w-5 h-5 text-indigo-600"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm font-semibold text-slate-900 truncate">Coach Aura</h2>
+                            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Biometrics Synced
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 truncate">Sports Nutrition & Strength AI</p>
+                    </div>
+                </div>
+
+                <!-- Header Actions -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="clearChat()" title="Clear Chat" class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Reset</span>
+                    </button>
+                    <button onclick="toggleRightPanel()" title="Toggle Snapshot" class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="panel-right" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Snapshot</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Stream Container -->
+            <div id="chatStream" class="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-6">
+                
+                <!-- Date Divider -->
+                <div class="flex items-center justify-center">
+                    <span class="px-3 py-1 rounded-full bg-slate-200/60 text-slate-500 text-[11px] font-medium">
+                        Today, Dec 25 • Upper Body Day
+                    </span>
+                </div>
+
+                <!-- Pre-populated User Message -->
+                <div class="flex justify-end animate-fade-in-up">
+                    <div class="max-w-[85%] sm:max-w-[70%] bg-slate-900 text-white px-4 py-3 rounded-2xl rounded-tr-sm shadow-xs">
+                        <p class="text-sm leading-relaxed">
+                            Just finished my incline bench sets, but I’m feeling a bit of slight fatigue in my front left shoulder. Should I tweak my overhead press today? Also need a solid post-workout meal idea to hit my lean bulk targets.
+                        </p>
+                        <p class="text-[10px] text-slate-400 text-right mt-1.5">11:24 AM</p>
+                    </div>
+                </div>
+
+                <!-- Pre-populated AI Coach Message with Rich Interactive Widgets -->
+                <div class="flex items-start gap-3 animate-fade-in-up">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-slate-900 flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="flex-1 min-w-0 max-w-[90%] sm:max-w-[82%] space-y-3">
+                        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-4 sm:p-5 shadow-xs space-y-4">
+                            <p class="text-sm text-slate-700 leading-relaxed">
+                                Good call listening to that signal early, Alex. With your readiness at <span class="font-semibold text-emerald-600">88%</span>, you’re primed to train hard—just not through anterior delt irritation. Let’s swap out barbell overhead pressing to reduce joint shear and keep your scapulae happy.
+                            </p>
+
+                            <!-- Embedded Widget 1: Workout Adjustment Card -->
+                            <div class="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 sm:p-4">
+                                <div class="flex items-center justify-between gap-2 mb-3">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+                                            <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i>
+                                        </span>
+                                        <h4 class="text-xs font-semibold text-slate-900 uppercase tracking-wide">Workout Tweak</h4>
+                                    </div>
+                                    <span class="text-[11px] font-medium text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-full">Shoulder-Friendly</span>
+                                </div>
+
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 text-xs bg-white rounded-lg p-3 border border-indigo-100/70">
+                                    <div class="flex-1">
+                                        <span class="text-[10px] font-medium text-slate-400 uppercase">Replace</span>
+                                        <p class="text-slate-400 line-through font-medium">Barbell Overhead Press</p>
+                                    </div>
+                                    <i data-lucide="arrow-right" class="w-4 h-4 text-indigo-500 hidden sm:block shrink-0"></i>
+                                    <div class="flex-1">
+                                        <span class="text-[10px] font-semibold text-indigo-600 uppercase">With</span>
+                                        <p class="text-slate-900 font-semibold">Neutral-Grip Dumbbell Press</p>
+                                        <p class="text-[11px] text-slate-500 mt-0.5">3 sets × 10 reps • RPE 7.5 • 90s rest</p>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 flex items-center justify-between gap-2">
+                                    <p class="text-[11px] text-slate-500">Tuck elbows to ~30° to open the subacromial space.</p>
+                                    <button onclick="applyWorkoutTweak(this)" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-all shadow-xs active:scale-95">
+                                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                        Mark Applied
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p class="text-sm text-slate-700 leading-relaxed">
+                                For your post-workout window, aim for fast-digesting carbs and ~45g protein to kick off muscle protein synthesis:
+                            </p>
+
+                            <!-- Embedded Widget 2: Inline Macro Breakdown Card -->
+                            <div class="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5 sm:p-4">
+                                <div class="flex items-start justify-between gap-2 mb-3">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                            <i data-lucide="utensils" class="w-4 h-4"></i>
+                                        </span>
+                                        <div>
+                                            <h4 class="text-sm font-semibold text-slate-900">Herb Chicken, Jasmine Rice & Avocado Bowl</h4>
+                                            <p class="text-[11px] text-slate-500">Post-workout • Ready in 15 min</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-sm font-bold text-slate-900 shrink-0">680 <span class="text-[11px] font-medium text-slate-500">kcal</span></span>
+                                </div>
+
+                                <!-- Mini Macro Bars -->
+                                <div class="grid grid-cols-3 gap-3 bg-white rounded-lg p-3 border border-emerald-100/70">
+                                    <div>
+                                        <div class="flex justify-between text-[11px] mb-1">
+                                            <span class="text-slate-500 font-medium">Protein</span>
+                                            <span class="font-semibold text-slate-900">52g</span>
+                                        </div>
+                                        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                            <div class="h-full bg-emerald-500 rounded-full" style="width: 82%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-[11px] mb-1">
+                                            <span class="text-slate-500 font-medium">Carbs</span>
+                                            <span class="font-semibold text-slate-900">74g</span>
+                                        </div>
+                                        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                            <div class="h-full bg-indigo-500 rounded-full" style="width: 70%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-[11px] mb-1">
+                                            <span class="text-slate-500 font-medium">Fats</span>
+                                            <span class="font-semibold text-slate-900">18g</span>
+                                        </div>
+                                        <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                            <div class="h-full bg-amber-500 rounded-full" style="width: 45%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 flex justify-end">
+                                    <button onclick="logMeal(this, 'Herb Chicken & Rice Bowl', 680, 52, 74, 18)" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-all shadow-xs active:scale-95">
+                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                        + Log Meal
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick-Reply Chips -->
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="handleQuickReply('Swap chicken for salmon')" class="px-3 py-1.5 rounded-full bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-xs font-medium text-slate-700 hover:text-emerald-700 transition-all shadow-xs">
+                                🐟 Swap chicken for salmon
+                            </button>
+                            <button onclick="handleQuickReply('Log my morning run')" class="px-3 py-1.5 rounded-full bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-xs font-medium text-slate-700 hover:text-indigo-700 transition-all shadow-xs">
+                                🏃 Log my morning run
+                            </button>
+                            <button onclick="handleQuickReply('How is my protein today?')" class="px-3 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition-all shadow-xs">
+                                📊 How's my protein today?
+                            </button>
+                            <button onclick="handleQuickReply('Generate tomorrow\'s plan')" class="px-3 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition-all shadow-xs">
+                                📅 Generate tomorrow's plan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Typing Indicator (Hidden by default) -->
+                <div id="typingIndicator" class="hidden flex items-start gap-3 animate-fade-in-up">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-slate-900 flex items-center justify-center shrink-0">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-xs flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-slate-400 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-slate-400 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-slate-400 typing-dot"></span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Chat Input Bar (Bottom) -->
+            <div class="bg-white border-t border-slate-200 px-4 sm:px-6 py-3 shrink-0">
+                <div class="max-w-4xl mx-auto">
+                    <div class="flex items-end gap-2 bg-slate-50 border border-slate-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 rounded-2xl p-2 transition-all">
+                        <!-- Photo Scan Meal Button -->
+                        <button onclick="triggerPhotoScan()" title="Scan Meal Photo" class="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors shrink-0">
+                            <i data-lucide="camera" class="w-5 h-5"></i>
+                        </button>
+
+                        <!-- Quick Prompt Template Button -->
+                        <button onclick="insertTemplate()" title="Quick Template" class="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors shrink-0 hidden sm:block">
+                            <i data-lucide="layout-template" class="w-5 h-5"></i>
+                        </button>
+
+                        <!-- Multi-line Textarea -->
+                        <textarea 
+                            id="chatInput" 
+                            rows="1" 
+                            placeholder="Ask Coach Aura about meals, macros, form tweaks, or recovery..." 
+                            class="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 resize-none outline-none py-2 px-1 max-h-32 leading-relaxed"
+                            oninput="autoResize(this)"
+                            onkeydown="handleKeyDown(event)"
+                        ></textarea>
+
+                        <!-- Send Button -->
+                        <button onclick="sendMessage()" class="p-2.5 bg-slate-900 hover:bg-indigo-600 text-white rounded-xl transition-colors shrink-0 shadow-xs active:scale-95">
+                            <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 text-center mt-1.5">
+                        AuraFit AI adapts your daily targets automatically. Consult a physician for persistent pain.
+                    </p>
+                </div>
+            </div>
+        </main>
+
+        <!-- 3. RIGHT CONTEXTUAL PANEL ("Today's Live Snapshot") -->
+        <aside id="rightPanel" class="fixed lg:static inset-y-0 right-0 z-40 w-80 bg-white border-l border-slate-200 flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
+            <!-- Panel Header -->
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/90 backdrop-blur-sm z-10">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900">Today's Snapshot</h3>
+                    <p class="text-[11px] text-slate-500">Live progress • Lean Bulk</p>
+                </div>
+                <button onclick="closeDrawers()" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <!-- Readiness Badge -->
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200/60">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i>
+                        <span class="text-xs font-semibold text-emerald-900">Readiness Score</span>
+                    </div>
+                    <span class="text-xs font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200/70">88% • Optimal</span>
+                </div>
+
+                <!-- Daily Calorie Ring -->
+                <div class="flex flex-col items-center justify-center py-2">
+                    <div class="relative w-40 h-40">
+                        <svg class="w-full h-full" viewBox="0 0 120 120">
+                            <!-- Background Track -->
+                            <circle cx="60" cy="60" r="52" fill="none" stroke="#F1F5F9" stroke-width="10" />
+                            <!-- Progress Ring -->
+                            <circle id="calorieRing" class="ring-progress" cx="60" cy="60" r="52" fill="none" stroke="#10B981" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.72" stroke-dashoffset="163.36" />
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span id="calRemaining" class="text-2xl font-bold text-slate-900 tracking-tight">1,290</span>
+                            <span class="text-[11px] font-medium text-slate-400">kcal left</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 w-full mt-3 pt-3 border-t border-slate-100 text-center">
+                        <div>
+                            <p class="text-[11px] text-slate-400 font-medium">Consumed</p>
+                            <p id="calConsumed" class="text-sm font-bold text-slate-900">1,360</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-400 font-medium">Daily Goal</p>
+                            <p class="text-sm font-bold text-slate-900">2,650</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Macro Progress Bars -->
+                <div class="space-y-3.5 bg-slate-50 rounded-2xl p-4 border border-slate-200/60">
+                    <h4 class="text-xs font-semibold text-slate-900 uppercase tracking-wider">Macros</h4>
+
+                    <!-- Protein -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700">Protein</span>
+                            <span class="text-slate-500"><strong id="protVal" class="text-slate-900">108</strong> / 190g</span>
+                        </div>
+                        <div class="h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                            <div id="protBar" class="h-full bg-emerald-500 rounded-full transition-all duration-700" style="width: 57%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Carbs -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700">Carbs</span>
+                            <span class="text-slate-500"><strong id="carbVal" class="text-slate-900">142</strong> / 310g</span>
+                        </div>
+                        <div class="h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                            <div id="carbBar" class="h-full bg-indigo-500 rounded-full transition-all duration-700" style="width: 46%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Fats -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700">Fats</span>
+                            <span class="text-slate-500"><strong id="fatVal" class="text-slate-900">38</strong> / 72g</span>
+                        </div>
+                        <div class="h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                            <div id="fatBar" class="h-full bg-amber-500 rounded-full transition-all duration-700" style="width: 53%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Water Intake Tracker -->
+                <div class="bg-sky-50/60 border border-sky-100 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="droplets" class="w-4 h-4 text-sky-500"></i>
+                            <h4 class="text-xs font-semibold text-slate-900">Hydration</h4>
+                        </div>
+                        <span class="text-xs font-bold text-sky-700"><span id="waterVal">1.75</span> / 3.0L</span>
+                    </div>
+                    <div class="h-2 bg-sky-100 rounded-full overflow-hidden mb-3">
+                        <div id="waterBar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 58%"></div>
+                    </div>
+                    <button onclick="addWater()" class="w-full py-1.5 px-3 bg-white hover:bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold rounded-lg transition-all shadow-xs active:scale-95">
+                        + 250ml Water
+                    </button>
+                </div>
+
+                <!-- Today's Workout Status -->
+                <div class="bg-slate-900 text-white rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Active Session</span>
+                        <span id="workoutBadge" class="text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 px-2 py-0.5 rounded-full">In Progress</span>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-semibold">Upper Body Hypertrophy</h4>
+                        <p id="workoutSubtitle" class="text-[11px] text-slate-400 mt-0.5">Next: Barbell Overhead Press</p>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">Completion</span>
+                            <span id="workoutPct" class="font-semibold text-white">62%</span>
+                        </div>
+                        <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="workoutBar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: 62%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg transition-all duration-300 toast-exit">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span id="toastMessage">Meal logged successfully!</span>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Daily State Tracker
+        const state = {
+            calories: 1360,
+            calorieGoal: 2650,
+            protein: 108,
+            proteinGoal: 190,
+            carbs: 142,
+            carbsGoal: 310,
+            fats: 38,
+            fatsGoal: 72,
+            waterL: 1.75,
+            waterGoal: 3.0,
+            workoutPct: 62
+        };
+
+        const RING_CIRCUMFERENCE = 326.72;
+
+        // Show Toast Helper
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('toast-exit');
+            toast.classList.add('toast-enter');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('toast-enter');
+                toast.classList.add('toast-exit');
+            }, 3000);
+        }
+
+        // Update Right Snapshot UI
+        function updateSnapshotUI() {
+            const remaining = Math.max(0, state.calorieGoal - state.calories);
+            document.getElementById('calConsumed').textContent = state.calories.toLocaleString();
+            document.getElementById('calRemaining').textContent = remaining.toLocaleString();
+
+            const pct = Math.min(1, state.calories / state.calorieGoal);
+            const offset = RING_CIRCUMFERENCE * (1 - pct);
+            document.getElementById('calorieRing').style.strokeDashoffset = offset;
+
+            document.getElementById('protVal').textContent = state.protein;
+            document.getElementById('protBar').style.width = `${Math.min(100, (state.protein / state.proteinGoal) * 100)}%`;
+
+            document.getElementById('carbVal').textContent = state.carbs;
+            document.getElementById('carbBar').style.width = `${Math.min(100, (state.carbs / state.carbsGoal) * 100)}%`;
+
+            document.getElementById('fatVal').textContent = state.fats;
+            document.getElementById('fatBar').style.width = `${Math.min(100, (state.fats / state.fatsGoal) * 100)}%`;
+
+            document.getElementById('waterVal').textContent = state.waterL.toFixed(2);
+            document.getElementById('waterBar').style.width = `${Math.min(100, (state.waterL / state.waterGoal) * 100)}%`;
+        }
+
+        // Log Meal Action (from inline cards)
+        function logMeal(btn, name, cal, p, c, f) {
+            if (btn.disabled) return;
+            state.calories += cal;
+            state.protein += p;
+            state.carbs += c;
+            state.fats += f;
+            updateSnapshotUI();
+
+            btn.disabled = true;
+            btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700', 'text-white');
+            btn.classList.add('bg-emerald-100', 'text-emerald-800', 'cursor-default');
+            btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> Logged`;
+            lucide.createIcons();
+
+            showToast(`Logged ${name} (+${cal} kcal)`);
+        }
+
+        // Apply Workout Tweak Action
+        function applyWorkoutTweak(btn) {
+            if (btn.disabled) return;
+            btn.disabled = true;
+            btn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'text-white');
+            btn.classList.add('bg-indigo-100', 'text-indigo-800', 'cursor-default');
+            btn.innerHTML = `<i data-lucide="check-check" class="w-3.5 h-3.5"></i> Applied`;
+
+            state.workoutPct = Math.min(100, state.workoutPct + 12);
+            document.getElementById('workoutPct').textContent = `${state.workoutPct}%`;
+            document.getElementById('workoutBar').style.width = `${state.workoutPct}%`;
+            document.getElementById('workoutSubtitle').textContent = 'Next: Neutral-Grip DB Press';
+            lucide.createIcons();
+
+            showToast('Workout updated: Neutral-Grip DB Press');
+        }
+
+        // Add Water Intake
+        function addWater() {
+            state.waterL = Math.min(5.0, state.waterL + 0.25);
+            updateSnapshotUI();
+            showToast('+250ml water added to hydration');
+        }
+
+        // Responsive Drawer Controls
+        function toggleLeftSidebar() {
+            document.getElementById('leftSidebar').classList.toggle('-translate-x-full');
+            document.getElementById('mobileOverlay').classList.toggle('hidden');
+        }
+
+        function toggleRightPanel() {
+            const panel = document.getElementById('rightPanel');
+            if (window.innerWidth < 1024) {
+                panel.classList.toggle('translate-x-full');
+                document.getElementById('mobileOverlay').classList.toggle('hidden');
+            } else {
+                panel.classList.toggle('hidden');
+            }
+        }
+
+        function closeDrawers() {
+            document.getElementById('leftSidebar').classList.add('-translate-x-full');
+            document.getElementById('rightPanel').classList.add('translate-x-full');
+            document.getElementById('mobileOverlay').classList.add('hidden');
+        }
+
+        // Sidebar Mode Switcher
+        function switchMode(btn, label) {
+            document.querySelectorAll('.mode-tab').forEach(el => {
+                el.classList.remove('bg-white', 'text-slate-900', 'shadow-xs', 'font-semibold');
+                el.classList.add('text-slate-500', 'font-medium');
+            });
+            btn.classList.add('bg-white', 'text-slate-900', 'shadow-xs', 'font-semibold');
+            btn.classList.remove('text-slate-500', 'font-medium');
+            showToast(`Switched view to ${label}`);
+        }
+
+        // Auto-resize textarea
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // Scroll chat to bottom
+        function scrollToBottom() {
+            const stream = document.getElementById('chatStream');
+            stream.scrollTop = stream.scrollHeight;
+        }
+
+        // Get current time formatted
+        function getTimeString() {
+            return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+
+        // Append User Message Bubble
+        function appendUserMessage(text) {
+            const stream = document.getElementById('chatStream');
+            const typing = document.getElementById('typingIndicator');
+            const msgHTML = `
+                <div class="flex justify-end animate-fade-in-up">
+                    <div class="max-w-[85%] sm:max-w-[70%] bg-slate-900 text-white px-4 py-3 rounded-2xl rounded-tr-sm shadow-xs">
+                        <p class="text-sm leading-relaxed">${escapeHTML(text)}</p>
+                        <p class="text-[10px] text-slate-400 text-right mt-1.5">${getTimeString()}</p>
+                    </div>
+                </div>
+            `;
+            typing.insertAdjacentHTML('beforebegin', msgHTML);
+            scrollToBottom();
+        }
+
+        // Append AI Response Bubble
+        function appendAIMessage(innerHTML) {
+            const typing = document.getElementById('typingIndicator');
+            const msgHTML = `
+                <div class="flex items-start gap-3 animate-fade-in-up">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-slate-900 flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                    </div>
+                    <div class="flex-1 min-w-0 max-w-[90%] sm:max-w-[82%] space-y-3">
+                        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm p-4 sm:p-5 shadow-xs space-y-3">
+                            ${innerHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+            typing.insertAdjacentHTML('beforebegin', msgHTML);
+            lucide.createIcons();
+            scrollToBottom();
+        }
+
+        // Smart Contextual AI Response Engine
+        function generateAIResponse(query) {
+            const q = query.toLowerCase();
+
+            if (q.includes('salmon') || q.includes('swap')) {
+                return `
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        Swapping chicken for wild-caught salmon is a great move—you’ll get extra omega-3s to help calm shoulder inflammation after today’s pressing work.
+                    </p>
+                    <div class="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5">
+                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                            <div>
+                                <h4 class="text-sm font-semibold text-slate-900">Teriyaki Salmon & Jasmine Rice Bowl</h4>
+                                <p class="text-[11px] text-slate-500">Anti-inflammatory omega-3 swap</p>
+                            </div>
+                            <span class="text-sm font-bold text-slate-900">740 <span class="text-[11px] font-medium text-slate-500">kcal</span></span>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-600 bg-white rounded-lg p-2.5 border border-emerald-100/70 mb-2.5">
+                            <span><strong>P:</strong> 46g</span>
+                            <span><strong>C:</strong> 70g</span>
+                            <span><strong>F:</strong> 28g</span>
+                        </div>
+                        <div class="flex justify-end">
+                            <button onclick="logMeal(this, 'Teriyaki Salmon Bowl', 740, 46, 70, 28)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-all active:scale-95">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Log Meal
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (q.includes('protein')) {
+                const left = Math.max(0, state.proteinGoal - state.protein);
+                return `
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        You’re currently at <strong>${state.protein}g / ${state.proteinGoal}g</strong> of protein for the day—leaving <strong>${left}g remaining</strong>. Logging your post-workout bowl will put you right on pace before dinner.
+                    </p>
+                `;
+            }
+
+            if (q.includes('run')) {
+                return `
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        I’ve noted your morning Zone 2 run (estimated ~320 kcal burned). Since you’re lean bulking, I recommend adding an extra <strong>40–50g of carbs</strong> around dinner to keep glycogen topped off for tomorrow.
+                    </p>
+                `;
+            }
+
+            if (q.includes('tomorrow') || q.includes('plan')) {
+                return `
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        Here’s your preview for <strong>Tomorrow (Lower Body + Core)</strong>:
+                    </p>
+                    <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside bg-slate-50 rounded-xl p-3 border border-slate-200/60">
+                        <li>Back Squat — 4 × 6 @ RPE 8</li>
+                        <li>Romanian Deadlift — 3 × 10</li>
+                        <li>Bulgarian Split Squats — 3 × 12/leg</li>
+                        <li>Hanging Leg Raises — 3 × 15</li>
+                    </ul>
+                `;
+            }
+
+            if (q.includes('photo') || q.includes('scanned')) {
+                return `
+                    <p class="text-sm text-slate-700 leading-relaxed">
+                        I analyzed your meal photo: <strong>Greek Yogurt Parfait with Berries & Granola</strong>.
+                    </p>
+                    <div class="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-900">~380 kcal • 24g P / 48g C / 9g F</p>
+                            <p class="text-[11px] text-slate-500">Confidence: 94%</p>
+                        </div>
+                        <button onclick="logMeal(this, 'Greek Yogurt Parfait', 380, 24, 48, 9)" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-all active:scale-95">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Log
+                        </button>
+                    </div>
+                `;
+            }
+
+            return `
+                <p class="text-sm text-slate-700 leading-relaxed">
+                    Got it! Based on your current lean bulk target (<strong>${state.calorieGoal.toLocaleString()} kcal</strong>) and <strong>88% readiness</strong>, stay consistent with your hydration and prioritize 7.5+ hours of sleep tonight. Want me to adjust any meals or exercises?
+                </p>
+            `;
+        }
+
+        // Send Message Flow
+        function sendMessage(overrideText) {
+            const input = document.getElementById('chatInput');
+            const text = (overrideText !== undefined ? overrideText : input.value).trim();
+            if (!text) return;
+
+            if (overrideText === undefined) {
+                input.value = '';
+                input.style.height = 'auto';
+            }
+
+            appendUserMessage(text);
+
+            const typing = document.getElementById('typingIndicator');
+            typing.classList.remove('hidden');
+            scrollToBottom();
+
+            setTimeout(() => {
+                typing.classList.add('hidden');
+                appendAIMessage(generateAIResponse(text));
+            }, 900);
+        }
+
+        function handleQuickReply(text) {
+            sendMessage(text);
+        }
+
+        function loadSamplePrompt(text) {
+            if (window.innerWidth < 1024) closeDrawers();
+            sendMessage(text);
+        }
+
+        function triggerPhotoScan() {
+            sendMessage('📸 [Scanned meal photo] Can you estimate the macros for this bowl?');
+        }
+
+        function insertTemplate() {
+            const input = document.getElementById('chatInput');
+            input.value = 'I have 30 minutes and dumbbells only—can you adapt today’s workout?';
+            autoResize(input);
+            input.focus();
+        }
+
+        function clearChat() {
+            const stream = document.getElementById('chatStream');
+            const typing = document.getElementById('typingIndicator');
+            stream.innerHTML = '';
+            stream.appendChild(typing);
+            appendAIMessage(`
+                <p class="text-sm text-slate-700 leading-relaxed">
+                    Fresh check-in started! How are you feeling today, and what can I help you optimize—nutrition, macros, or training?
+                </p>
+            `);
+            showToast('Chat cleared');
+        }
+
+        function startNewThread() {
+            if (window.innerWidth < 1024) closeDrawers();
+            clearChat();
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Initial UI sync
+        updateSnapshotUI();
+    </script>
+</body>
+</html>

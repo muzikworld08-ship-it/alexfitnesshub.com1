@@ -91,6 +91,7 @@ export interface SequentialWorkoutPlayerProps<T extends SequentialWorkoutExercis
     difficultyRating?: WorkoutDifficultyRating;
     durationSeconds?: number;
     exercisesCompleted?: number;
+    setLogsByExercise?: Record<string, SetLogEntry[]>;
   }) => void | Promise<void>;
   completeWorkoutLabel?: string;
   isWorkoutCompleted?: boolean;
@@ -336,30 +337,58 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     };
   }, [isPlayerSessionActive]);
 
-  // Persist unfinished progress automatically so leaving/refreshing allows resuming cleanly
+  // Persist unfinished progress automatically so leaving/backgrounding/refreshing resumes right where stopped
   useEffect(() => {
     if (!isPlayerSessionActive || isWorkoutCompleted) return;
-    const hasProgress =
-      completedIndices.length > 0 ||
-      skippedIndices.length > 0 ||
-      playerState.currentIndex > 0 ||
-      sessionElapsedSec >= 10;
-    if (!hasProgress) return;
-    saveUnfinishedWorkoutDraft(draftStorageKey, {
-      workoutKey: effectiveWorkoutKey,
-      programId,
-      dayId,
-      dayNumber,
-      workoutTitle,
-      currentIndex: playerState.currentIndex,
-      completedIndices,
-      skippedIndices,
-      elapsedMs:
+    const persistDraftNow = (force = false) => {
+      const elapsedNow =
         accumulatedMsRef.current +
-        (sessionStartMsRef.current ? Math.max(0, Date.now() - sessionStartMsRef.current) : 0),
-      totalExercises,
-      savedAt: new Date().toISOString(),
-    });
+        (sessionStartMsRef.current ? Math.max(0, Date.now() - sessionStartMsRef.current) : 0);
+      const hasProgress =
+        force ||
+        completedIndices.length > 0 ||
+        skippedIndices.length > 0 ||
+        playerState.currentIndex > 0 ||
+        Object.keys(setLogsByExercise).length > 0 ||
+        elapsedNow >= 1000;
+      if (!hasProgress) return;
+      const currentEx = safeExercises[playerState.currentIndex];
+      const activeGif = currentEx
+        ? String(currentEx.mediaUrl !== undefined ? currentEx.mediaUrl : currentEx.gifUrl || "")
+        : undefined;
+      saveUnfinishedWorkoutDraft(draftStorageKey, {
+        workoutKey: effectiveWorkoutKey,
+        programId,
+        dayId,
+        dayNumber,
+        workoutTitle,
+        currentIndex: playerState.currentIndex,
+        completedIndices,
+        skippedIndices,
+        elapsedMs: elapsedNow,
+        totalExercises,
+        activeGifUrl: activeGif || undefined,
+        setLogsByExercise: Object.keys(setLogsByExercise).length > 0 ? setLogsByExercise : undefined,
+        savedAt: new Date().toISOString(),
+      });
+    };
+
+    persistDraftNow(false);
+
+    const onVisibilityOrHide = () => {
+      if (document.visibilityState === "hidden") {
+        persistDraftNow(true);
+      }
+    };
+    const onPageHide = () => persistDraftNow(true);
+    document.addEventListener("visibilitychange", onVisibilityOrHide);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityOrHide);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onPageHide);
+    };
   }, [
     isPlayerSessionActive,
     isWorkoutCompleted,
@@ -367,6 +396,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     skippedIndices,
     playerState.currentIndex,
     sessionElapsedSec,
+    setLogsByExercise,
     draftStorageKey,
     effectiveWorkoutKey,
     programId,
@@ -374,6 +404,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     dayNumber,
     workoutTitle,
     totalExercises,
+    safeExercises,
   ]);
 
   // Preload next 2 exercise GIF/images early so transitions feel instant
@@ -715,6 +746,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                       difficultyRating: selectedDifficulty,
                       durationSeconds: accurateDurationSec,
                       exercisesCompleted: completedCount,
+                      setLogsByExercise,
                     });
                     clearUnfinishedWorkoutDraft(draftStorageKey);
                     setIsFullscreenFocus(false);
@@ -1465,6 +1497,9 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                   const boundedIdx = Math.min(Math.max(0, pendingResumeDraft.currentIndex), totalExercises - 1);
                   setCompletedIndices(pendingResumeDraft.completedIndices);
                   setSkippedIndices(pendingResumeDraft.skippedIndices);
+                  if (pendingResumeDraft.setLogsByExercise && typeof pendingResumeDraft.setLogsByExercise === "object") {
+                    setSetLogsByExercise(pendingResumeDraft.setLogsByExercise as Record<string, SetLogEntry[]>);
+                  }
                   accumulatedMsRef.current = pendingResumeDraft.elapsedMs;
                   sessionStartMsRef.current = Date.now();
                   setSessionElapsedSec(Math.floor(pendingResumeDraft.elapsedMs / 1000));
