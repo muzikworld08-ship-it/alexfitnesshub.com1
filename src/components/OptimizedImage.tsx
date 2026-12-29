@@ -30,7 +30,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = React.memo(({
   format = "webp",
   resize = "cover",
   srcSetWidths,
-  fallbackSrc = "/images/hero-gym-facility.png",
+  fallbackSrc = "/images/hero-gym-facility.webp",
   fallbackType,
   showSkeleton = true,
   aspectRatio,

@@ -28,6 +28,7 @@ import {
 } from "../data/womenConfidenceProgramData";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
+import { getLocalDateKey } from "../utils/timezone";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import WorkoutCelebrationModal from "./WorkoutCelebrationModal";
 import RestDayCard from "./RestDayCard";
@@ -371,7 +372,7 @@ export default function WomenConfidenceProgram() {
   };
 
   // Compute Today's Date String
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = useMemo(() => getLocalDateKey(Date.now(), user?.timeZone), [user?.timeZone]);
 
   const [scheduleOverridesTick, setScheduleOverridesTick] = useState<number>(0);
 

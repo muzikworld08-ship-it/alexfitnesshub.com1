@@ -43,13 +43,15 @@ import { subscribeScheduleOverrides } from "../../utils/scheduleOverridesStore";
 import { sanitizeFormInstructions, resolveExerciseFormInstructions } from "../../utils/formInstructions";
 import { CloudSyncStatusBadge } from "../CloudSyncStatusBadge";
 import { AdminMemberScheduleManager } from "./AdminMemberScheduleManager";
+import RestDayCard from "../RestDayCard";
 import {
   ActivityType,
   normalizeActivityType,
   saveProgramScheduleSlot,
   VALID_ACTIVITY_TYPES
 } from "../../services/firestoreScheduleSync";
-import { CORE_PROGRAM_CATALOG } from "../../services/universalSchedulingEngine";
+import { CORE_PROGRAM_CATALOG, WEEKDAY_LABELS } from "../../services/universalSchedulingEngine";
+import { WEEKDAY_ORDER } from "../../services/firestoreScheduleSync";
 import {
   ALL_DRILL_LEVELS,
   LEVEL_TITLES,
@@ -3430,11 +3432,33 @@ export default function AdminWorkoutChallengeEngine() {
             </div>
           </div>
 
-          {activeExercises.length === 0 ? (
+          {dayActivityType === "REST" ? (
+            <div className="space-y-4">
+              <RestDayCard
+                programId={selectedProgramId}
+                programName={currentProgramMeta.name}
+                dayNumber={effectiveDayNumber}
+                totalDays={currentProgramMeta.totalDays || undefined}
+                weekdayLabel={WEEKDAY_LABELS[WEEKDAY_ORDER[((effectiveDayNumber - 1) % 7)]]}
+              />
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDayActivityType("WORKOUT");
+                    setCardioState((prev) => ({ ...prev, isCardio: false }));
+                  }}
+                  className="min-h-[42px] px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition shadow-md"
+                >
+                  Turn Into Workout Day (Click Save After)
+                </button>
+              </div>
+            </div>
+          ) : activeExercises.length === 0 ? (
             <div className="space-y-3">
               <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-500/50 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center gap-2.5 text-left">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>No drills assigned for this tier. Athletes at this level will see an empty workout.</span>
+                <span>No drills assigned for this tier. Athletes at this level will see an Unassigned slot.</span>
               </div>
               <div className="text-center py-12 rounded-2xl bg-[#F7F7F7] dark:bg-neutral-950/60 border border-dashed border-[#D4D4D4] dark:border-neutral-800 space-y-3">
                 <Dumbbell className="w-10 h-10 mx-auto text-neutral-400 dark:text-neutral-600" />
@@ -3450,6 +3474,16 @@ export default function AdminWorkoutChallengeEngine() {
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black transition cursor-pointer"
                 >
                   + Add {selectedDifficultyLevel.charAt(0).toUpperCase() + selectedDifficultyLevel.slice(1)} Drill
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDayActivityType("REST");
+                    setCardioState((prev) => ({ ...prev, isCardio: false }));
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition cursor-pointer"
+                >
+                  Mark as Rest Day
                 </button>
                 {selectedDifficultyLevel !== "beginner" && (
                   <button

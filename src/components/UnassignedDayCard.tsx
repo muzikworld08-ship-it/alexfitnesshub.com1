@@ -15,7 +15,7 @@ interface UnassignedDayCardProps {
 export default function UnassignedDayCard({
   programName,
   dayNumber,
-  totalDays = 90,
+  totalDays,
   weekdayLabel,
   dateKey,
   onCustomizeSchedule,
@@ -33,7 +33,7 @@ export default function UnassignedDayCard({
           UNASSIGNED SLOT
         </span>
         <span className="px-3 py-1 rounded-full bg-[#F7F7F7] dark:bg-[#0A0A0A] border border-[#E5E5E5] dark:border-[#303030] text-[#171717] dark:text-neutral-300 text-xs font-mono font-bold">
-          {weekdayLabel ? `${weekdayLabel} • ` : ""}Day {dayNumber} of {totalDays}
+          {weekdayLabel ? `${weekdayLabel} • ` : ""}Day {dayNumber}{totalDays && totalDays > 0 ? ` of ${totalDays}` : ""}
         </span>
         {dateKey && (
           <span className="px-2.5 py-1 rounded-full bg-[#F7F7F7] dark:bg-neutral-900 border border-[#E5E5E5] dark:border-neutral-800 text-[#666666] dark:text-neutral-400 text-[11px] font-mono">

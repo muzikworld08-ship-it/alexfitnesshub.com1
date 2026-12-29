@@ -30,7 +30,7 @@ import {
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { getDeletedExerciseIds, subscribeDeletedExerciseIds } from "../utils/deletedExercisesStore";
 import { getScheduleOverrides, subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
-import { resolveUserTimeZone } from "../utils/timezone";
+import { resolveUserTimeZone, subscribeLocalMidnightRollover } from "../utils/timezone";
 import { subscribeProgramLevelDays, makeLevelDrillCompletionKey } from "../services/challengeLevelStorage";
 
 export interface UseUniversalProgramScheduleOptions {
@@ -81,12 +81,23 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
   const [savingPreferences, setSavingPreferences] = useState<boolean>(false);
   const [verifiedAuthUid, setVerifiedAuthUid] = useState<string | null>(() => getVerifiedFirebaseUid());
   const [levelStorageTick, setLevelStorageTick] = useState<number>(0);
+  const [dateRefreshTick, setDateRefreshTick] = useState<number>(0);
 
   useEffect(() => {
     return subscribeAuthUid((uid) => {
       setVerifiedAuthUid(uid);
     });
   }, []);
+
+  // Refresh schedule automatically when reopening app, changing timezone, or crossing local midnight
+  useEffect(() => {
+    return subscribeLocalMidnightRollover(
+      () => user?.timeZone,
+      () => {
+        setDateRefreshTick((n) => n + 1);
+      }
+    );
+  }, [user?.timeZone]);
 
   useEffect(() => {
     const unsub = subscribeScheduleOverrides((next) => {
@@ -211,20 +222,35 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     [user?.timeZone]
   );
 
+  const currentDateKey = useMemo(
+    () => toLocalDateKey(new Date(), effectiveTimeZone),
+    [effectiveTimeZone, dateRefreshTick]
+  );
+
+  const hasConfiguredSchedule = Boolean(
+    (memberState.enrollment?.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(memberState.enrollment.startDateKey)) ||
+      (Array.isArray(memberState.weeklySchedule?.selectedTrainingDays) &&
+        memberState.weeklySchedule!.selectedTrainingDays.length > 0)
+  );
+
+  // Never shift today forward into the future when enrollment.startDateKey is missing!
+  // Only compute a date offset from a real stored enrollment.startDateKey.
   const resolvedTargetDate = useMemo(() => {
     if (options.targetDate) return options.targetDate;
-    if (typeof options.dayNumber === "number" && Number.isFinite(options.dayNumber) && options.dayNumber >= 1) {
+    if (
+      typeof options.dayNumber === "number" &&
+      Number.isFinite(options.dayNumber) &&
+      options.dayNumber >= 1 &&
+      memberState.enrollment?.startDateKey &&
+      /^\d{4}-\d{2}-\d{2}$/.test(memberState.enrollment.startDateKey)
+    ) {
       const targetDay = Math.floor(options.dayNumber);
-      const baseKey =
-        memberState.enrollment?.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(memberState.enrollment.startDateKey)
-          ? memberState.enrollment.startDateKey
-          : toLocalDateKey(new Date(), effectiveTimeZone);
-      const [y, m, d] = baseKey.split("-").map(Number);
+      const [y, m, d] = memberState.enrollment.startDateKey.split("-").map(Number);
       const shifted = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + (targetDay - 1), 12, 0, 0));
       return toLocalDateKey(shifted, "UTC");
     }
-    return undefined;
-  }, [options.targetDate, options.dayNumber, memberState.enrollment?.startDateKey, effectiveTimeZone]);
+    return currentDateKey;
+  }, [options.targetDate, options.dayNumber, memberState.enrollment?.startDateKey, currentDateKey]);
 
   const resolvedSchedule: ResolvedDailySchedule = useMemo(() => {
     return resolveDailySchedule({
@@ -256,7 +282,8 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     memberState.enrollment,
     deletedExerciseIds,
     options.allowFallbackDynamicExercises,
-    levelStorageTick
+    levelStorageTick,
+    dateRefreshTick
   ]);
 
   const todayRoutineDoc: MemberDailyRoutineDoc | null = useMemo(() => {
@@ -449,6 +476,9 @@ export function useUniversalProgramSchedule(options: UseUniversalProgramSchedule
     completedExerciseIdSet,
     scheduleLoading,
     savingPreferences,
+    hasConfiguredSchedule,
+    currentDateKey,
+    effectiveTotalDays: resolvedSchedule.totalDays,
     saveWeeklySchedulePreferences,
     recordCompletedDay,
     recordCompletedExercise

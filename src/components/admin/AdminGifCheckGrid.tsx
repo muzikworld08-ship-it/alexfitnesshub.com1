@@ -14,6 +14,8 @@ import {
   FORM_INSTRUCTIONS_MAX_LENGTH,
 } from "../../utils/formInstructions";
 
+import { resolveConvertedExerciseMedia } from "../../utils/convertedMedia";
+
 export interface GifCheckExercise {
   id: string;
   name: string;
@@ -51,7 +53,7 @@ export default function AdminGifCheckGrid({
 }: AdminGifCheckGridProps) {
   const [statusMap, setStatusMap] = useState<Record<string, TileStatus>>({});
   const [filterMode, setFilterMode] = useState<"all" | "broken" | "missing" | "ok">("all");
-  const [visibleCount, setVisibleCount] = useState(60);
+  const [visibleCount, setVisibleCount] = useState(24);
   const [editingExercise, setEditingExercise] = useState<GifCheckExercise | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftUrl, setDraftUrl] = useState("");
@@ -199,6 +201,8 @@ export default function AdminGifCheckGrid({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {visible.map((ex) => {
             const url = getEffectiveUrl(ex);
+            const converted = resolveConvertedExerciseMedia(url);
+            const previewUrl = converted?.posterUrl || url;
             const status = getTileStatus(ex);
             const isUploading = uploadingId === ex.id;
 
@@ -214,13 +218,14 @@ export default function AdminGifCheckGrid({
                 }`}
               >
                 <div className="relative aspect-square bg-white dark:bg-[#0D0D11] flex items-center justify-center overflow-hidden">
-                  {url ? (
-                    isVideoUrl(url) ? (
+                  {previewUrl ? (
+                    !converted && isVideoUrl(previewUrl) ? (
                       <video
-                        src={url}
+                        src={previewUrl}
                         muted
                         loop
                         playsInline
+                        preload="none"
                         onLoadedData={() =>
                           setStatusMap((prev) =>
                             prev[ex.id] === "ok" ? prev : { ...prev, [ex.id]: "ok" }
@@ -235,9 +240,10 @@ export default function AdminGifCheckGrid({
                       />
                     ) : (
                       <img
-                        src={url}
+                        src={previewUrl}
                         alt={ex.name}
                         loading="lazy"
+                        decoding="async"
                         onLoad={() =>
                           setStatusMap((prev) =>
                             prev[ex.id] === "ok" ? prev : { ...prev, [ex.id]: "ok" }

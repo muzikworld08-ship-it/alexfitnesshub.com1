@@ -282,16 +282,8 @@ function FitnessAppContent() {
     enabled: currentView !== "admin",
     onRefresh: () => {
       window.dispatchEvent(new CustomEvent("afh:pull-refresh", { detail: { view: currentView } }));
-      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
     },
   });
-
-  // Warm critical media cache after initial 2s boot window
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
-    }
-  }, []);
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 

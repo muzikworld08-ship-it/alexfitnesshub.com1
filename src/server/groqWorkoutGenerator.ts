@@ -13,6 +13,8 @@ export interface VerifiedExerciseCandidate {
   category: string;
   instructions?: string;
   gifUrl?: string;
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
   audience?: string;
   locations?: string[];
   levels?: string[];
@@ -31,6 +33,8 @@ export interface GeneratedWorkoutDrill {
   note: string;
   instructions: string;
   gifUrl?: string;
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
 }
 
 export interface GeneratedWorkoutDay {
@@ -182,6 +186,19 @@ function buildVerifiedAllowlist(req: GroqWorkoutRequest): Map<string, VerifiedEx
     }
 
     if (!allowed.has(id)) {
+      const sanitizeUrl = (u: unknown) =>
+        typeof u === "string" && (/^https?:\/\//i.test(u.trim()) || u.trim().startsWith("/assets/") || u.trim().startsWith("/api/cdn-image"))
+          ? u.trim()
+          : undefined;
+      const maleGif = sanitizeUrl(raw?.maleGifUrl);
+      const femaleGif = sanitizeUrl(raw?.femaleGifUrl);
+      const defaultGif = sanitizeUrl(raw?.gifUrl);
+      const selectedGif =
+        (reqAudience === "female" || reqAudience === "women" || reqAudience === "woman") && femaleGif
+          ? femaleGif
+          : (reqAudience === "male" || reqAudience === "men" || reqAudience === "man") && maleGif
+          ? maleGif
+          : defaultGif || maleGif || femaleGif;
       allowed.set(id, {
         id,
         name: name.slice(0, 120),
@@ -189,9 +206,9 @@ function buildVerifiedAllowlist(req: GroqWorkoutRequest): Map<string, VerifiedEx
         muscleGroup: String(raw?.muscleGroup || raw?.category || "Full Body").trim().slice(0, 80),
         category: String(raw?.category || "Strength").trim().slice(0, 80),
         instructions: String(raw?.instructions || "").trim().slice(0, 600),
-        gifUrl: typeof raw?.gifUrl === "string" && /^https?:\/\//i.test(raw.gifUrl.trim())
-          ? raw.gifUrl.trim()
-          : undefined,
+        gifUrl: selectedGif,
+        ...(maleGif ? { maleGifUrl: maleGif } : {}),
+        ...(femaleGif ? { femaleGifUrl: femaleGif } : {}),
         audience: itemAudience,
         locations: locs,
         levels,
@@ -253,6 +270,8 @@ function sanitizeParsedDays(params: {
           note,
           instructions: verified.instructions || note || "Perform with controlled form and steady breathing.",
           ...(verified.gifUrl ? { gifUrl: verified.gifUrl } : {}),
+          ...(verified.maleGifUrl ? { maleGifUrl: verified.maleGifUrl } : {}),
+          ...(verified.femaleGifUrl ? { femaleGifUrl: verified.femaleGifUrl } : {}),
         });
       }
     }

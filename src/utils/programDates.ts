@@ -33,11 +33,16 @@ export function getProgramDayDateInfo(
   preferredTimeZone?: string | null
 ): ProgramDayDateInfo | null {
   if (!enrolledAt || !Number.isFinite(dayNumber) || dayNumber < 1) return null;
-  const startRaw = new Date(enrolledAt);
-  if (Number.isNaN(startRaw.getTime())) return null;
 
   const tz = resolveUserTimeZone(preferredTimeZone);
-  const startKey = getLocalDateKey(startRaw, tz);
+  let startKey: string;
+  if (typeof enrolledAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(enrolledAt.trim())) {
+    startKey = enrolledAt.trim();
+  } else {
+    const startRaw = new Date(enrolledAt);
+    if (Number.isNaN(startRaw.getTime())) return null;
+    startKey = getLocalDateKey(startRaw, tz);
+  }
   const startCal = parseDateKeyToCalendarDate(startKey);
   if (!startCal) return null;
 
@@ -94,11 +99,16 @@ export function calculateCurrentChallengeDay(
   totalDays?: number
 ): number {
   if (!enrolledAt) return 1;
-  const startRaw = new Date(enrolledAt);
-  if (Number.isNaN(startRaw.getTime())) return 1;
 
   const tz = resolveUserTimeZone(preferredTimeZone);
-  const startKey = getLocalDateKey(startRaw, tz);
+  let startKey: string;
+  if (typeof enrolledAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(enrolledAt.trim())) {
+    startKey = enrolledAt.trim();
+  } else {
+    const startRaw = new Date(enrolledAt);
+    if (Number.isNaN(startRaw.getTime())) return 1;
+    startKey = getLocalDateKey(startRaw, tz);
+  }
   const todayKey = getLocalDateKey(nowMs, tz);
 
   if (todayKey < startKey) return 1;

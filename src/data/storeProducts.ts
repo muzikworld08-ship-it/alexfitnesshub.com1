@@ -442,10 +442,10 @@ export const INITIAL_STORE_PRODUCTS: Product[] = [
     category: "ALEXFITNESSHUB Collections",
     price: 12500,
     originalPrice: 15000,
-    frontImage: "/assets/store/cap-kit.jpg",
-    backImage: "/assets/store/cap-kit.jpg",
+    frontImage: "/images/get-started-store-icon.jpg",
+    backImage: "/images/get-started-store-icon.jpg",
     images: [
-      "/assets/store/cap-kit.jpg"
+      "/images/get-started-store-icon.jpg"
     ],
     sizes: ["Adjustable Snapback"],
     colors: [

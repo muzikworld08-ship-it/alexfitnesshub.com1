@@ -93,8 +93,8 @@ export default function CardioDashboardCharts({
     if (period === "week") {
       for (let i = bucketCount - 1; i >= 0; i--) {
         const d = new Date(now.getTime() - i * 86400000);
-        const key = d.toISOString().slice(0, 10);
-        const dayActs = filteredActivities.filter((a) => a.date.slice(0, 10) === key);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const dayActs = filteredActivities.filter((a) => String(a.date || "").slice(0, 10) === key);
         buckets.push({
           label: d.toLocaleDateString(undefined, { weekday: "short" }),
           km: Number(dayActs.reduce((s, a) => s + a.distanceKm, 0).toFixed(2)),

@@ -369,7 +369,7 @@ export default function WorkoutVideos() {
         title="Workout Videos Library"
         subtitle="VOD Studio"
         description="Search, discover, and play along with premium fitness videos from world-leading coaches directly inside our application. Filters and bookmark lists save instantly to your personal cloud profile."
-        imageUrl="/images/hero-gym-facility.png"
+        imageUrl="/images/hero-gym-facility.webp"
         category="VIDEO TUTORIALS"
       />
 

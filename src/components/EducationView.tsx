@@ -39,7 +39,7 @@ const workoutCategories = [
     title: "Bicep Peak Triggers",
     desc: "Engage peak brachialis fibers under supreme tension with seated dumbbell curls.",
     exercises: "24 Drills",
-    image: "/images/hero-gym-facility.png",
+    image: "/images/hero-gym-facility.webp",
     tag: "Hypertrophy",
   },
   {
@@ -47,7 +47,7 @@ const workoutCategories = [
     title: "Tricep Horseshoe",
     desc: "Isolate lateral push heads utilizing heavy overhead rope extensions.",
     exercises: "28 Drills",
-    image: "/images/hero-athlete-shred.png",
+    image: "/images/hero-athlete-shred.webp",
     tag: "Push Power",
   },
   {
@@ -71,7 +71,7 @@ const workoutCategories = [
     title: "Abdominal Shred",
     desc: "Slam abdominal walls utilizing leg raises and controlled core compression.",
     exercises: "22 Drills",
-    image: "/images/belly-fat-shred-hero.png",
+    image: "/images/belly-fat-shred-hero.webp",
     tag: "Core Core",
   }
 ];
@@ -81,7 +81,7 @@ const FEATURED_SHOWCASE_PROGRAMS = [
     id: "immortal-90",
     title: "90 Days Immortal Challenge",
     tagline: "Train Harder. Live Stronger.",
-    image: "/images/cards/immortal-90.jpg",
+    image: "/assets/programs/immortal-90-day.jpg",
     badge: "90-DAY FLAGSHIP",
     targetView: "immortal-90",
   },
@@ -89,7 +89,7 @@ const FEATURED_SHOWCASE_PROGRAMS = [
     id: "home-workout-challenge",
     title: "180 Days Home Workout",
     tagline: "Get Fit Anywhere. No Gym Needed.",
-    image: "/images/cards/home-workout.jpg",
+    image: "/assets/programs/home-workout-180-day.jpg",
     badge: "MEN & WOMEN",
     targetView: "home-workout-challenge",
   },
@@ -97,7 +97,7 @@ const FEATURED_SHOWCASE_PROGRAMS = [
     id: "belly-fat-shred",
     title: "5 Months Belly Fat Shred",
     tagline: "Lose Fat. Reveal Your Core.",
-    image: "/images/cards/belly-fat-shred.jpg",
+    image: "/assets/programs/belly-fat-shred.jpg",
     badge: "5-MONTH MELT",
     targetView: "belly-fat-shred",
   },
@@ -105,7 +105,7 @@ const FEATURED_SHOWCASE_PROGRAMS = [
     id: "posture-vitality",
     title: "Posture Correction",
     tagline: "Stand Tall. Move Better.",
-    image: "/images/cards/posture-correction.jpg",
+    image: "/images/lifestyle-academy-stretch.webp",
     badge: "MOBILITY & SPINE",
     targetView: "posture-vitality",
   },
@@ -318,21 +318,21 @@ const HERO_SLIDES = [
     wordOne: "FORGE",
     wordTwo: "ATHLETICISM",
     desc: "Experience world-class body sculpting. Unified by certified clinical kinesiologists, interactive progress logs, and advanced multi-modal Gemini AI coaching. Track actual metric goals with absolute precision.",
-    imageUrl: "/images/hero-athlete-shred.png"
+    imageUrl: "/images/hero-athlete-shred.webp"
   },
   {
     eyebrow: "NUTRITIONAL METRICS",
     wordOne: "SHRED",
     wordTwo: "PLATEAUS",
     desc: "Calibrate localized macronutrient diet plans tailored precisely for high protein staples, tracking absolute body weight goals daily with the assistance of interactive progress reports.",
-    imageUrl: "/images/nutrition-meal-calibrator.png"
+    imageUrl: "/images/nutrition-meal-calibrator.webp"
   },
   {
     eyebrow: "AI POWERED SOLUTIONS",
     wordOne: "COMMAND",
     wordTwo: "INTELLIGENCE",
     desc: "Unlock server-side Gemini intelligence models to consult your lifting technique, optimize water ratios, and design recovery splits tailored for performance athletes.",
-    imageUrl: "/images/alex-fitness-coach.png"
+    imageUrl: "/images/alex-fitness-coach.webp"
   }
 ];
 
@@ -735,7 +735,7 @@ export default function EducationView({ setView }: EducationViewProps) {
               <div>
                 <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black shadow-inner border border-[#E5E5E5] dark:border-white/10">
                   <OptimizedImage
-                    src="/images/hero-athlete-shred.png"
+                    src="/images/hero-athlete-shred.webp"
                     alt="AlexFitnessHub HD Training Stream"
                     aspectRatio="16/9"
                     className="w-full h-full object-cover opacity-100"
@@ -871,7 +871,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             >
               <div className="h-44 w-full overflow-hidden relative bg-[#F7F7F7] dark:bg-[#101014] border-b border-[#E5E5E5] dark:border-white/10">
                 <OptimizedImage
-                  src="/images/hero-gym-facility.png"
+                  src="/images/hero-gym-facility.webp"
                   alt="Elite Exercise Library"
                   aspectRatio="16/9"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
@@ -901,7 +901,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             >
               <div className="h-44 w-full overflow-hidden relative bg-[#F7F7F7] dark:bg-[#101014] border-b border-[#E5E5E5] dark:border-white/10">
                 <OptimizedImage
-                  src="/images/nutrition-meal-calibrator.png"
+                  src="/images/nutrition-meal-calibrator.webp"
                   alt="Macro & Meal Planner"
                   aspectRatio="16/9"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
@@ -931,7 +931,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             >
               <div className="h-44 w-full overflow-hidden relative bg-[#F7F7F7] dark:bg-[#101014] border-b border-[#E5E5E5] dark:border-white/10">
                 <OptimizedImage
-                  src="/images/belly-fat-shred-hero.png"
+                  src="/images/belly-fat-shred-hero.webp"
                   alt="Form Technique Videos"
                   aspectRatio="16/9"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
@@ -961,7 +961,7 @@ export default function EducationView({ setView }: EducationViewProps) {
             >
               <div className="h-44 w-full overflow-hidden relative bg-[#F7F7F7] dark:bg-[#101014] border-b border-[#E5E5E5] dark:border-white/10">
                 <OptimizedImage
-                  src="/images/alex-fitness-coach.png"
+                  src="/images/alex-fitness-coach.webp"
                   alt="AI Coach Consultation"
                   aspectRatio="16/9"
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"

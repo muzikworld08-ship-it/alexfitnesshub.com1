@@ -1,4 +1,4 @@
-import { Exercise } from "../data/exercises";
+import { Exercise, resolveGenderExerciseMedia } from "../data/exercises";
 import { getWorkoutForProgramAndDay, resolveProgramOverridesObject } from "../data/challengeEngineDatabase";
 import { ChallengeExerciseItem } from "../types/challengeEngine";
 import { buildDynamicDayPlan, PROGRAM_SPLIT_DEFINITIONS } from "../utils/dynamicWorkoutEngine";
@@ -249,8 +249,8 @@ export function resolveProgramDayForDate(params: {
   const enrollmentDateKey = toLocalDateKey(params.enrollmentDate, tz);
   const targetDateKey = toLocalDateKey(params.targetDate || new Date(), tz);
   const elapsed = Math.max(0, daysBetweenLocalDates(enrollmentDateKey, targetDateKey));
-  const maxDays = Math.max(7, Number(params.totalDays) || 180);
-  const dayNumber = Math.min(maxDays, elapsed + 1);
+  const rawMaxDays = Number(params.totalDays);
+  const dayNumber = rawMaxDays > 0 ? Math.min(Math.max(1, rawMaxDays), elapsed + 1) : elapsed + 1;
   const weekNumber = Math.floor((dayNumber - 1) / 7) + 1;
   const weekday = getWeekdayInfoForDate(targetDateKey, tz);
   const cycleDay = weekday.weekdayIndex;
@@ -281,6 +281,8 @@ export interface ResolvedDailySchedule {
   programId: string;
   dateKey: string;
   dayNumber: number;
+  totalDays: number;
+  hasEnrollmentStartDate: boolean;
   weekNumber: number;
   cycleDay: number;
   weekdayKey: WeekdayKey;
@@ -308,9 +310,11 @@ function normalizeExercisesList(
   rawList: any[],
   programId: string,
   dayNumber: number,
-  deletedExerciseIds?: Set<string>
+  deletedExerciseIds?: Set<string>,
+  track?: string
 ): ChallengeExerciseItem[] {
   if (!Array.isArray(rawList)) return [];
+  const genderHint = track === "women" || track === "female" ? "female" : track === "men" || track === "male" ? "male" : "";
   return rawList
     .filter((item) => {
       if (!item || typeof item !== "object") return false;
@@ -320,7 +324,8 @@ function normalizeExercisesList(
     })
     .map((item, idx) => {
       const name = String(item.exerciseName || item.name || `Exercise ${idx + 1}`).trim();
-      const mediaUrl = item.customMediaUrl || item.gifUrl || item.imageUrl || "";
+      const resolvedMedia = resolveGenderExerciseMedia(item, genderHint);
+      const mediaUrl = resolvedMedia.url || item.customMediaUrl || item.gifUrl || item.imageUrl || "";
       return {
         ...item,
         id: String(item.id || item.exerciseId || `${programId}_d${dayNumber}_ex_${idx}`),
@@ -404,18 +409,19 @@ function inferActivityFromSlot(slot: any, fallbackSplit: any): ActivityType {
 
 function computeNextTrainingDay(params: {
   startDateKey: string;
+  timeZone?: string;
   memberWeeklySchedule?: MemberWeeklyScheduleDoc | null;
   programSlots?: Record<string, ProgramScheduleSlotDoc>;
   legacyProgOverrides?: Record<string, any>;
   splitKey: string;
   track?: string;
 }): { dateKey: string | null; weekdayLabel: string | null } {
-  const { startDateKey, memberWeeklySchedule, programSlots, legacyProgOverrides, splitKey, track } = params;
+  const { startDateKey, timeZone, memberWeeklySchedule, programSlots, legacyProgOverrides, splitKey, track } = params;
   const splitResolver = PROGRAM_SPLIT_DEFINITIONS[splitKey] || PROGRAM_SPLIT_DEFINITIONS.immortal_90;
 
   for (let offset = 1; offset <= 7; offset++) {
     const candidateDateKey = addDaysToDateKey(startDateKey, offset);
-    const wd = getWeekdayInfoForDate(candidateDateKey);
+    const wd = getWeekdayInfoForDate(candidateDateKey, timeZone);
     const dateOverride = memberWeeklySchedule?.dateOverrides?.[candidateDateKey];
     if (dateOverride) {
       const act = normalizeActivityType(dateOverride.activityType);
@@ -490,34 +496,41 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
       : canonicalProgramId;
 
   const catalogEntry = CORE_PROGRAM_CATALOG.find((p) => p.id === canonicalProgramId);
-  const totalDays = params.enrollment?.totalDays || catalogEntry?.totalDays || 90;
+  const totalDays = Number(params.enrollment?.totalDays) > 0
+    ? Number(params.enrollment?.totalDays)
+    : Number(catalogEntry?.totalDays) > 0
+    ? Number(catalogEntry?.totalDays)
+    : 0;
+  const hasEnrollmentStartDate = Boolean(
+    params.enrollment?.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(params.enrollment.startDateKey.trim())
+  );
 
   let dayNumber = Math.max(1, Number(params.dayNumber) || 1);
   let dateKey = toLocalDateKey(params.targetDate || new Date(), tz);
   let weekNumber = Math.floor((dayNumber - 1) / 7) + 1;
   let weekdayInfo = getWeekdayInfoForDate(dateKey, tz);
 
-  if (params.enrollment?.startDateKey && params.dayNumber === undefined) {
+  if (hasEnrollmentStartDate && params.dayNumber === undefined) {
     const progDate = resolveProgramDayForDate({
-      enrollmentDate: params.enrollment.startDateKey,
+      enrollmentDate: params.enrollment!.startDateKey!,
       targetDate: params.targetDate || new Date(),
       timeZone: tz,
-      totalDays
+      totalDays: totalDays > 0 ? totalDays : undefined
     });
     dayNumber = progDate.dayNumber;
     dateKey = progDate.targetDateKey;
     weekNumber = progDate.weekNumber;
     weekdayInfo = getWeekdayInfoForDate(dateKey, tz);
-  } else if (params.targetDate === undefined && params.enrollment?.startDateKey) {
-    dateKey = addDaysToDateKey(params.enrollment.startDateKey, dayNumber - 1);
+  } else if (params.targetDate === undefined && hasEnrollmentStartDate) {
+    dateKey = addDaysToDateKey(params.enrollment!.startDateKey!, dayNumber - 1);
     weekdayInfo = getWeekdayInfoForDate(dateKey, tz);
   }
 
-  // If dayNumber was explicitly provided (e.g. Day 1..90 browser) AND no targetDate was passed without enrollment,
-  // map cycleDay consistently: Monday=1..Sunday=7 when anchored cleanly.
-  const cycleDay = params.dayNumber !== undefined && !params.targetDate && !params.enrollment?.startDateKey
-    ? ((dayNumber - 1) % 7) + 1
-    : weekdayInfo.weekdayIndex;
+  // Always map cycleDay to the real local calendar weekday when a real date or enrollment exists.
+  const cycleDay =
+    params.dayNumber !== undefined && !params.targetDate && !hasEnrollmentStartDate
+      ? ((dayNumber - 1) % 7) + 1
+      : weekdayInfo.weekdayIndex;
   const effectiveWeekdayKey = WEEKDAY_ORDER[cycleDay - 1];
   const effectiveWeekdayLabel = WEEKDAY_LABELS[effectiveWeekdayKey];
 
@@ -614,6 +627,7 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
 
   const nextTraining = computeNextTrainingDay({
     startDateKey: dateKey,
+    timeZone: tz,
     memberWeeklySchedule: memberSched,
     programSlots: params.programSlots,
     legacyProgOverrides,
@@ -631,6 +645,8 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
       programId: canonicalProgramId,
       dateKey,
       dayNumber,
+      totalDays,
+      hasEnrollmentStartDate,
       weekNumber,
       cycleDay,
       weekdayKey: effectiveWeekdayKey,
@@ -662,6 +678,8 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
       programId: canonicalProgramId,
       dateKey,
       dayNumber,
+      totalDays,
+      hasEnrollmentStartDate,
       weekNumber,
       cycleDay,
       weekdayKey: effectiveWeekdayKey,
@@ -720,6 +738,8 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
       programId: canonicalProgramId,
       dateKey,
       dayNumber,
+      totalDays,
+      hasEnrollmentStartDate,
       weekNumber,
       cycleDay,
       weekdayKey: effectiveWeekdayKey,
@@ -780,34 +800,45 @@ export function resolveDailySchedule(params: ResolveDailyScheduleParams): Resolv
     rawExercises,
     canonicalProgramId,
     dayNumber,
-    deletedSet
+    deletedSet,
+    track
   );
+
+  // Strict 3-state rule: a WORKOUT day with zero assigned exercises is UNASSIGNED (never fake data)
+  const isWorkoutUnassigned = resolvedActivityType === "WORKOUT" && normalizedExercises.length === 0;
 
   return {
     programId: canonicalProgramId,
     dateKey,
     dayNumber,
+    totalDays,
+    hasEnrollmentStartDate,
     weekNumber,
     cycleDay,
     weekdayKey: effectiveWeekdayKey,
     weekdayLabel: effectiveWeekdayLabel,
-    activityType: resolvedActivityType,
-    title: customTitle || fallbackSplit.categoryTitle,
-    category: activeAdminSlot?.category || fallbackSplit.categoryTitle,
-    targetMuscles:
-      Array.isArray(activeAdminSlot?.targetMuscles) && activeAdminSlot.targetMuscles.length > 0
-        ? activeAdminSlot.targetMuscles
-        : fallbackSplit.targetMuscles,
+    activityType: isWorkoutUnassigned ? "UNASSIGNED" : resolvedActivityType,
+    title: isWorkoutUnassigned
+      ? `${effectiveWeekdayLabel}: No Workout Assigned`
+      : customTitle || fallbackSplit.categoryTitle,
+    category: isWorkoutUnassigned
+      ? "Unassigned"
+      : activeAdminSlot?.category || fallbackSplit.categoryTitle,
+    targetMuscles: isWorkoutUnassigned
+      ? []
+      : Array.isArray(activeAdminSlot?.targetMuscles) && activeAdminSlot.targetMuscles.length > 0
+      ? activeAdminSlot.targetMuscles
+      : fallbackSplit.targetMuscles,
     isRestDay: false,
     isCardioOnly: false,
-    isUnassigned: false,
+    isUnassigned: isWorkoutUnassigned,
     isCombined: resolvedActivityType === "COMBINED",
     isMemberCustomized,
     exercises: normalizedExercises,
     workoutExercises: normalizedExercises,
     cardioPlan,
-    restNotes: customNote || "",
-    notes: customNote || "",
+    restNotes: customNote || (isWorkoutUnassigned ? "No workout has been assigned to this training day yet." : ""),
+    notes: customNote || (isWorkoutUnassigned ? "No workout has been assigned to this training day yet." : ""),
     nextTrainingDateKey: nextTraining.dateKey,
     nextTrainingWeekdayLabel: nextTraining.weekdayLabel,
     source

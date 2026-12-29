@@ -5,6 +5,7 @@ import {
   type OnboardingFitnessLevel,
 } from "../onboardingConfig";
 import { computeAgeFromDob } from "../../../utils/nutritionTargets";
+import { getLocalDateKey } from "../../../utils/timezone";
 
 function computeExactAge(dob?: string): number | null {
   if (!dob || !dob.trim()) return null;
@@ -73,7 +74,7 @@ export function StepIdentityDob({
             id="onboarding-dob-input"
             type="date"
             autoComplete="bday"
-            max={new Date().toISOString().split("T")[0]}
+            max={getLocalDateKey(Date.now())}
             value={dateOfBirth || ""}
             onChange={(e) => {
               const raw = e.target.value;

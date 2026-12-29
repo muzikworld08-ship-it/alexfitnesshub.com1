@@ -10,7 +10,7 @@ export interface ProgramTodayStageProps {
   programId: string;
   programName: string;
   dayNumber: number;
-  totalDays: number;
+  totalDays?: number;
   weekdayLabel?: string;
   dateKey?: string;
   exerciseCount: number;
@@ -42,8 +42,8 @@ export interface ProgramTodayStageProps {
   /** Customizer callback when unassigned */
   onCustomizeSchedule?: () => void;
   /** Next training day metadata for rest/unassigned cards */
-  nextTrainingWeekdayLabel?: string;
-  nextTrainingDateKey?: string;
+  nextTrainingWeekdayLabel?: string | null;
+  nextTrainingDateKey?: string | null;
   /** Concise custom AI coach copy */
   coachDescription?: string;
   /** Optional compact override button label */

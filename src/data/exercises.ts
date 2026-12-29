@@ -25,6 +25,10 @@ export interface Exercise {
   regressionVariations?: string[];
   musclesWorked?: string[];
   gifUrl: string; // HD professional fitness loop / video url
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
+  maleMediaType?: "image" | "video";
+  femaleMediaType?: "image" | "video";
   customMediaType?: "image" | "video";
   customMediaUrl?: string;
   description?: string;
@@ -77,6 +81,47 @@ export interface Exercise {
 }
 
 import { resolveAuthenticExercise } from "./authoritativeExerciseMap";
+
+export function resolveGenderExerciseMedia(
+  exercise: {
+    maleGifUrl?: string;
+    femaleGifUrl?: string;
+    maleMediaType?: "image" | "video";
+    femaleMediaType?: "image" | "video";
+    customMediaUrl?: string;
+    gifUrl?: string;
+    imageUrl?: string;
+    customMediaType?: "image" | "video";
+  } | null | undefined,
+  gender?: string | null
+): { url: string; mediaType: "image" | "video"; variant: "male" | "female" | "default" } {
+  if (!exercise) return { url: "", mediaType: "image", variant: "default" };
+  const norm = String(gender || "").trim().toLowerCase();
+  const maleUrl = String(exercise.maleGifUrl || "").trim();
+  const femaleUrl = String(exercise.femaleGifUrl || "").trim();
+  const fallbackUrl = String(exercise.customMediaUrl || exercise.gifUrl || exercise.imageUrl || "").trim();
+  const fallbackType: "image" | "video" = exercise.customMediaType === "video" ? "video" : "image";
+
+  if ((norm === "female" || norm === "woman" || norm === "women") && femaleUrl) {
+    return {
+      url: femaleUrl,
+      mediaType: exercise.femaleMediaType === "video" ? "video" : fallbackType,
+      variant: "female"
+    };
+  }
+  if ((norm === "male" || norm === "man" || norm === "men") && maleUrl) {
+    return {
+      url: maleUrl,
+      mediaType: exercise.maleMediaType === "video" ? "video" : fallbackType,
+      variant: "male"
+    };
+  }
+  return {
+    url: fallbackUrl || maleUrl || femaleUrl,
+    mediaType: fallbackType,
+    variant: "default"
+  };
+}
 
 export function getExerciseGifUrl(name: string = "", category: string = "", _usedGifs?: Set<string>): string {
   if (!name) return "";

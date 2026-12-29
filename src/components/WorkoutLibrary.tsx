@@ -36,6 +36,7 @@ import {
 } from "../utils/formInstructions";
 import { GymPageBackdrop } from "./GymBackgroundStage";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
+import { useDataSaver } from "../utils/dataSaver";
 
 // O(min(n,m))-space Levenshtein helper with O(1) length-diff fast reject for <= 1 typo matching
 function isWithinOneEdit(s1: string, s2: string): boolean {
@@ -69,19 +70,19 @@ function isWithinOneEdit(s1: string, s2: string): boolean {
 const BODY_PARTS_DETAILS = [
   { name: "Chest", desc: "Build thick pectoralis major/minor fibers and front deltoid symmetry", img: "/assets/programs/immortal-90-day.jpg" },
   { name: "Back", desc: "Sculpt deep latissimus dorsi, rhomboids, and lower columns", img: "/assets/programs/hybrid-warrior-180.jpg" },
-  { name: "Shoulders", desc: "Construct capped lateral delts, anterior, and rear caps", img: "/images/hero-gym-facility.png" },
+  { name: "Shoulders", desc: "Construct capped lateral delts, anterior, and rear caps", img: "/images/hero-gym-facility.webp" },
   { name: "Biceps", desc: "Build peak biceps brachii and brachialis thickness", img: "/assets/programs/immortal-90-day.jpg" },
-  { name: "Triceps", desc: "Sculpt the horseshoe lateral, long, and medial heads", img: "/images/hero-athlete-shred.png" },
+  { name: "Triceps", desc: "Sculpt the horseshoe lateral, long, and medial heads", img: "/images/hero-athlete-shred.webp" },
   { name: "Forearms", desc: "Improve brachioradialis thickness and grip leverage", img: "/assets/programs/hybrid-warrior-180.jpg" },
-  { name: "Abs", desc: "Carve high-definition rectus abdominis pillars", img: "/images/belly-fat-shred-hero.png" },
+  { name: "Abs", desc: "Carve high-definition rectus abdominis pillars", img: "/images/belly-fat-shred-hero.webp" },
   { name: "Obliques", desc: "Build strong rotators and transverse ab margins", img: "/assets/programs/belly-fat-shred.jpg" },
-  { name: "Lower Back", desc: "Strengthen erector spinae and hip extension base", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Lower Back", desc: "Strengthen erector spinae and hip extension base", img: "/images/lifestyle-academy-stretch.webp" },
   { name: "Glutes", desc: "Maximize gluteus maximus, medius and power torque", img: "/assets/programs/women-confidence.jpg" },
   { name: "Quadriceps", desc: "Build powerful tear-drop quads and rectus femoris", img: "/assets/programs/women-confidence.jpg" },
   { name: "Hamstrings", desc: "Strengthen biceps femoris and leg flexion pull", img: "/assets/programs/hybrid-warrior-180.jpg" },
   { name: "Calves", desc: "Construct dense gastrocnemius and soleus fibers", img: "/images/cardio-day.jpg" },
-  { name: "Hip Flexors", desc: "Release psoas restriction and enhance knee drives", img: "/images/lifestyle-academy-stretch.png" },
-  { name: "Neck", desc: "Reinforce cervical spine stabilizers and posture", img: "/images/hero-gym-facility.png" },
+  { name: "Hip Flexors", desc: "Release psoas restriction and enhance knee drives", img: "/images/lifestyle-academy-stretch.webp" },
+  { name: "Neck", desc: "Reinforce cervical spine stabilizers and posture", img: "/images/hero-gym-facility.webp" },
   { name: "Full Body", desc: "Coordinate multiple kinetic columns for raw power", img: "/assets/programs/home-workout-180-day.jpg" }
 ];
 
@@ -89,7 +90,7 @@ const CARDIO_DETAILS = [
   { name: "Running", desc: "Develop steady aerobic thresholds and fat oxidation", img: "/images/cardio-day.jpg" },
   { name: "Walking", desc: "Low-impact metabolic triggers and active recovery", img: "/images/rest-day.jpg" },
   { name: "Jump Rope", desc: "Improve metabolic rate, foot coordination, and calf elasticity", img: "/assets/programs/belly-fat-shred.jpg" },
-  { name: "HIIT", desc: "Trigger high metabolic afterburn through anaerobic bursts", img: "/images/belly-fat-shred-hero.png" },
+  { name: "HIIT", desc: "Trigger high metabolic afterburn through anaerobic bursts", img: "/images/belly-fat-shred-hero.webp" },
   { name: "Cycling", desc: "Build quadricep endurance and clean cardiovascular pacing", img: "/images/cardio-day.jpg" },
   { name: "Swimming", desc: "Full-body resistance and total low-impact conditioning", img: "/assets/programs/programs-academy.jpg" },
   { name: "Rowing", desc: "Coordinate upper-body pull with lower-body drive", img: "/assets/programs/hybrid-warrior-180.jpg" },
@@ -98,10 +99,10 @@ const CARDIO_DETAILS = [
 ];
 
 const MOBILITY_DETAILS = [
-  { name: "Stretching", desc: "Relieve muscular tension and increase range of motion", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Stretching", desc: "Relieve muscular tension and increase range of motion", img: "/images/lifestyle-academy-stretch.webp" },
   { name: "Warm Up", desc: "Lubricate joint capsules and raise muscle core temp", img: "/assets/programs/programs-academy.jpg" },
   { name: "Cool Down", desc: "Lower heart rate and initiate myofascial relaxation", img: "/images/rest-day.jpg" },
-  { name: "Yoga", desc: "Unify isometric breathing, balance, and spine flexibility", img: "/images/lifestyle-academy-stretch.png" },
+  { name: "Yoga", desc: "Unify isometric breathing, balance, and spine flexibility", img: "/images/lifestyle-academy-stretch.webp" },
   { name: "Pilates", desc: "Reinforce pelvic floor stability and deep spinal alignment", img: "/assets/programs/women-confidence.jpg" },
   { name: "Recovery", desc: "Regenerate soft tissue cells and reduce DOMS", img: "/images/rest-day.jpg" }
 ];
@@ -474,6 +475,8 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
   
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [selectedExerciseId, setSelectedExerciseId] = useState<string | null>(null);
+
+  const { isDataSaver, toggle: toggleDataSaver } = useDataSaver();
 
   // Live Workout Session active stopwatch states
   const [isWorkoutSessionActive, setIsWorkoutSessionActive] = useState(false);
@@ -2518,24 +2521,38 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
           )}
         </div>
 
-        {/* Filters Toggle Button */}
-        <div className="md:col-span-4">
+        {/* Filters & Data Saver Toggle Buttons */}
+        <div className="md:col-span-4 flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            className={`w-full min-h-[44px] py-3 px-4 border rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer ${
+            className={`flex-1 min-h-[44px] py-3 px-4 border rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer ${
               showAdvancedFilters || activeFiltersCount > 0
                 ? "bg-[#E53935] border-[#E53935] text-white"
                 : "bg-white dark:bg-[#121216] border-[#E5E5E5] dark:border-neutral-800 hover:border-[#E53935]/60 text-[#171717] dark:text-white"
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
-            <span>Advanced Filters</span>
+            <span>Filters</span>
             {activeFiltersCount > 0 && (
               <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${showAdvancedFilters || activeFiltersCount > 0 ? "bg-black/30 text-white" : "bg-[#E53935] text-white"}`}>
                 {activeFiltersCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleDataSaver}
+            aria-pressed={isDataSaver}
+            title={isDataSaver ? "Data Saver ON: exercises show lightweight still previews until tapped" : "Enable Data Saver mode"}
+            className={`min-h-[44px] px-3.5 py-3 border rounded-xl text-[11px] font-mono font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer shrink-0 ${
+              isDataSaver
+                ? "bg-emerald-600 border-emerald-500 text-white"
+                : "bg-white dark:bg-[#121216] border-[#E5E5E5] dark:border-neutral-800 hover:border-emerald-500/60 text-[#171717] dark:text-white"
+            }`}
+          >
+            <span>{isDataSaver ? "Data Saver ON" : "Data Saver"}</span>
           </button>
         </div>
       </div>
@@ -2981,7 +2998,7 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
               {/* Visual Showcase Banner for Matching Workout Routines */}
               <div className="relative overflow-hidden rounded-2xl bg-[var(--surface)] dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 shadow-md">
                 <img
-                  src="/images/hero-gym-facility.png"
+                  src="/images/hero-gym-facility.webp"
                   alt="Matching Workout Routines Showcase"
                   className="w-full h-36 sm:h-44 object-cover opacity-40 mix-blend-luminosity scale-105 transition-transform duration-700 hover:scale-100"
                 />

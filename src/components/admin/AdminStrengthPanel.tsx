@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import { addDaysToLocalDateKey, getLocalDateKey } from "../../utils/timezone";
 import {
   adminApproveRecord,
   adminRejectRecord,
@@ -51,9 +52,9 @@ export default function AdminStrengthPanel() {
   const [compTitle, setCompTitle] = useState("");
   const [compExId, setCompExId] = useState("ex_bench_press");
   const [compRules, setCompRules] = useState("Full range of motion with video proof.");
-  const [compStart, setCompStart] = useState(new Date().toISOString().slice(0, 10));
-  const [compEnd, setCompEnd] = useState(
-    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+  const [compStart, setCompStart] = useState(() => getLocalDateKey(Date.now()));
+  const [compEnd, setCompEnd] = useState(() =>
+    addDaysToLocalDateKey(getLocalDateKey(Date.now()), 30)
   );
 
   const reloadAll = async () => {

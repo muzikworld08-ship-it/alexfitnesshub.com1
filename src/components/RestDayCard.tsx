@@ -40,7 +40,7 @@ const RECOVERY_ICONS = [Footprints, StretchHorizontal, Sparkles];
 export default function RestDayCard({
   programName,
   dayNumber,
-  totalDays = 90,
+  totalDays,
   isCompleted = false,
   notes,
   weekdayLabel,
@@ -104,7 +104,7 @@ export default function RestDayCard({
           <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-neutral-200 text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1.5">
             <Moon className="w-3.5 h-3.5 text-[#E10600]" />
             <span>
-              {weekdayLabel ? `${weekdayLabel} · ` : ""}Day {dayNumber} of {totalDays}
+              {weekdayLabel ? `${weekdayLabel} · ` : ""}Day {dayNumber}{totalDays && totalDays > 0 ? ` of ${totalDays}` : ""}
             </span>
           </span>
           {dateKey && (

@@ -343,7 +343,7 @@ app.get(["/health", "/api/health", "/api/version"], async (req, res) => {
 app.get("/api/sql/community-analytics", async (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateKey(Date.now(), resolveServerTimeContext(_req).timeZone);
     let sqlConnected = false;
     let sqlRecord: any = null;
 
@@ -499,11 +499,40 @@ app.get("/assets/:filename", async (req, res, next) => {
   next();
 });
 
-// Expose the assets directory so that local GIF/image/video overrides can be served seamlessly
+const PUBLIC_MEDIA_DIR = path.join(process.cwd(), "public", "assets", "media");
+if (fs.existsSync(PUBLIC_MEDIA_DIR)) {
+  app.use("/assets/media", express.static(PUBLIC_MEDIA_DIR, {
+    maxAge: 31536000000,
+    immutable: true,
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    }
+  }));
+}
+
+const PUBLIC_IMAGES_DIR = path.join(process.cwd(), "public", "images");
+if (fs.existsSync(PUBLIC_IMAGES_DIR)) {
+  app.use("/images", express.static(PUBLIC_IMAGES_DIR, {
+    maxAge: 604800000,
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
+    }
+  }));
+}
+
+// Expose the assets directory with long-lived immutable caching for hashed media assets
 app.use("/assets", express.static(ASSETS_DIR, {
-  setHeaders: (res) => {
+  maxAge: 604800000,
+  setHeaders: (res, filePath) => {
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=*, fullscreen=(self)");
+    const norm = filePath.replace(/\\/g, "/").toLowerCase();
+    if (norm.includes("/assets/media/ex/") || norm.includes("/assets/media/login-bg-v2")) {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (/\.(mp4|webm|webp|png|jpg|jpeg|svg|gif)$/i.test(norm)) {
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
+    }
   }
 }));
 
@@ -552,13 +581,24 @@ const handleCdnImageProxy = async (req: any, res: any) => {
   try {
     const rawUrl = (req.query.url as string) || "";
     const shouldStream = req.query.stream === "1" || req.query.stream === "true" || req.query.proxy === "1";
+    const reqW = Math.min(1920, Math.max(0, Number(req.query.w || req.query.width || 0) || 0));
+    const reqH = Math.min(1920, Math.max(0, Number(req.query.h || req.query.height || 0) || 0));
+    const reqQ = Math.min(95, Math.max(40, Number(req.query.q || req.query.quality || 78) || 78));
+    const reqFmt = String(req.query.fm || req.query.format || "").toLowerCase().trim();
     if (!rawUrl) {
       return res.status(400).json({ error: "Missing required 'url' parameter." });
     }
 
     if (rawUrl.startsWith("/")) {
-      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
-      return res.redirect(302, rawUrl);
+      let targetLocal = rawUrl;
+      if (targetLocal.startsWith("/images/") && targetLocal.toLowerCase().endsWith(".png")) {
+        const webpPath = targetLocal.replace(/\.png$/i, ".webp");
+        if (fs.existsSync(path.join(process.cwd(), "public", webpPath))) {
+          targetLocal = webpPath;
+        }
+      }
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
+      return res.redirect(302, targetLocal);
     }
 
     if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
@@ -611,12 +651,12 @@ const handleCdnImageProxy = async (req: any, res: any) => {
         return res.status(415).json({ error: "Upstream asset is not a supported image type." });
       }
 
-      const buf = Buffer.from(await upstreamRes.arrayBuffer());
+      let buf = Buffer.from(await upstreamRes.arrayBuffer());
       if (buf.length === 0 || buf.length > 25 * 1024 * 1024) {
         return res.status(413).json({ error: "Image payload size out of bounds." });
       }
 
-      const resolvedContentType = contentType.startsWith("image/")
+      let resolvedContentType = contentType.startsWith("image/")
         ? contentType
         : pathnameLower.endsWith(".gif")
           ? "image/gif"
@@ -626,8 +666,36 @@ const handleCdnImageProxy = async (req: any, res: any) => {
               ? "image/webp"
               : "image/jpeg";
 
+      const isStaticRaster = resolvedContentType !== "image/gif" && resolvedContentType !== "image/svg+xml";
+      if (isStaticRaster && (reqW > 0 || reqH > 0 || reqFmt === "webp" || reqFmt === "avif" || reqFmt === "jpeg")) {
+        try {
+          const sharpMod: any = (await import("sharp")).default;
+          let pipeline = sharpMod(buf).rotate();
+          if (reqW > 0 || reqH > 0) {
+            pipeline = pipeline.resize({
+              width: reqW || undefined,
+              height: reqH || undefined,
+              fit: "inside",
+              withoutEnlargement: true,
+            });
+          }
+          if (reqFmt === "avif") {
+            buf = await pipeline.avif({ quality: reqQ }).toBuffer();
+            resolvedContentType = "image/avif";
+          } else if (reqFmt === "jpeg" || reqFmt === "jpg") {
+            buf = await pipeline.jpeg({ quality: reqQ, mozjpeg: true }).toBuffer();
+            resolvedContentType = "image/jpeg";
+          } else {
+            buf = await pipeline.webp({ quality: reqQ }).toBuffer();
+            resolvedContentType = "image/webp";
+          }
+        } catch {
+          // Keep original upstream buffer if sharp transform fails
+        }
+      }
+
       res.setHeader("Content-Type", resolvedContentType);
-      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+      res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       return res.status(200).send(buf);
     }
@@ -4336,7 +4404,7 @@ app.post("/api/workout/complete-day", async (req: any, res: any) => {
   const offsetMs = (Number(timezoneOffset) || 0) * 60 * 1000;
   const targetDateStr = reqTimeZone
     ? getLocalDateKey(nextUnlockAt + 12 * 3600 * 1000, reqTimeZone)
-    : new Date(nextUnlockAt + 12 * 3600 * 1000 - offsetMs).toISOString().split("T")[0];
+    : getLocalDateKey(nextUnlockAt + 12 * 3600 * 1000 - offsetMs, "UTC");
   const dedupKey = `${userKey}_${programId}_d${nextDayNum}_${targetDateStr}`;
 
   const programTitles: Record<string, string> = {
@@ -5595,7 +5663,7 @@ app.get("/api/exercises/custom-media", async (req, res) => {
       res,
       { success: true, overrides: data, deletedExerciseIds: deletedExercises },
       versionTag,
-      15
+      180
     );
   } catch (error: any) {
     console.error("Failed to read custom exercise overrides:", error);
@@ -8302,7 +8370,7 @@ app.get(["/api/admin/programs/overrides", "/api/programs/schedules"], async (req
       res,
       payload,
       `prog-${programOverridesRevision}-${Object.keys(overrides).length}-${maxUpdatedAt || "0"}`,
-      15
+      180
     );
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -9362,9 +9430,8 @@ app.post("/api/admin/workouts/purge-restricted-home", requireAdmin, async (req: 
 
 // --- CHALLENGES MANAGEMENT ENDPOINTS ---
 
-// GET all challenges (Flagship + Custom, Cloud Firestore authoritative)
-app.get("/api/challenges", async (_req, res) => {
-  res.setHeader("Cache-Control", "no-store");
+// GET all challenges (Flagship + Custom, Cloud Firestore authoritative + ETag/304)
+app.get("/api/challenges", async (req, res) => {
   try {
     let customChallenges: any[] = [];
     
@@ -9401,7 +9468,18 @@ app.get("/api/challenges", async (_req, res) => {
       console.warn("Could not fetch remote Firestore challenges, using local:", fsErr);
     }
 
-    res.json({ success: true, challenges: customChallenges.filter((c: any) => c.isDeleted !== true) });
+    const activeList = customChallenges.filter((c: any) => c.isDeleted !== true);
+    const maxChUpdated = activeList.reduce((acc, c) => {
+      const u = String(c?.updatedAt || c?.createdAt || "");
+      return u > acc ? u : acc;
+    }, "0");
+    return sendJsonWithWeakEtag(
+      req,
+      res,
+      { success: true, challenges: activeList },
+      `ch-${activeList.length}-${maxChUpdated}`,
+      120
+    );
   } catch (error: any) {
     console.error("Failed to get challenges:", error);
     res.status(500).json({ success: false, error: "Failed to get challenges." });
@@ -9936,7 +10014,7 @@ app.get("/api/videos/search", async (req: any, res: any) => {
                 thumbnail: video.snippet.thumbnails?.maxresdefault?.url || video.snippet.thumbnails?.high?.url || video.snippet.thumbnails?.default?.url,
                 duration: video.contentDetails?.duration ? parseYouTubeDuration(video.contentDetails.duration) : "10:00",
                 viewCount: video.statistics?.viewCount ? formatYouTubeViews(video.statistics.viewCount) : "10K views",
-                publishedAt: video.snippet.publishedAt ? video.snippet.publishedAt.split("T")[0] : new Date().toISOString().split("T")[0]
+                publishedAt: video.snippet.publishedAt ? video.snippet.publishedAt.split("T")[0] : getLocalDateKey(Date.now(), "UTC")
               }));
 
               videoSearchCache.set(cacheKey, liveVideos);
@@ -11936,7 +12014,7 @@ async function generateWeeklyReportForUser(
       snapWeights.docs.forEach((doc) => {
         const d = doc.data();
         weightsToUse.push({
-          date: d.date || new Date().toISOString().split("T")[0],
+          date: d.date || getLocalDateKey(Date.now(), "UTC"),
           weight: d.weight
         });
       });
@@ -13766,11 +13844,29 @@ async function startServer() {
           res.setHeader("Pragma", "no-cache");
           res.setHeader("Expires", "0");
           res.removeHeader("ETag");
-        } else if (lowerPath.includes("/static/") || lowerPath.includes("\\static\\") || lowerPath.endsWith(".js") || lowerPath.endsWith(".css")) {
-          // Compiled JS/CSS in /static/ are chunk-hashed and immutable, give them a 1-year max age
+        } else if (
+          lowerPath.includes("/static/") ||
+          lowerPath.includes("\\static\\") ||
+          lowerPath.includes("/assets/media/ex/") ||
+          lowerPath.includes("\\assets\\media\\ex\\") ||
+          lowerPath.includes("/assets/media/login-bg-v2") ||
+          lowerPath.endsWith(".js") ||
+          lowerPath.endsWith(".css")
+        ) {
+          // Compiled JS/CSS in /static/ and content-hashed converted exercise clips are immutable
           res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-        } else if (lowerPath.endsWith(".png") || lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg") || lowerPath.endsWith(".gif") || lowerPath.endsWith(".svg") || lowerPath.endsWith(".ico")) {
-          res.setHeader("Cache-Control", "public, max-age=604800, must-revalidate");
+        } else if (
+          lowerPath.endsWith(".png") ||
+          lowerPath.endsWith(".jpg") ||
+          lowerPath.endsWith(".jpeg") ||
+          lowerPath.endsWith(".webp") ||
+          lowerPath.endsWith(".mp4") ||
+          lowerPath.endsWith(".webm") ||
+          lowerPath.endsWith(".gif") ||
+          lowerPath.endsWith(".svg") ||
+          lowerPath.endsWith(".ico")
+        ) {
+          res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=2592000");
         } else {
           res.setHeader("Cache-Control", "public, max-age=86400, must-revalidate");
         }
@@ -13791,7 +13887,7 @@ async function startServer() {
       if (
         req.path.startsWith("/assets/") ||
         req.path.startsWith("/static/") ||
-        /\.(js|mjs|cjs|css|json|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|map)$/i.test(req.path)
+        /\.(js|mjs|cjs|css|json|png|jpg|jpeg|webp|mp4|webm|gif|svg|ico|woff|woff2|ttf|map)$/i.test(req.path)
       ) {
         return res.status(404).type("text/plain").send("Asset not found");
       }

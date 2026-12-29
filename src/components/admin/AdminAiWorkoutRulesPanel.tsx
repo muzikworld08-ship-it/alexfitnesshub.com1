@@ -169,6 +169,8 @@ export default function AdminAiWorkoutRulesPanel() {
     setGenerating(true);
 
     try {
+      const selectedMemberForGender = allSystemUsers.find((u) => u.uid === selectedUserId);
+      const targetGender = isTestCopy ? "" : String((selectedMemberForGender as any)?.gender || "").trim();
       // Build verified candidate catalog from the live exercise library + APPROVED safety tags only
       const candidates = exercises.slice(0, 400).map((ex) => {
         const approved = approvedTagsMap.get(ex.id);
@@ -178,6 +180,10 @@ export default function AdminAiWorkoutRulesPanel() {
           equipment: approved?.equipment || (Array.isArray((ex as any).equipment) ? (ex as any).equipment.join(", ") : String((ex as any).equipment || "bodyweight")),
           muscleGroup: Array.isArray((ex as any).muscleGroups) ? (ex as any).muscleGroups.join(", ") : String((ex as any).muscleGroup || (ex as any).category || ""),
           category: String((ex as any).category || ""),
+          gifUrl: ex.customMediaUrl || ex.gifUrl || ex.imageUrl || "",
+          ...(ex.maleGifUrl ? { maleGifUrl: ex.maleGifUrl } : {}),
+          ...(ex.femaleGifUrl ? { femaleGifUrl: ex.femaleGifUrl } : {}),
+          audience: ex.genderSuitability || "Unisex",
           locations: approved ? approved.locations : [],
           levels: approved ? approved.levels : [],
           approvedInjuryFlags: approved ? approved.injuryFlags : [],
@@ -190,6 +196,9 @@ export default function AdminAiWorkoutRulesPanel() {
         body: JSON.stringify({
           programId: selectedProgram.id,
           programTitle: selectedProgram.title,
+          targetUserId: isTestCopy ? undefined : selectedUserId,
+          isTestCopy,
+          gender: targetGender,
           level,
           location,
           equipment: selectedEquipment,
@@ -394,11 +403,36 @@ export default function AdminAiWorkoutRulesPanel() {
     }
   };
 
-  const handleReviewDecision = async (item: AiPlanReviewIndexDoc, decision: "approved" | "rejected") => {
+  const [confirmOverwritePlanId, setConfirmOverwritePlanId] = useState<string | null>(null);
+
+  const handleReviewDecision = async (
+    item: AiPlanReviewIndexDoc,
+    decision: "approved" | "rejected",
+    overwriteConfirmed = false
+  ) => {
     if (item.isTestCopy && decision === "approved") {
       setNotice({ type: "err", text: "Test copies stay unpublished. Generate a member plan to publish." });
       return;
     }
+    if (decision === "approved" && !overwriteConfirmed) {
+      const hasExistingApprovedForMember = queue.some(
+        (q) =>
+          !q.isTestCopy &&
+          q.userId === item.userId &&
+          q.programId === item.programId &&
+          q.planId !== item.planId &&
+          (q.status === "approved" || q.published)
+      );
+      if (hasExistingApprovedForMember) {
+        setConfirmOverwritePlanId(item.planId);
+        setNotice({
+          type: "err",
+          text: `This member already has an active workout plan for "${item.programId}". Click "Confirm Overwrite & Approve" again to replace it.`,
+        });
+        return;
+      }
+    }
+    setConfirmOverwritePlanId(null);
     setNotice(null);
     try {
       await updateAiPlanReviewStatus({
@@ -807,11 +841,13 @@ export default function AdminAiWorkoutRulesPanel() {
                     {!item.isTestCopy && (
                       <button
                         type="button"
-                        onClick={() => void handleReviewDecision(item, "approved")}
-                        className="min-h-[38px] px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                        onClick={() => void handleReviewDecision(item, "approved", confirmOverwritePlanId === item.planId)}
+                        className={`min-h-[38px] px-3 rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                          confirmOverwritePlanId === item.planId ? "bg-amber-600" : "bg-emerald-600"
+                        }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Approve &amp; Publish</span>
+                        <span>{confirmOverwritePlanId === item.planId ? "Confirm Overwrite & Approve" : "Approve & Publish"}</span>
                       </button>
                     )}
                     <button

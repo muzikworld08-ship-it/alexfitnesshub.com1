@@ -120,7 +120,7 @@
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
     <link rel="dns-prefetch" href="https://images.unsplash.com" />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
-    <link rel="preconnect" href="https://js.paystack.co" crossorigin />
+    <link rel="dns-prefetch" href="https://js.paystack.co" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
@@ -153,26 +153,7 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-    <script>
-      // Lazy-load Paystack script on idle or first interaction so initial paint stays fast on slow mobile networks
-      (function() {
-        var loaded = false;
-        function loadPaystack() {
-          if (loaded || document.querySelector('script[src*="js.paystack.co"]')) return;
-          loaded = true;
-          var s = document.createElement("script");
-          s.async = true;
-          s.src = "https://js.paystack.co/v2/inline.js";
-          document.head.appendChild(s);
-        }
-        if ("requestIdleCallback" in window) {
-          window.requestIdleCallback(loadPaystack, { timeout: 3500 });
-        } else {
-          setTimeout(loadPaystack, 2000);
-        }
-        window.addEventListener("pointerdown", loadPaystack, { once: true, passive: true });
-      })();
-    </script>
+    <!-- Paystack inline.js is loaded strictly on-demand inside paystackCheckout.ts when initiating checkout -->
     <script>
       // Early PWA installation prompt capture to guarantee 1-tap install works instantly
       window.__afhDeferredPrompt = null;
@@ -203,7 +184,9 @@
             localStorage.setItem("afh_build_version", CURRENT_VERSION);
             if ("caches" in window) {
               caches.keys().then(function(keys) {
-                keys.forEach(function(k) { caches.delete(k); });
+                keys.forEach(function(k) {
+                  if (!k.startsWith("afh-media-")) caches.delete(k);
+                });
               });
             }
           }

@@ -28,6 +28,7 @@ import {
 } from "../data/homeWorkoutChallengeData";
 import { SequentialWorkoutPlayer } from "./SequentialWorkoutPlayer";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
+import { getLocalDateKey } from "../utils/timezone";
 import { saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
 import { subscribeScheduleOverrides } from "../utils/scheduleOverridesStore";
 import { resolveAthleteTier } from "../utils/athleteContext";
@@ -224,7 +225,7 @@ export default function HomeWorkoutChallengeView() {
     exercisesCount: number;
   } | null>(null);
 
-  const todayDateStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayDateStr = useMemo(() => getLocalDateKey(Date.now(), user?.timeZone), [user?.timeZone]);
 
   // 1. Fetch user state on mount
   useEffect(() => {

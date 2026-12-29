@@ -58,6 +58,9 @@ import {
 } from "../utils/programWaitManager";
 import { cleanFirestoreData } from "../lib/firebase";
 import { resolveExerciseFormInstructions, sanitizeFormInstructions } from "../utils/formInstructions";
+import { addDaysToLocalDateKey, getLocalDateKey } from "../utils/timezone";
+import { calculateCurrentChallengeDay } from "../utils/programDates";
+import { CORE_PROGRAM_CATALOG } from "../services/universalSchedulingEngine";
 
 
 // 1. Definition of the 7 Flagship Premium Challenges
@@ -102,7 +105,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Intense cardiorespiratory conditioning designed to burn stubborn adipose tissue while locking in lean muscle preservation.",
     category: "Conditioning",
     goal: "Burn body fat while preserving muscle.",
-    image: "/images/belly-fat-shred-hero.png",
+    image: "/images/belly-fat-shred-hero.webp",
     badgeId: "badge_fat_burner",
     badgeName: "Adipose Vaporizer",
     badgeColor: "from-orange-500 to-red-600"
@@ -113,7 +116,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "The ultimate recomposition blueprint. Simultaneously stimulate local muscular development and systemic body fat depletion.",
     category: "Recomposition",
     goal: "Lose fat while gaining muscle.",
-    image: "/images/hero-athlete-shred.png",
+    image: "/images/hero-athlete-shred.webp",
     badgeId: "badge_transformation_master",
     badgeName: "Aesthetic Shapeshifter",
     badgeColor: "from-purple-500 to-indigo-600"
@@ -135,7 +138,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Command major barbell compound movements. Systematically overload neurological pathways to claim high personal records.",
     category: "Powerlifting",
     goal: "Increase overall strength and lifting performance.",
-    image: "/images/hero-gym-facility.png",
+    image: "/images/hero-gym-facility.webp",
     badgeId: "badge_strength_titan",
     badgeName: "Titanium Leviathan",
     badgeColor: "from-yellow-600 to-amber-700"
@@ -168,7 +171,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Continuous 7-Day Spinal Alignment & Joint Mobility. Reverses slouching, thoracic kyphosis, and rounded shoulders with clinically verified spinal mechanics.",
     category: "Posture & Joint Longevity",
     goal: "Reverse slouching, anterior shoulder rounding, and lower back tightness with clinical mobility.",
-    image: "/images/lifestyle-academy-stretch.png",
+    image: "/images/lifestyle-academy-stretch.webp",
     badgeId: "badge_posture_master",
     badgeName: "Postural Radiance",
     badgeColor: "from-cyan-500 to-blue-600"
@@ -365,7 +368,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
   // Admin Coach Assignment State
   const [selectedAdminUserUid, setSelectedAdminUserUid] = useState<string>("");
-  const [adminCoachName, setAdminCoachName] = useState<string>("Coach Marcus");
+  const [adminCoachName, setAdminCoachName] = useState<string>("");
   const [adminCustomCoachName, setAdminCustomCoachName] = useState<string>("");
   const [adminStatusMessage, setAdminStatusMessage] = useState<string>("");
   const [adminLoading, setAdminLoading] = useState<boolean>(false);
@@ -508,19 +511,19 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     }
   };
 
-  // Onboarding Form State
+  // Onboarding Form State (populated strictly from real user profile — no hardcoded fake biometrics)
   const [onboardingForm, setOnboardingForm] = useState<ChallengeOnboarding>({
-    age: 28,
-    gender: "Male",
-    height: 175,
-    currentWeight: 80,
-    goalWeight: 75,
-    fitnessGoal: "Build Muscle & Lose Fat",
-    fitnessLevel: "Beginner",
-    gymOrHome: "Gym",
-    availableEquipment: "Full Gym",
-    trainingDays: 5,
-    preferredWorkoutTime: "Morning",
+    age: Number((user as any)?.age) || 0,
+    gender: (user as any)?.gender || "",
+    height: Number((user as any)?.height) || 0,
+    currentWeight: Number((user as any)?.weight) || 0,
+    goalWeight: Number((user as any)?.targetWeight || (user as any)?.goalWeight) || 0,
+    fitnessGoal: (user as any)?.goal || "",
+    fitnessLevel: (user as any)?.fitnessLevel || "Beginner",
+    gymOrHome: (user as any)?.workoutLocation || "Gym",
+    availableEquipment: "",
+    trainingDays: Number((user as any)?.workoutDaysPerWeek) || 0,
+    preferredWorkoutTime: "",
     injuries: "",
     medicalRestrictions: ""
   });
@@ -582,9 +585,11 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
             onboarding: derivedOnboarding,
             completedDays: data?.completedDays || [],
             workoutHistory: data?.workoutHistory || [],
-            bodyMeasurements: data?.bodyMeasurements || [
-              { date: new Date().toISOString().split("T")[0], weight: derivedOnboarding.currentWeight }
-            ],
+            bodyMeasurements: data?.bodyMeasurements || (
+              derivedOnboarding.currentWeight > 0
+                ? [{ date: getLocalDateKey(Date.now(), user?.timeZone), weight: derivedOnboarding.currentWeight }]
+                : []
+            ),
             personalRecords: data?.personalRecords || [],
             streaks: data?.streaks || { currentStreak: 0, longestStreak: 0 },
             achievements: data?.achievements || [],
@@ -626,12 +631,14 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       onboarding: onboardingForm,
       completedDays: [],
       workoutHistory: [],
-      bodyMeasurements: [
-        {
-          date: new Date().toISOString().split("T")[0],
-          weight: onboardingForm.currentWeight
-        }
-      ],
+      bodyMeasurements: onboardingForm.currentWeight > 0
+        ? [
+            {
+              date: getLocalDateKey(Date.now(), user?.timeZone),
+              weight: onboardingForm.currentWeight
+            }
+          ]
+        : [],
       personalRecords: [],
       streaks: {
         currentStreak: 0,
@@ -846,9 +853,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     const completedWorkout = getDailyWorkoutDetail(currentDay, dbState.challengeId);
 
     // Save logs
+    const todayStr = getLocalDateKey(Date.now(), user?.timeZone);
     const newHistoryLog: CompletedWorkoutLog = {
       dayNum: currentDay,
-      date: new Date().toISOString().split("T")[0],
+      date: todayStr,
       durationMinutes: completedWorkout.estTime,
       caloriesBurned: completedWorkout.estCalories
     };
@@ -858,17 +866,14 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       nextCompletedDays.push(currentDay);
     }
 
-    // Calculate streaks
-    const todayStr = new Date().toISOString().split("T")[0];
+    // Calculate streaks using user's real local timezone date key
     let newStreak = dbState.streaks.currentStreak;
     const lastDate = dbState.streaks.lastCompletedDate;
 
     if (!lastDate) {
       newStreak = 1;
     } else {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split("T")[0];
+      const yesterdayStr = addDaysToLocalDateKey(todayStr, -1);
 
       if (lastDate === yesterdayStr) {
         newStreak += 1;
@@ -983,7 +988,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     if (isNaN(numWeight)) return;
 
     const newLog: MeasurementLog = {
-      date: new Date().toISOString().split("T")[0],
+      date: getLocalDateKey(Date.now(), user?.timeZone),
       weight: numWeight,
       bodyFat: logBodyFat ? parseFloat(logBodyFat) : undefined,
       chest: logChest ? parseFloat(logChest) : undefined,
@@ -1035,7 +1040,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
       exerciseName: prExercise,
       weight: parseFloat(prWeight),
       reps: parseInt(prReps),
-      date: new Date().toISOString().split("T")[0]
+      date: getLocalDateKey(Date.now(), user?.timeZone)
     };
 
     const updatedState: Premium90DayState = {
@@ -1081,6 +1086,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
   // Active workout object calculations (re-evaluates automatically on admin schedule override edits)
   const currentChallengeKey = initialChallengeId || dbState?.challengeId || "immortal_90";
   const normCurrentChallengeKey = normalizeProgramId(currentChallengeKey);
+  const catalogMetaForCurrent = CORE_PROGRAM_CATALOG.find((c) => c.id === normCurrentChallengeKey);
+  const realTotalDays = catalogMetaForCurrent?.totalDays || 90;
   const isMultiTrackChallenge = normCurrentChallengeKey !== "immortal_90" && normCurrentChallengeKey !== "women_confidence";
   const resolvedTierDep = resolveAthleteTier(user, dbState);
 
@@ -1091,16 +1098,36 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
     isDayCompleted,
     completedExerciseIdSet,
     savingPreferences,
+    hasConfiguredSchedule,
+    currentDateKey,
     saveWeeklySchedulePreferences,
     recordCompletedDay,
     recordCompletedExercise
   } = useUniversalProgramSchedule({
     programId: currentChallengeKey,
-    dayNumber: activeDisplayDay,
+    // Drive day number from real enrollment.startDateKey when browsing today (never drift into future dates!)
+    dayNumber: browsingDay ?? undefined,
+    targetDate: browsingDay ? undefined : undefined,
     track: isMultiTrackChallenge ? selectedTrack.toLowerCase() : (normCurrentChallengeKey === "women_confidence" ? "women" : "men")
   });
+
+  // Compute effective displayed day strictly from real enrollment date when available
+  const effectiveTodayDay = React.useMemo(() => {
+    if (memberState.enrollment?.startDateKey) {
+      return calculateCurrentChallengeDay(
+        memberState.enrollment.startDateKey,
+        user?.timeZone,
+        Date.now(),
+        memberState.enrollment.totalDays || realTotalDays
+      );
+    }
+    return resolvedSchedule.dayNumber || 1;
+  }, [memberState.enrollment?.startDateKey, memberState.enrollment?.totalDays, user?.timeZone, realTotalDays, resolvedSchedule.dayNumber, currentDateKey]);
+
+  const effectiveDisplayDay = browsingDay ?? effectiveTodayDay;
+  const effectiveProgramTotalDays = memberState.enrollment?.totalDays || resolvedSchedule.totalDays || realTotalDays;
   const { cardioDone: combinedCardioDone, markCardioDone: markCombinedCardioDone } =
-    useCombinedCardioDone(currentChallengeKey, activeDisplayDay);
+    useCombinedCardioDone(currentChallengeKey, effectiveDisplayDay);
 
   const todayWorkoutDetail = React.useMemo(() => {
     return getDailyWorkoutDetail(activeDisplayDay, currentChallengeKey, isMultiTrackChallenge ? selectedTrack.toLowerCase() : undefined);
@@ -1171,10 +1198,16 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
 
   // Calculations for total progress metrics
   const totalCompletedCount = dbState?.completedDays?.length || 0;
-  const overallProgressPercentage = Math.round((totalCompletedCount / 90) * 100);
+  const overallProgressPercentage = effectiveProgramTotalDays > 0
+    ? Math.round((totalCompletedCount / effectiveProgramTotalDays) * 100)
+    : 0;
   const totalCaloriesBurned = dbState?.workoutHistory?.reduce((acc, curr) => acc + curr.caloriesBurned, 0) || 0;
   const totalMinutesTrained = dbState?.workoutHistory?.reduce((acc, curr) => acc + curr.durationMinutes, 0) || 0;
-  const activeChallengeName = PREMIUM_CHALLENGES.find(c => c.id === currentChallengeKey)?.title || "90 Day Lean Muscle Challenge";
+  const activeChallengeName =
+    PREMIUM_CHALLENGES.find(c => c.id === currentChallengeKey)?.title ||
+    catalogMetaForCurrent?.name ||
+    heroCatalogEntry?.title ||
+    "Training Challenge";
 
   // Recharts formatted data
   const chartData = dbState?.bodyMeasurements?.map(m => ({
@@ -1569,8 +1602,8 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                   <ProgramTodayStage
                     programId="90_day_immortal"
                     programName={activeChallengeName}
-                    dayNumber={activeDisplayDay}
-                    totalDays={90}
+                    dayNumber={effectiveDisplayDay}
+                    totalDays={effectiveProgramTotalDays}
                     exerciseCount={0}
                     isLockedCooldown={true}
                     completedDay={waitState.completedDay}
@@ -1589,36 +1622,29 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                 const sourceList =
                   resolvedSchedule.isMemberCustomized && resolvedSchedule.workoutExercises.length > 0
                     ? resolvedSchedule.workoutExercises
+                    : resolvedSchedule.isUnassigned
+                    ? []
+                    : resolvedSchedule.workoutExercises.length > 0
+                    ? resolvedSchedule.workoutExercises
                     : todayWorkoutDetail.exercises;
-                const isRestDayResolved =
-                  resolvedSchedule.isRestDay ||
-                  (!resolvedSchedule.isMemberCustomized &&
-                    (todayWorkoutDetail.isRestDay ||
-                      todayWorkoutDetail.focus.toLowerCase().includes("rest") ||
-                      todayWorkoutDetail.focus.toLowerCase().includes("recovery")));
-                const isCardioOnlyResolved =
-                  resolvedSchedule.isCardioOnly ||
-                  (!resolvedSchedule.isMemberCustomized &&
-                    (todayWorkoutDetail.isCardioDay ||
-                      todayWorkoutDetail.focus.toLowerCase().includes("cardio") ||
-                      todayWorkoutDetail.focus.toLowerCase().includes("running") ||
-                      todayWorkoutDetail.focus.toLowerCase().includes("walking")));
+                const isRestDayResolved = resolvedSchedule.isRestDay;
+                const isCardioOnlyResolved = resolvedSchedule.isCardioOnly;
                 return (
                   <ProgramTodayStage
                     programId={dbState?.challengeId || "immortal_90"}
                     programName={activeChallengeName}
-                    dayNumber={activeDisplayDay}
-                    totalDays={90}
+                    dayNumber={effectiveDisplayDay}
+                    totalDays={effectiveProgramTotalDays}
                     weekdayLabel={resolvedSchedule.weekdayLabel}
                     dateKey={resolvedSchedule.dateKey}
-                    exerciseCount={sourceList.length}
-                    isCompleted={dbState?.completedDays?.includes(activeDisplayDay) || isDayCompleted}
+                    exerciseCount={isRestDayResolved || isCardioOnlyResolved ? 0 : sourceList.length}
+                    isCompleted={dbState?.completedDays?.includes(effectiveDisplayDay) || isDayCompleted}
                     track={isMultiTrackChallenge ? selectedTrack : undefined}
                     onTrackChange={isMultiTrackChallenge ? setSelectedTrack : undefined}
                     isRestDay={isRestDayResolved}
                     restNotes={resolvedSchedule.restNotes}
                     isCardioOnly={isCardioOnlyResolved}
-                    cardioDistanceKm={5}
+                    cardioDistanceKm={resolvedSchedule.cardioPlan?.distanceKm || 5}
                     cardioNotes={resolvedSchedule.cardioPlan?.notes}
                     isCombined={Boolean(resolvedSchedule.isCombined)}
                     combinedCardioDone={combinedCardioDone}
@@ -1626,12 +1652,15 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     onCompleteSpecialDay={handleCompleteWorkout}
                     nextTrainingWeekdayLabel={resolvedSchedule.nextTrainingWeekdayLabel}
                     nextTrainingDateKey={resolvedSchedule.nextTrainingDateKey}
+                    onCustomizeSchedule={() => {
+                      setCustomizerOpenTrigger((n) => n + 1);
+                    }}
                     onStartWorkout={() => {
                       setIsWorkoutExecutionMode(true);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     onChatWithCoach={() => setView?.("coach")}
-                    coachDescription="Need a modification, macro advice, or custom advice for today's focus? Launch our live AI coach configured with your 90-day progress metrics."
+                    coachDescription={`Need a modification, macro advice, or custom advice for today's focus? Launch your AI coach with your ${activeChallengeName} progress metrics.`}
                   />
                 );
               }
@@ -1648,7 +1677,11 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                     <span className="text-[10px] text-[#666666] dark:text-neutral-400 font-mono uppercase font-bold">Enrolled Challenge</span>
                   </div>
                   <p className="text-xs sm:text-sm font-black text-[#171717] dark:text-white mt-2 uppercase truncate leading-tight">{activeChallengeName}</p>
-                  <p className="text-xs text-[#E53935] font-bold mt-1">Day {dbState.currentDay} of 90</p>
+                  <p className="text-xs text-[#E53935] font-bold mt-1">
+                    {hasConfiguredSchedule
+                      ? `Day ${effectiveTodayDay} of ${effectiveProgramTotalDays}`
+                      : "Schedule not set"}
+                  </p>
                 </div>
                 <div className="bg-white dark:bg-[#121216] border border-[#E5E5E5] dark:border-neutral-800 rounded-2xl p-4 sm:p-5 shadow-sm dark:shadow-lg relative overflow-hidden">
                   <div className="absolute top-3 right-3 text-neutral-300 dark:text-neutral-700"><Flame className="w-6 h-6 sm:w-8 sm:h-8" /></div>
@@ -1683,7 +1716,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                       Assigned Personal Head Coach
                     </span>
                     <h4 className="text-base font-black text-[#171717] dark:text-white mt-1 uppercase tracking-tight">
-                      {dbState.assignedCoach || "Coach Marcus (Default Head Coach)"}
+                      {dbState.assignedCoach || "No Coach Assigned"}
                     </h4>
                     <p className="text-xs text-[#555555] dark:text-neutral-400 font-medium mt-0.5">
                       Your progressive overloads, bio-mechanics, and daily progress metric reports are directly supervised.
@@ -1828,7 +1861,7 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                           <div className="flex items-center gap-2">
                             <Calendar className="w-3.5 h-3.5 text-[#E53935] shrink-0" />
                             <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#9A7B1C] dark:text-[#D4AF37]">
-                              {resolvedSchedule.weekdayLabel} · Day {activeDisplayDay} of 90 · {resolvedSchedule.dateKey}
+                              {resolvedSchedule.weekdayLabel} · {hasConfiguredSchedule && effectiveProgramTotalDays > 0 ? `Day ${activeDisplayDay} of ${effectiveProgramTotalDays}` : "Schedule not set"} · {resolvedSchedule.dateKey}
                             </span>
                           </div>
                           <h4 className="text-base sm:text-lg font-black text-[#171717] dark:text-white mt-0.5 truncate">
@@ -2097,10 +2130,10 @@ export default function Premium90DayChallenge({ initialChallengeId }: { initialC
                                         onBackToChallenge={() => setIsWorkoutExecutionMode(false)}
                                         backToChallengeLabel="Back to Challenge"
                                         phaseLabel={resolvedSchedule.isMemberCustomized ? resolvedSchedule.activityType : todayWorkoutDetail.phase}
-                                        dayLabel={`Day ${activeDisplayDay} of 90`}
+                                        dayLabel={hasConfiguredSchedule && effectiveProgramTotalDays > 0 ? `Day ${activeDisplayDay} of ${effectiveProgramTotalDays}` : `Day ${activeDisplayDay}`}
                                         workoutFocus={`Day ${activeDisplayDay} Focus: ${resolvedSchedule.isMemberCustomized && resolvedSchedule.title ? resolvedSchedule.title : todayWorkoutDetail.focus}`}
                                         workoutDescription={todayWorkoutDetail.phaseDesc}
-                                        nextWorkoutLabel={activeDisplayDay < 90 ? `Day ${activeDisplayDay + 1} of 90` : undefined}
+                                        nextWorkoutLabel={effectiveProgramTotalDays > 0 && activeDisplayDay < effectiveProgramTotalDays ? `Day ${activeDisplayDay + 1} of ${effectiveProgramTotalDays}` : undefined}
                                         caloriesBurned={todayWorkoutDetail.estCalories || 360}
                                         exercisesCompletedCount={playerExercises.length}
                                         streakCount={(dbState?.streaks?.currentStreak || 0) + (dbState?.completedDays?.includes(activeDisplayDay) ? 0 : 1)}

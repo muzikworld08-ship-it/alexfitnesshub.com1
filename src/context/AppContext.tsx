@@ -1139,8 +1139,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (stored) localOverrides = JSON.parse(stored);
         } catch {}
 
-        // 1. Query cached Express custom-media endpoint first (already cloud-hydrated in RAM);
-        // fall back to direct Firestore reads only if server endpoint returns empty or fails
+        // 1. Query cached Express custom-media endpoint ONLY when local cache is cold or >10m old
         let serverOverrides: Record<string, any> = {};
         let serverDeletedIds: string[] = [];
         let persistentMediaOverrides: Record<string, any> = {};
@@ -1148,24 +1147,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const firestoreDeletedIds: string[] = [];
         let serverSuccess = false;
 
+        let localCacheIsFresh = false;
         try {
-          const mediaCtrl = new AbortController();
-          const mediaTimer = setTimeout(() => mediaCtrl.abort(), 1600);
-          try {
-            const apiRes = await fetch("/api/exercises/custom-media", { signal: mediaCtrl.signal });
-            const apiData = await apiRes.json();
-            if (apiData.success && apiData.overrides) {
-              serverOverrides = apiData.overrides;
-              serverSuccess = Object.keys(serverOverrides).length > 0;
-            }
-            if (apiData.success && Array.isArray(apiData.deletedExerciseIds)) {
-              serverDeletedIds = apiData.deletedExerciseIds;
-            }
-          } finally {
-            clearTimeout(mediaTimer);
+          const fetchedAt = Number(localStorage.getItem("fit_custom_media_fetched_at") || "0");
+          if (
+            Object.keys(localOverrides).length > 0 &&
+            Number.isFinite(fetchedAt) &&
+            Date.now() - fetchedAt < 10 * 60 * 1000
+          ) {
+            localCacheIsFresh = true;
+            serverSuccess = true;
           }
-        } catch (sErr) {
-          console.warn("Server overrides fetch warning:", sErr);
+        } catch {}
+
+        if (!localCacheIsFresh) {
+          try {
+            const mediaCtrl = new AbortController();
+            const mediaTimer = setTimeout(() => mediaCtrl.abort(), 1600);
+            try {
+              const apiRes = await fetch("/api/exercises/custom-media", { signal: mediaCtrl.signal });
+              const apiData = await apiRes.json();
+              if (apiData.success && apiData.overrides) {
+                serverOverrides = apiData.overrides;
+                serverSuccess = Object.keys(serverOverrides).length > 0;
+                if (serverSuccess) {
+                  try {
+                    localStorage.setItem("fit_custom_media_fetched_at", String(Date.now()));
+                  } catch {}
+                }
+              }
+              if (apiData.success && Array.isArray(apiData.deletedExerciseIds)) {
+                serverDeletedIds = apiData.deletedExerciseIds;
+              }
+            } finally {
+              clearTimeout(mediaTimer);
+            }
+          } catch (sErr) {
+            console.warn("Server overrides fetch warning:", sErr);
+          }
         }
 
         if (!serverSuccess && !isMockFirebase) {

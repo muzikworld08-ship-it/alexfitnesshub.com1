@@ -4,6 +4,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
 import { saveLocalDailyCheckIn, type DailyCheckInSnapshot } from "../../utils/bodyNeedsEngine";
 import { triggerRecordHaptic } from "../ui/InteractivePrimitives";
+import { getLocalDateKey } from "../../utils/timezone";
 
 interface DailyCheckInCardProps {
   userId?: string;
@@ -18,7 +19,7 @@ export default function DailyCheckInCard({
   onSaved,
   onQuickPrompt,
 }: DailyCheckInCardProps) {
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = getLocalDateKey(Date.now());
   const isMonday = new Date().getDay() === 1;
   const [sleepHours, setSleepHours] = useState(7);
   const [sorenessLevel, setSorenessLevel] = useState(2);

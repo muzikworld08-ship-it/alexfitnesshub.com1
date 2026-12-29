@@ -24,7 +24,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Chest",
     name: "Chest",
     desc: "Target pectoralis major and minor with progressive loading chest presses, flyes, and crossovers.",
-    img: "/images/hero-gym-facility.png"
+    img: "/images/hero-gym-facility.webp"
   },
   {
     id: "Back",
@@ -42,7 +42,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Shoulders",
     name: "Shoulders",
     desc: "Construct capped, rounded shoulders targeting anterior, lateral, and posterior deltoid zones.",
-    img: "/images/hero-athlete-shred.png"
+    img: "/images/hero-athlete-shred.webp"
   },
   {
     id: "Arms",
@@ -54,7 +54,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Core",
     name: "Core",
     desc: "Forge deep rectus abdominis pillars, transverse stabilization, and sharp, rotating obliques.",
-    img: "/images/belly-fat-shred-hero.png"
+    img: "/images/belly-fat-shred-hero.webp"
   },
   {
     id: "Glutes",
@@ -84,7 +84,7 @@ export const WORKOUT_CATEGORIES_INFO = [
     id: "Strength",
     name: "Strength",
     desc: "Overload your structural power capacity and thick athletic compound pull/press mechanics.",
-    img: "/images/hero-gym-facility.png"
+    img: "/images/hero-gym-facility.webp"
   },
   {
     id: "Cardio",

@@ -17,6 +17,8 @@ interface CardioRouteMapProps {
   heightClassName?: string;
   showSplitsPins?: boolean;
   darkTileStyle?: boolean;
+  lowDataMode?: boolean;
+  onToggleLowDataMode?: () => void;
   className?: string;
   showControls?: boolean;
   showAttribution?: boolean;
@@ -45,6 +47,7 @@ interface GoogleMapOverlaysProps {
   headingUp: boolean;
   latestHeading: number;
   recenterKey: number;
+  isTabVisible: boolean;
   zoomCommand: { delta: number; seq: number } | null;
   onZoomChange: (zoom: number) => void;
 }
@@ -56,6 +59,7 @@ function GoogleRouteOverlays({
   headingUp,
   latestHeading,
   recenterKey,
+  isTabVisible,
   zoomCommand,
   onZoomChange,
 }: GoogleMapOverlaysProps) {
@@ -109,7 +113,7 @@ function GoogleRouteOverlays({
 
   // Sync heading-up rotation if supported by vector map
   useEffect(() => {
-    if (!map) return;
+    if (!map || !isTabVisible) return;
     try {
       if (headingUp && Number.isFinite(latestHeading)) {
         map.setHeading(latestHeading);
@@ -119,11 +123,11 @@ function GoogleRouteOverlays({
     } catch {
       // Raster fallback maps ignore heading rotation safely
     }
-  }, [map, headingUp, latestHeading]);
+  }, [map, headingUp, latestHeading, isTabVisible]);
 
   // Imperatively manage glowing route Polylines & live accuracy Circle via refs
   useEffect(() => {
-    if (!map || !mapsLib) return;
+    if (!map || !mapsLib || !isTabVisible) return;
 
     if (!glowPolylineRef.current) {
       glowPolylineRef.current = new mapsLib.Polyline({
@@ -180,7 +184,7 @@ function GoogleRouteOverlays({
     } else if (accuracyCircleRef.current) {
       accuracyCircleRef.current.setMap(null);
     }
-  }, [map, mapsLib, path, validPoints, liveTracking, accuracyM]);
+  }, [map, mapsLib, path, validPoints, liveTracking, accuracyM, isTabVisible]);
 
   // Clean up imperative overlays only on unmount
   useEffect(() => {
@@ -202,7 +206,7 @@ function GoogleRouteOverlays({
     : "";
 
   useEffect(() => {
-    if (!map || !coreLib || !firstPt || !lastPt || !fitSignature) return;
+    if (!map || !coreLib || !firstPt || !lastPt || !fitSignature || !isTabVisible) return;
     if (userInteractedRef.current && liveTracking) return;
     if (lastFitKeyRef.current === fitSignature) return;
     lastFitKeyRef.current = fitSignature;
@@ -226,9 +230,116 @@ function GoogleRouteOverlays({
       bounds.extend({ lat: pt.lat, lng: pt.lng });
     }
     map.fitBounds(bounds, { top: 44, right: 56, bottom: 44, left: 44 });
-  }, [map, coreLib, firstPt, lastPt, validPoints, liveTracking, fitSignature]);
+  }, [map, coreLib, firstPt, lastPt, validPoints, liveTracking, fitSignature, isTabVisible]);
 
   return null;
+}
+
+function SvgRoutePlot({
+  validPoints,
+  kmPins,
+  liveTracking,
+}: {
+  validPoints: ValidPoint[];
+  kmPins: Array<{ km: number; lat: number; lng: number }>;
+  liveTracking: boolean;
+}) {
+  const projected = useMemo(() => {
+    if (validPoints.length === 0) return null;
+    const W = 400;
+    const H = 260;
+    const pad = 28;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    for (const p of validPoints) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng;
+      if (p.lng > maxLng) maxLng = p.lng;
+    }
+    const spanLat = Math.max(0.0004, maxLat - minLat);
+    const spanLng = Math.max(0.0004, maxLng - minLng);
+    const scale = Math.min((W - pad * 2) / spanLng, (H - pad * 2) / spanLat);
+    const offsetX = (W - spanLng * scale) / 2;
+    const offsetY = (H - spanLat * scale) / 2;
+
+    const toXY = (lat: number, lng: number) => ({
+      x: Number((offsetX + (lng - minLng) * scale).toFixed(1)),
+      y: Number((H - (offsetY + (lat - minLat) * scale)).toFixed(1)),
+    });
+
+    const coords = validPoints.map((p) => toXY(p.lat, p.lng));
+    const polylinePoints = coords.map((c) => `${c.x},${c.y}`).join(" ");
+    const pins = kmPins.map((pin) => ({ km: pin.km, ...toXY(pin.lat, pin.lng) }));
+
+    return {
+      W,
+      H,
+      polylinePoints,
+      start: coords[0],
+      end: coords[coords.length - 1],
+      pins,
+    };
+  }, [validPoints, kmPins]);
+
+  if (!projected) return null;
+
+  return (
+    <svg
+      viewBox={`0 0 ${projected.W} ${projected.H}`}
+      preserveAspectRatio="xMidYMid meet"
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      aria-label="Live GPS route preview"
+    >
+      {projected.polylinePoints && validPoints.length >= 2 && (
+        <>
+          <polyline
+            fill="none"
+            stroke="#E10600"
+            strokeOpacity="0.28"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={projected.polylinePoints}
+          />
+          <polyline
+            fill="none"
+            stroke="#E10600"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={projected.polylinePoints}
+          />
+        </>
+      )}
+      {projected.pins.map((pin) => (
+        <g key={`svg-km-${pin.km}`} transform={`translate(${pin.x}, ${pin.y})`}>
+          <circle r="8" fill="#0A0A0A" stroke="#FFFFFF" strokeWidth="1.5" />
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#FFFFFF"
+            fontSize="8"
+            fontWeight="700"
+            fontFamily="monospace"
+          >
+            {pin.km}
+          </text>
+        </g>
+      ))}
+      <circle cx={projected.start.x} cy={projected.start.y} r="6" fill="#10B981" stroke="#FFFFFF" strokeWidth="2" />
+      <circle
+        cx={projected.end.x}
+        cy={projected.end.y}
+        r={liveTracking ? 7 : 6}
+        fill={liveTracking ? "#2563EB" : "#E10600"}
+        stroke="#FFFFFF"
+        strokeWidth="2"
+      />
+    </svg>
+  );
 }
 
 export default function CardioRouteMap({
@@ -238,6 +349,8 @@ export default function CardioRouteMap({
   heightClassName = "h-72 sm:h-96",
   showSplitsPins = true,
   darkTileStyle = true,
+  lowDataMode = false,
+  onToggleLowDataMode,
   className = "",
   showControls = true,
   showAttribution = true,
@@ -249,6 +362,7 @@ export default function CardioRouteMap({
   const googleMapsApiKey = getGoogleMapsApiKey();
   const [internalHeadingUp, setInternalHeadingUp] = useState(false);
   const [internalDarkStyle, setInternalDarkStyle] = useState(darkTileStyle);
+  const [forceInteractiveMap, setForceInteractiveMap] = useState(false);
   const [deviceCompassDeg, setDeviceCompassDeg] = useState<number | null>(null);
   const [currentZoom, setCurrentZoom] = useState(17);
   const [recenterKey, setRecenterKey] = useState(0);
@@ -256,14 +370,24 @@ export default function CardioRouteMap({
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document !== "undefined" ? !document.hidden : true
+  );
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const headingUp = controlledHeadingUp ?? internalHeadingUp;
   const useDarkTiles = onToggleDarkTileStyle ? darkTileStyle : internalDarkStyle;
+  const effectiveLowData = lowDataMode && !forceInteractiveMap;
 
   useEffect(() => {
     setInternalDarkStyle(darkTileStyle);
   }, [darkTileStyle]);
+
+  useEffect(() => {
+    if (!lowDataMode) {
+      setForceInteractiveMap(false);
+    }
+  }, [lowDataMode]);
 
   useEffect(() => {
     if (recenterSignal === undefined) return;
@@ -275,19 +399,22 @@ export default function CardioRouteMap({
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     const handleQuota = () => setQuotaExceeded(true);
+    const handleVis = () => setIsTabVisible(!document.hidden);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("gmp-quota-exceeded", handleQuota);
+    document.addEventListener("visibilitychange", handleVis);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("gmp-quota-exceeded", handleQuota);
+      document.removeEventListener("visibilitychange", handleVis);
     };
   }, []);
 
-  // Device compass listener for real North indicator & Heading-Up mode
+  // Device compass listener for real North indicator & Heading-Up mode (paused when hidden)
   useEffect(() => {
-    if ((!headingUp && !liveTracking) || typeof window === "undefined") return;
+    if ((!headingUp && !liveTracking) || !isTabVisible || effectiveLowData || typeof window === "undefined") return;
     const handleOrientation = (ev: Event) => {
       const devEv = ev as DeviceOrientationEvent & { webkitCompassHeading?: number };
       if (typeof devEv.webkitCompassHeading === "number" && Number.isFinite(devEv.webkitCompassHeading)) {
@@ -304,7 +431,7 @@ export default function CardioRouteMap({
       window.removeEventListener("deviceorientationabsolute", handleOrientation as EventListener, true);
       window.removeEventListener("deviceorientation", handleOrientation as EventListener, true);
     };
-  }, [headingUp, liveTracking]);
+  }, [headingUp, liveTracking, isTabVisible, effectiveLowData]);
 
   const validPoints = useMemo<ValidPoint[]>(
     () =>
@@ -378,7 +505,8 @@ export default function CardioRouteMap({
         ? endPoint.heading
         : null;
 
-  const canRenderGoogleMap = hasRoute && Boolean(googleMapsApiKey) && isOnline && !quotaExceeded;
+  const canRenderGoogleMap =
+    !effectiveLowData && hasRoute && Boolean(googleMapsApiKey) && isOnline && !quotaExceeded;
 
   const handleToggleLayer = () => {
     if (onToggleDarkTileStyle) {
@@ -400,7 +528,7 @@ export default function CardioRouteMap({
     <div
       className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border)] dark:border-[#303030] bg-[var(--background)] dark:bg-[#0B0B0D] select-none ${heightClassName} ${className}`}
     >
-      {/* Topographic Grid Backdrop (visible offline or while waiting for GPS lock) */}
+      {/* Topographic Grid Backdrop (visible offline, in Low-Data SVG mode, or while acquiring GPS) */}
       <div
         className="absolute inset-0 opacity-25 pointer-events-none"
         style={{
@@ -410,7 +538,7 @@ export default function CardioRouteMap({
         }}
       />
 
-      {canRenderGoogleMap && (
+      {canRenderGoogleMap ? (
         <div className="absolute inset-0 w-full h-full">
           <APIProvider apiKey={googleMapsApiKey}>
             <GoogleMap
@@ -431,6 +559,7 @@ export default function CardioRouteMap({
                 headingUp={headingUp}
                 latestHeading={latestHeading}
                 recenterKey={recenterKey}
+                isTabVisible={isTabVisible}
                 zoomCommand={zoomCommand}
                 onZoomChange={setCurrentZoom}
               />
@@ -485,7 +614,9 @@ export default function CardioRouteMap({
             </GoogleMap>
           </APIProvider>
         </div>
-      )}
+      ) : hasRoute ? (
+        <SvgRoutePlot validPoints={validPoints} kmPins={kmPins} liveTracking={liveTracking} />
+      ) : null}
 
       {/* Live North Compass Indicator */}
       {hasRoute && (
@@ -501,8 +632,27 @@ export default function CardioRouteMap({
         </div>
       )}
 
+      {/* Low-Data Route Mode Notice + 1-Tap Map Upgrade */}
+      {hasRoute && effectiveLowData && (
+        <div className="absolute bottom-3 right-3 z-20 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/85 border border-emerald-500/40 text-white text-[10px] backdrop-blur-md shadow-lg">
+          <span className="font-mono font-bold uppercase text-emerald-300">
+            Low-Data SVG Track
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (onToggleLowDataMode) onToggleLowDataMode();
+              else setForceInteractiveMap(true);
+            }}
+            className="px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold uppercase cursor-pointer"
+          >
+            Load Map
+          </button>
+        </div>
+      )}
+
       {/* Offline / Missing Key / Quota Fallback Banner */}
-      {hasRoute && !canRenderGoogleMap && (
+      {hasRoute && !effectiveLowData && !canRenderGoogleMap && (
         <div className="absolute top-3 left-14 right-14 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/90 border border-amber-500/60 text-white text-[11px] backdrop-blur-md shadow-lg">
           <div className="flex items-center gap-1.5 truncate">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
@@ -511,7 +661,7 @@ export default function CardioRouteMap({
                 ? "Offline — GPS route still tracking"
                 : quotaExceeded
                   ? "Map temporarily unavailable — GPS route still tracking"
-                  : "Google Maps unavailable — configure API key"}
+                  : "Vector Route Mode — GPS still tracking"}
             </span>
           </div>
           {quotaExceeded && (
@@ -543,7 +693,7 @@ export default function CardioRouteMap({
       )}
 
       {/* Map Controls */}
-      {showControls && hasRoute && (
+      {showControls && hasRoute && !effectiveLowData && (
         <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5">
           <button
             type="button"
@@ -603,7 +753,7 @@ export default function CardioRouteMap({
       )}
 
       {/* Orientation badge (positioned top-left next to compass so Google attribution at bottom stays unobstructed) */}
-      {showAttribution && hasRoute && (
+      {showAttribution && hasRoute && !effectiveLowData && (
         <div className="absolute top-3 left-14 z-10 pointer-events-none">
           <div className="px-2 py-1 rounded-lg bg-black/75 border border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-200 backdrop-blur-md">
             {headingUp ? "Heading-Up" : "North-Up"} · Z{currentZoom}

@@ -342,6 +342,10 @@ export default function AdminWorkoutEditor() {
     isPremium: true,
     customMediaUrl: "",
     customMediaType: "image",
+    maleGifUrl: "",
+    femaleGifUrl: "",
+    maleMediaType: "image",
+    femaleMediaType: "image",
     instructions: [
       "Set up proper starting posture and brace core.",
       "Perform deliberate eccentric movement under control.",
@@ -361,13 +365,17 @@ export default function AdminWorkoutEditor() {
   const [newWorkout, setNewWorkout] = useState<Partial<Exercise>>(INITIAL_NEW_WORKOUT);
   const [newMediaInput, setNewMediaInput] = useState("");
   const [pendingNewFile, setPendingNewFile] = useState<PendingMediaSelection | null>(null);
+  const [pendingNewMaleFile, setPendingNewMaleFile] = useState<PendingMediaSelection | null>(null);
+  const [pendingNewFemaleFile, setPendingNewFemaleFile] = useState<PendingMediaSelection | null>(null);
   const isSavingNew = false;
 
   const handleOpenAddModal = () => {
-    if (pendingNewFile?.previewUrl) {
-      URL.revokeObjectURL(pendingNewFile.previewUrl);
-    }
+    if (pendingNewFile?.previewUrl) URL.revokeObjectURL(pendingNewFile.previewUrl);
+    if (pendingNewMaleFile?.previewUrl) URL.revokeObjectURL(pendingNewMaleFile.previewUrl);
+    if (pendingNewFemaleFile?.previewUrl) URL.revokeObjectURL(pendingNewFemaleFile.previewUrl);
     setPendingNewFile(null);
+    setPendingNewMaleFile(null);
+    setPendingNewFemaleFile(null);
     setNewWorkout({ ...INITIAL_NEW_WORKOUT });
     setNewMediaInput("");
     setCloudErrorMsg(null);
@@ -377,10 +385,14 @@ export default function AdminWorkoutEditor() {
   const handleCloseAddModal = (preserveBlobUrlOrEvent?: boolean | unknown) => {
     const preserveBlobUrl = preserveBlobUrlOrEvent === true;
     setIsAddModalOpen(false);
-    if (!preserveBlobUrl && pendingNewFile?.previewUrl) {
-      URL.revokeObjectURL(pendingNewFile.previewUrl);
+    if (!preserveBlobUrl) {
+      if (pendingNewFile?.previewUrl) URL.revokeObjectURL(pendingNewFile.previewUrl);
+      if (pendingNewMaleFile?.previewUrl) URL.revokeObjectURL(pendingNewMaleFile.previewUrl);
+      if (pendingNewFemaleFile?.previewUrl) URL.revokeObjectURL(pendingNewFemaleFile.previewUrl);
     }
     setPendingNewFile(null);
+    setPendingNewMaleFile(null);
+    setPendingNewFemaleFile(null);
     setNewWorkout({ ...INITIAL_NEW_WORKOUT });
     setNewMediaInput("");
     if (!preserveBlobUrl) {
@@ -392,6 +404,8 @@ export default function AdminWorkoutEditor() {
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
   const [editForm, setEditForm] = useState<Partial<Exercise>>({});
   const [pendingEditFile, setPendingEditFile] = useState<PendingMediaSelection | null>(null);
+  const [pendingEditMaleFile, setPendingEditMaleFile] = useState<PendingMediaSelection | null>(null);
+  const [pendingEditFemaleFile, setPendingEditFemaleFile] = useState<PendingMediaSelection | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editSuccessMsg, setEditSuccessMsg] = useState("");
 
@@ -505,10 +519,12 @@ export default function AdminWorkoutEditor() {
 
   // Open Edit Modal
   const handleOpenEdit = (ex: Exercise) => {
-    if (pendingEditFile?.previewUrl) {
-      URL.revokeObjectURL(pendingEditFile.previewUrl);
-    }
+    if (pendingEditFile?.previewUrl) URL.revokeObjectURL(pendingEditFile.previewUrl);
+    if (pendingEditMaleFile?.previewUrl) URL.revokeObjectURL(pendingEditMaleFile.previewUrl);
+    if (pendingEditFemaleFile?.previewUrl) URL.revokeObjectURL(pendingEditFemaleFile.previewUrl);
     setPendingEditFile(null);
+    setPendingEditMaleFile(null);
+    setPendingEditFemaleFile(null);
     setCloudErrorMsg(null);
     setEditingExercise(ex);
     setEditForm({
@@ -528,6 +544,10 @@ export default function AdminWorkoutEditor() {
       isPremium: ex.isPremium !== undefined ? ex.isPremium : true,
       customMediaUrl: ex.customMediaUrl || ex.gifUrl || ex.imageUrl || "",
       customMediaType: ex.customMediaType || "image",
+      maleGifUrl: ex.maleGifUrl || "",
+      femaleGifUrl: ex.femaleGifUrl || "",
+      maleMediaType: ex.maleMediaType || "image",
+      femaleMediaType: ex.femaleMediaType || "image",
       instructions: ex.instructions && ex.instructions.length > 0 ? ex.instructions : ["Perform movement with strict technique."],
       formInstructions: clampFormInstructionsInput(ex.formInstructions || ""),
       safetyTips: ex.safetyTips && ex.safetyTips.length > 0 ? ex.safetyTips : ["Maintain neutral spine."]
@@ -535,7 +555,7 @@ export default function AdminWorkoutEditor() {
     setEditSuccessMsg("");
   };
 
-  // Save Edit (with optimistic background file upload when a new local file is attached)
+  // Save Edit (with optimistic background file upload when new local files are attached)
   const handleSaveEdit = async () => {
     if (!editingExercise) return;
     if (!editForm.name?.trim()) {
@@ -568,55 +588,81 @@ export default function AdminWorkoutEditor() {
     updatedForm.categories = Array.from(new Set([cat, ...(updatedForm.categories || [])]));
     updatedForm.formInstructions = sanitizeFormInstructions(updatedForm.formInstructions);
 
-    // Fast optimistic path when a device file is queued
-    if (pendingEditFile) {
+    // Strip blob URLs before saving if no matching pending file exists
+    if (updatedForm.maleGifUrl?.startsWith("blob:") && !pendingEditMaleFile) updatedForm.maleGifUrl = editingExercise.maleGifUrl || "";
+    if (updatedForm.femaleGifUrl?.startsWith("blob:") && !pendingEditFemaleFile) updatedForm.femaleGifUrl = editingExercise.femaleGifUrl || "";
+
+    // Fast optimistic path when any device file (shared, male, or female) is queued
+    if (pendingEditFile || pendingEditMaleFile || pendingEditFemaleFile) {
       const targetSnapshot = { ...editingExercise };
-      const fileJob = { ...pendingEditFile };
+      const fileJob = pendingEditFile ? { ...pendingEditFile } : null;
+      const maleJob = pendingEditMaleFile ? { ...pendingEditMaleFile } : null;
+      const femaleJob = pendingEditFemaleFile ? { ...pendingEditFemaleFile } : null;
       setEditingExercise(null);
       setPendingEditFile(null);
+      setPendingEditMaleFile(null);
+      setPendingEditFemaleFile(null);
       setEditSuccessMsg("");
       setCloudErrorMsg(null);
 
       setOptimisticExercise({
         ...targetSnapshot,
         ...updatedForm,
-        customMediaUrl: fileJob.previewUrl,
-        gifUrl: fileJob.previewUrl,
-        imageUrl: fileJob.previewUrl,
-        customMediaType: fileJob.mediaType,
-        gifHash: fileJob.sha256 || targetSnapshot.gifHash,
+        ...(fileJob ? {
+          customMediaUrl: fileJob.previewUrl,
+          gifUrl: fileJob.previewUrl,
+          imageUrl: fileJob.previewUrl,
+          customMediaType: fileJob.mediaType,
+          gifHash: fileJob.sha256 || targetSnapshot.gifHash,
+        } : {}),
+        ...(maleJob ? { maleGifUrl: maleJob.previewUrl, maleMediaType: maleJob.mediaType } : {}),
+        ...(femaleJob ? { femaleGifUrl: femaleJob.previewUrl, femaleMediaType: femaleJob.mediaType } : {}),
         isSaving: true
       } as Exercise);
 
       void (async () => {
         try {
-          const uploadRes = await uploadMediaToCloudWithHash(fileJob.file, targetSnapshot.id, fileJob.mediaType);
-          const resolvedHash = uploadRes.sha256 || fileJob.sha256 || "";
-          const asyncDup = findExistingExerciseByGif(
-            exercises.filter(e => !e.isSaving),
-            uploadRes.url,
-            targetSnapshot.id,
-            resolvedHash
-          );
-          if (asyncDup) {
-            throw new Error(formatWorkoutExistsError(asyncDup));
+          const patch: Partial<Exercise> = { ...updatedForm, isSaving: false };
+          if (fileJob) {
+            const uploadRes = await uploadMediaToCloudWithHash(fileJob.file, targetSnapshot.id, fileJob.mediaType);
+            const resolvedHash = uploadRes.sha256 || fileJob.sha256 || "";
+            const asyncDup = findExistingExerciseByGif(
+              exercises.filter(e => !e.isSaving),
+              uploadRes.url,
+              targetSnapshot.id,
+              resolvedHash
+            );
+            if (asyncDup) {
+              throw new Error(formatWorkoutExistsError(asyncDup));
+            }
+            patch.customMediaUrl = uploadRes.url;
+            patch.gifUrl = uploadRes.url;
+            patch.imageUrl = uploadRes.url;
+            patch.customMediaType = fileJob.mediaType;
+            if (resolvedHash) patch.gifHash = resolvedHash;
           }
-          const ok = await editExercise(targetSnapshot.id, {
-            ...updatedForm,
-            customMediaUrl: uploadRes.url,
-            gifUrl: uploadRes.url,
-            imageUrl: uploadRes.url,
-            customMediaType: fileJob.mediaType,
-            ...(resolvedHash ? { gifHash: resolvedHash } : {}),
-            isSaving: false
-          });
+          if (maleJob) {
+            const maleRes = await uploadMediaToCloudWithHash(maleJob.file, `${targetSnapshot.id}_male`, maleJob.mediaType);
+            patch.maleGifUrl = maleRes.url;
+            patch.maleMediaType = maleJob.mediaType;
+          }
+          if (femaleJob) {
+            const femaleRes = await uploadMediaToCloudWithHash(femaleJob.file, `${targetSnapshot.id}_female`, femaleJob.mediaType);
+            patch.femaleGifUrl = femaleRes.url;
+            patch.femaleMediaType = femaleJob.mediaType;
+          }
+          const ok = await editExercise(targetSnapshot.id, patch);
           if (!ok) {
             throw new Error("Could not confirm changes in Cloud Firestore.");
           }
-          URL.revokeObjectURL(fileJob.previewUrl);
+          if (fileJob?.previewUrl) URL.revokeObjectURL(fileJob.previewUrl);
+          if (maleJob?.previewUrl) URL.revokeObjectURL(maleJob.previewUrl);
+          if (femaleJob?.previewUrl) URL.revokeObjectURL(femaleJob.previewUrl);
         } catch (err: any) {
           console.error(err);
-          URL.revokeObjectURL(fileJob.previewUrl);
+          if (fileJob?.previewUrl) URL.revokeObjectURL(fileJob.previewUrl);
+          if (maleJob?.previewUrl) URL.revokeObjectURL(maleJob.previewUrl);
+          if (femaleJob?.previewUrl) URL.revokeObjectURL(femaleJob.previewUrl);
           setOptimisticExercise({ ...targetSnapshot, isSaving: false });
           setCloudErrorMsg(err?.message || "Failed to save edited workout.");
         }
@@ -701,18 +747,24 @@ export default function AdminWorkoutEditor() {
     }
 
     const fileJob = pendingNewFile ? { ...pendingNewFile } : null;
+    const maleJob = pendingNewMaleFile ? { ...pendingNewMaleFile } : null;
+    const femaleJob = pendingNewFemaleFile ? { ...pendingNewFemaleFile } : null;
     const newId = `custom_ex_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const nonBlobMaleUrl = newWorkout.maleGifUrl?.startsWith("blob:") ? "" : (newWorkout.maleGifUrl || "").trim();
+    const nonBlobFemaleUrl = newWorkout.femaleGifUrl?.startsWith("blob:") ? "" : (newWorkout.femaleGifUrl || "").trim();
     const snapshotWorkout: Partial<Exercise> = {
       ...newWorkout,
       name: rawName,
+      maleGifUrl: nonBlobMaleUrl,
+      femaleGifUrl: nonBlobFemaleUrl,
       formInstructions: sanitizeFormInstructions(newWorkout.formInstructions)
     };
     const lowerMedia = (fileJob ? fileJob.mediaType : nonBlobUrl).toLowerCase();
     const isVideo = fileJob ? fileJob.mediaType === "video" : (lowerMedia.endsWith(".mp4") || lowerMedia.endsWith(".webm"));
-    const previewDisplayUrl = fileJob?.previewUrl || nonBlobUrl;
+    const previewDisplayUrl = fileJob?.previewUrl || nonBlobUrl || maleJob?.previewUrl || nonBlobMaleUrl || femaleJob?.previewUrl || nonBlobFemaleUrl;
 
     // 2. Close modal immediately & insert optimistic Saving item into state
-    handleCloseAddModal(Boolean(fileJob));
+    handleCloseAddModal(Boolean(fileJob || maleJob || femaleJob));
 
     const optimisticItem: Exercise = {
       id: newId,
@@ -729,6 +781,10 @@ export default function AdminWorkoutEditor() {
       imageUrl: previewDisplayUrl,
       customMediaUrl: previewDisplayUrl,
       customMediaType: isVideo ? "video" : "image",
+      maleGifUrl: maleJob?.previewUrl || nonBlobMaleUrl,
+      femaleGifUrl: femaleJob?.previewUrl || nonBlobFemaleUrl,
+      maleMediaType: maleJob?.mediaType || snapshotWorkout.maleMediaType || "image",
+      femaleMediaType: femaleJob?.mediaType || snapshotWorkout.femaleMediaType || "image",
       recommendedSets: snapshotWorkout.recommendedSets || "3-4",
       recommendedReps: snapshotWorkout.recommendedReps || "10-12",
       durationMinutes: snapshotWorkout.durationMinutes || 10,
@@ -743,16 +799,29 @@ export default function AdminWorkoutEditor() {
     };
     setOptimisticExercise(optimisticItem);
 
-    // 3. Background upload (if file selected) + single Firestore write; swap blob URL silently & revoke
+    // 3. Background upload (if files selected) + single Firestore write; swap blob URL silently & revoke
     void (async () => {
       try {
         let finalMediaUrl = nonBlobUrl;
         let finalHash = fileJob?.sha256 || "";
+        let finalMaleUrl = nonBlobMaleUrl;
+        let finalFemaleUrl = nonBlobFemaleUrl;
 
         if (fileJob) {
           const uploadRes = await uploadMediaToCloudWithHash(fileJob.file, newId, fileJob.mediaType);
           finalMediaUrl = uploadRes.url;
           finalHash = uploadRes.sha256 || finalHash;
+        }
+        if (maleJob) {
+          const maleRes = await uploadMediaToCloudWithHash(maleJob.file, `${newId}_male`, maleJob.mediaType);
+          finalMaleUrl = maleRes.url;
+        }
+        if (femaleJob) {
+          const femaleRes = await uploadMediaToCloudWithHash(femaleJob.file, `${newId}_female`, femaleJob.mediaType);
+          finalFemaleUrl = femaleRes.url;
+        }
+        if (!finalMediaUrl) {
+          finalMediaUrl = finalMaleUrl || finalFemaleUrl || "";
         }
 
         const asyncDup = findExistingExerciseByGif(
@@ -761,7 +830,7 @@ export default function AdminWorkoutEditor() {
           newId,
           finalHash
         );
-        if (asyncDup) {
+        if (asyncDup && finalMediaUrl !== finalMaleUrl && finalMediaUrl !== finalFemaleUrl) {
           throw new Error(formatWorkoutExistsError(asyncDup));
         }
 
@@ -772,19 +841,21 @@ export default function AdminWorkoutEditor() {
           customMediaType: isVideo ? "video" : "image",
           gifUrl: finalMediaUrl,
           imageUrl: finalMediaUrl,
+          ...(finalMaleUrl ? { maleGifUrl: finalMaleUrl, maleMediaType: maleJob?.mediaType || snapshotWorkout.maleMediaType || "image" } : {}),
+          ...(finalFemaleUrl ? { femaleGifUrl: finalFemaleUrl, femaleMediaType: femaleJob?.mediaType || snapshotWorkout.femaleMediaType || "image" } : {}),
           ...(finalHash ? { gifHash: finalHash } : {}),
           isSaving: false
         });
 
-        if (fileJob?.previewUrl) {
-          URL.revokeObjectURL(fileJob.previewUrl);
-        }
+        if (fileJob?.previewUrl) URL.revokeObjectURL(fileJob.previewUrl);
+        if (maleJob?.previewUrl) URL.revokeObjectURL(maleJob.previewUrl);
+        if (femaleJob?.previewUrl) URL.revokeObjectURL(femaleJob.previewUrl);
       } catch (err: any) {
         console.error(err);
         removeOptimisticExercise(newId);
-        if (fileJob?.previewUrl) {
-          URL.revokeObjectURL(fileJob.previewUrl);
-        }
+        if (fileJob?.previewUrl) URL.revokeObjectURL(fileJob.previewUrl);
+        if (maleJob?.previewUrl) URL.revokeObjectURL(maleJob.previewUrl);
+        if (femaleJob?.previewUrl) URL.revokeObjectURL(femaleJob.previewUrl);
         setCloudErrorMsg(err?.message || "Failed to create workout.");
       }
     })();
@@ -834,6 +905,52 @@ export default function AdminWorkoutEditor() {
       URL.revokeObjectURL(previewUrl);
       console.error("File preview error:", err);
       setCloudErrorMsg(err?.message || "Failed to prepare file preview.");
+    }
+  };
+
+  // Handle gender-specific (Male / Female) GIF or video upload inside Add / Edit modals
+  const handleGenderMediaUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    gender: "male" | "female",
+    isNew: boolean
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    if (file.size > 25 * 1024 * 1024) {
+      setCloudErrorMsg("Uploaded media file exceeds 25MB limit.");
+      return;
+    }
+    const mediaType: "image" | "video" = file.type.startsWith("video/") ? "video" : "image";
+    const previewUrl = URL.createObjectURL(file);
+    try {
+      const sha256 = await AssetManifestService.computeBlobSha256(file);
+      const selection: PendingMediaSelection = { file, previewUrl, sha256, mediaType };
+      if (isNew) {
+        if (gender === "male") {
+          if (pendingNewMaleFile?.previewUrl) URL.revokeObjectURL(pendingNewMaleFile.previewUrl);
+          setPendingNewMaleFile(selection);
+          setNewWorkout(prev => ({ ...prev, maleGifUrl: previewUrl, maleMediaType: mediaType }));
+        } else {
+          if (pendingNewFemaleFile?.previewUrl) URL.revokeObjectURL(pendingNewFemaleFile.previewUrl);
+          setPendingNewFemaleFile(selection);
+          setNewWorkout(prev => ({ ...prev, femaleGifUrl: previewUrl, femaleMediaType: mediaType }));
+        }
+      } else {
+        if (gender === "male") {
+          if (pendingEditMaleFile?.previewUrl) URL.revokeObjectURL(pendingEditMaleFile.previewUrl);
+          setPendingEditMaleFile(selection);
+          setEditForm(prev => ({ ...prev, maleGifUrl: previewUrl, maleMediaType: mediaType }));
+        } else {
+          if (pendingEditFemaleFile?.previewUrl) URL.revokeObjectURL(pendingEditFemaleFile.previewUrl);
+          setPendingEditFemaleFile(selection);
+          setEditForm(prev => ({ ...prev, femaleGifUrl: previewUrl, femaleMediaType: mediaType }));
+        }
+      }
+      setCloudErrorMsg(null);
+    } catch (err: any) {
+      URL.revokeObjectURL(previewUrl);
+      setCloudErrorMsg(err?.message || "Failed to prepare gender media preview.");
     }
   };
 
@@ -1656,6 +1773,16 @@ export default function AdminWorkoutEditor() {
                                 {m}
                               </span>
                             ))}
+                            {exercise.maleGifUrl && (
+                              <span className="text-[9px] font-mono font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-500/30 px-1.5 py-0.5 rounded-md" title="Has dedicated Male GIF">
+                                M GIF
+                              </span>
+                            )}
+                            {exercise.femaleGifUrl && (
+                              <span className="text-[9px] font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-500/30 px-1.5 py-0.5 rounded-md" title="Has dedicated Female GIF">
+                                F GIF
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-1">
@@ -2201,6 +2328,124 @@ export default function AdminWorkoutEditor() {
                     </div>
                   </div>
                 )}
+
+                {/* Gender-Specific GIF / Video Media (used by AI Workout Generator for Men & Women) */}
+                <div className="pt-3 mt-3 border-t border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Male Media */}
+                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-[#121216] border border-sky-200 dark:border-sky-900/50">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black uppercase text-sky-700 dark:text-sky-300">Male GIF / Video</span>
+                      {editForm.maleGifUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (pendingEditMaleFile?.previewUrl) URL.revokeObjectURL(pendingEditMaleFile.previewUrl);
+                            setPendingEditMaleFile(null);
+                            setEditForm({ ...editForm, maleGifUrl: "" });
+                          }}
+                          className="text-[10px] font-bold text-neutral-500 hover:text-red-500 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-14 h-14 rounded-lg bg-[#111] overflow-hidden shrink-0 border border-neutral-300 dark:border-neutral-800">
+                        {editForm.maleGifUrl ? (
+                          <UnifiedExerciseMedia
+                            exerciseName={`${editForm.name || "Exercise"} (Male)`}
+                            mediaUrl={editForm.maleGifUrl}
+                            fitContainer={true}
+                            priority={true}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[9px] font-mono text-neutral-500 text-center px-1">
+                            Uses Default
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <input
+                          type="text"
+                          placeholder="Male GIF / Video URL"
+                          value={editForm.maleGifUrl || ""}
+                          onChange={(e) => setEditForm({ ...editForm, maleGifUrl: e.target.value })}
+                          className="w-full min-h-[34px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#171717] dark:text-white focus:border-sky-500 outline-none"
+                        />
+                        <label className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer hover:underline">
+                          <ImageIcon className="w-3 h-3" />
+                          Upload Male GIF
+                          <input
+                            type="file"
+                            accept="image/*,video/*"
+                            onChange={(e) => handleGenderMediaUpload(e, "male", false)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Female Media */}
+                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-[#121216] border border-rose-200 dark:border-rose-900/50">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black uppercase text-rose-700 dark:text-rose-300">Female GIF / Video</span>
+                      {editForm.femaleGifUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (pendingEditFemaleFile?.previewUrl) URL.revokeObjectURL(pendingEditFemaleFile.previewUrl);
+                            setPendingEditFemaleFile(null);
+                            setEditForm({ ...editForm, femaleGifUrl: "" });
+                          }}
+                          className="text-[10px] font-bold text-neutral-500 hover:text-red-500 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-14 h-14 rounded-lg bg-[#111] overflow-hidden shrink-0 border border-neutral-300 dark:border-neutral-800">
+                        {editForm.femaleGifUrl ? (
+                          <UnifiedExerciseMedia
+                            exerciseName={`${editForm.name || "Exercise"} (Female)`}
+                            mediaUrl={editForm.femaleGifUrl}
+                            fitContainer={true}
+                            priority={true}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[9px] font-mono text-neutral-500 text-center px-1">
+                            Uses Default
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <input
+                          type="text"
+                          placeholder="Female GIF / Video URL"
+                          value={editForm.femaleGifUrl || ""}
+                          onChange={(e) => setEditForm({ ...editForm, femaleGifUrl: e.target.value })}
+                          className="w-full min-h-[34px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#171717] dark:text-white focus:border-rose-500 outline-none"
+                        />
+                        <label className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 cursor-pointer hover:underline">
+                          <ImageIcon className="w-3 h-3" />
+                          Upload Female GIF
+                          <input
+                            type="file"
+                            accept="image/*,video/*"
+                            onChange={(e) => handleGenderMediaUpload(e, "female", false)}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[10px] text-neutral-500 font-medium">
+                  Optional: Assign separate Male and Female demo GIFs so the AI generator automatically picks the right demonstration for men and women.
+                </p>
               </div>
 
               {/* Admin-Managed Exercise Form & Equipment Instructions */}
@@ -2738,6 +2983,50 @@ export default function AdminWorkoutEditor() {
                         accept="image/*,video/*" 
                         onChange={(e) => handleModalFileUpload(e, true)} 
                         className="hidden" 
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* Gender-Specific GIF / Video Media (New Workout Modal) */}
+                <div className="pt-3 mt-3 border-t border-[#E5E5E5] dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-[#121216] border border-sky-200 dark:border-sky-900/50">
+                    <span className="block text-[11px] font-black uppercase text-sky-700 dark:text-sky-300">Male GIF / Video</span>
+                    <input
+                      type="text"
+                      placeholder="Male GIF / Video URL"
+                      value={newWorkout.maleGifUrl || ""}
+                      onChange={(e) => setNewWorkout({ ...newWorkout, maleGifUrl: e.target.value })}
+                      className="w-full min-h-[34px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#171717] dark:text-white focus:border-sky-500 outline-none"
+                    />
+                    <label className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 dark:text-sky-300 cursor-pointer hover:underline">
+                      <ImageIcon className="w-3 h-3" />
+                      Upload Male GIF
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        onChange={(e) => handleGenderMediaUpload(e, "male", true)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-[#121216] border border-rose-200 dark:border-rose-900/50">
+                    <span className="block text-[11px] font-black uppercase text-rose-700 dark:text-rose-300">Female GIF / Video</span>
+                    <input
+                      type="text"
+                      placeholder="Female GIF / Video URL"
+                      value={newWorkout.femaleGifUrl || ""}
+                      onChange={(e) => setNewWorkout({ ...newWorkout, femaleGifUrl: e.target.value })}
+                      className="w-full min-h-[34px] bg-[#F7F7F7] dark:bg-[#18181D] border border-[#D4D4D4] dark:border-neutral-700 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#171717] dark:text-white focus:border-rose-500 outline-none"
+                    />
+                    <label className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300 cursor-pointer hover:underline">
+                      <ImageIcon className="w-3 h-3" />
+                      Upload Female GIF
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        onChange={(e) => handleGenderMediaUpload(e, "female", true)}
+                        className="hidden"
                       />
                     </label>
                   </div>

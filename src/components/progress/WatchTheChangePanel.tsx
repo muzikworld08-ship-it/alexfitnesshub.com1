@@ -8,6 +8,7 @@ import {
 } from "../../services/progressMediaService";
 import { EmptyStateCard, InlineToast, InlineValidationText, triggerRecordHaptic } from "../ui/InteractivePrimitives";
 import { subscribeAuthUid } from "../../lib/firebase";
+import { getLocalDateKey } from "../../utils/timezone";
 
 interface WatchTheChangePanelProps {
   userId?: string;
@@ -72,7 +73,7 @@ export default function WatchTheChangePanel({ userId }: WatchTheChangePanelProps
     }
     setError(null);
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateKey(Date.now());
       const item = await uploadProgressPhoto(userId, file, today, weightInput, photos.length);
       const next = [...photos, item];
       setPhotos(next);

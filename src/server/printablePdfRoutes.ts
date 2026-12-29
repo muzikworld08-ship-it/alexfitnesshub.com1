@@ -440,7 +440,23 @@ export function registerPrintablePdfRoutes(
       }
 
       const products = getPdfProducts();
-      const product = products.find((p) => p.id === order.productId) || products[0];
+      const product: PrintablePdfProduct = products.find((p) => p.id === order.productId) || products[0] || {
+        id: order.productId,
+        title: order.productTitle || "ALEXFITNESSHUB Printable PDF",
+        shortDescription: "",
+        fullDescription: "",
+        benefits: [],
+        priceNGN: order.amountNGN || 0,
+        coverImage: "",
+        previewPages: [],
+        pageCount: 1,
+        category: "Journal",
+        requiresPersonalization: !!order.personalizationRequired,
+        isActive: true,
+        salesCount: 0,
+        createdAt: order.createdAt,
+        updatedAt: order.createdAt
+      };
 
       let targetFilePath = "";
       let downloadFilename = `${product.title.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;

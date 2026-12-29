@@ -28,6 +28,7 @@ import CardioDayCard from "./CardioDayCard";
 import { useCombinedCardioDone } from "../services/cardioDayMediaService";
 import ProgramCooldownWaitingScreen from "./ProgramCooldownWaitingScreen";
 import ProgramTodayStage from "./ProgramTodayStage";
+import { addDaysToLocalDateKey, getLocalDateKey } from "../utils/timezone";
 import { recordDailyWorkoutCompletion, getProgramWaitState } from "../utils/programWaitManager";
 import { resolveAthleteTier } from "../utils/athleteContext";
 import { useLocalDateKey } from "../services/dateTimeService";
@@ -957,9 +958,7 @@ export default function BellyFatShredView() {
       const targetWater = user?.gender?.toLowerCase() === "male" ? 4 : 3;
       let perfectStreak = initialProgress.streaks?.hydrationStreak || 0;
       // If yesterday was met, streak increment, else reset
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split("T")[0];
+      const yesterdayStr = addDaysToLocalDateKey(getLocalDateKey(Date.now(), user?.timeZone), -1);
       const yesterdayAmount = initialProgress.hydrationHistory?.[yesterdayStr] || 0;
       if (yesterdayAmount >= targetWater) {
         perfectStreak += 1;

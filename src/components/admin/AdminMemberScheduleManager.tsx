@@ -22,6 +22,7 @@ import {
   WEEKDAY_SHORT_LABELS
 } from "../../services/universalSchedulingEngine";
 import { CloudSyncStatusBadge } from "../CloudSyncStatusBadge";
+import RestDayCard from "../RestDayCard";
 
 interface AdminMemberScheduleManagerProps {
   selectedProgramId: string;
@@ -48,9 +49,10 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
   // Member selector & weekly schedule customization
   const [selectedMemberUid, setSelectedMemberUid] = useState<string>("");
   const [memberEnrollment, setMemberEnrollment] = useState<MemberEnrollmentDoc | null>(null);
-  const [selectedTrainingDays, setSelectedTrainingDays] = useState<WeekdayKey[]>(["mon", "tue", "wed", "thu", "fri", "sat"]);
+  const [memberHasSavedSchedule, setMemberHasSavedSchedule] = useState<boolean>(false);
+  const [selectedTrainingDays, setSelectedTrainingDays] = useState<WeekdayKey[]>([]);
   const [weekdayOverrides, setWeekdayOverrides] = useState<Partial<Record<WeekdayKey, { activityType: ActivityType; title?: string }>>>({});
-  const [startDateKey, setStartDateKey] = useState<string>(() => toLocalDateKey(new Date()));
+  const [startDateKey, setStartDateKey] = useState<string>("");
   const [previewDateKey, setPreviewDateKey] = useState<string>(() => toLocalDateKey(new Date()));
   const [loadingMember, setLoadingMember] = useState<boolean>(false);
   const [savingMember, setSavingMember] = useState<boolean>(false);
@@ -91,18 +93,14 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
         if (!active) return;
         setMemberEnrollment(enr || null);
         setDailyHistory(direct.dailyRoutines || {});
-        if (enr?.startDateKey) {
-          setStartDateKey(enr.startDateKey);
-        }
+        setStartDateKey(enr?.startDateKey && /^\d{4}-\d{2}-\d{2}$/.test(enr.startDateKey) ? enr.startDateKey : "");
+        const hasWkDays = Boolean(wk && Array.isArray(wk.selectedTrainingDays) && wk.selectedTrainingDays.length > 0);
+        setMemberHasSavedSchedule(Boolean(hasWkDays || enr?.startDateKey));
         if (wk) {
-          setSelectedTrainingDays(
-            Array.isArray(wk.selectedTrainingDays) && wk.selectedTrainingDays.length > 0
-              ? wk.selectedTrainingDays
-              : ["mon", "tue", "wed", "thu", "fri", "sat"]
-          );
+          setSelectedTrainingDays(hasWkDays ? wk.selectedTrainingDays : []);
           setWeekdayOverrides(wk.weekdayOverrides || {});
         } else {
-          setSelectedTrainingDays(["mon", "tue", "wed", "thu", "fri", "sat"]);
+          setSelectedTrainingDays([]);
           setWeekdayOverrides({});
         }
       } catch (err: any) {
@@ -120,7 +118,6 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
   const handleToggleWeekday = (dayKey: WeekdayKey) => {
     setSelectedTrainingDays((prev) => {
       if (prev.includes(dayKey)) {
-        if (prev.length <= 1) return prev; // require at least 1 active day
         return prev.filter((d) => d !== dayKey);
       }
       return WEEKDAY_ORDER.filter((d) => d === dayKey || prev.includes(d));
@@ -168,13 +165,18 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
 
   const handleSaveMemberSchedule = async () => {
     if (!selectedMemberUid) return;
+    if (selectedTrainingDays.length === 0) {
+      setMemberErrorMsg("Select at least one training day (or click a frequency preset) before saving.");
+      return;
+    }
     setSavingMember(true);
     setMemberSaveMsg(null);
     setMemberErrorMsg(null);
 
     const tz = memberEnrollment?.timeZone || getBrowserTimeZone();
     const catalogMeta = CORE_PROGRAM_CATALOG.find((c) => c.id === selectedProgramId);
-    const totalDays = memberEnrollment?.totalDays || catalogMeta?.totalDays || 90;
+    const totalDays = memberEnrollment?.totalDays || catalogMeta?.totalDays || 0;
+    const effectiveStartDateKey = startDateKey || toLocalDateKey(new Date(), tz);
 
     const weeklyPayload: Omit<MemberWeeklyScheduleDoc, "userId" | "updatedAt"> = {
       programId: selectedProgramId,
@@ -187,7 +189,7 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
 
     const enrollmentPayload: Omit<MemberEnrollmentDoc, "userId" | "updatedAt"> = {
       programId: selectedProgramId,
-      startDateKey,
+      startDateKey: effectiveStartDateKey,
       timeZone: tz,
       track: memberEnrollment?.track || "beginner",
       status: memberEnrollment?.status || "active",
@@ -216,6 +218,8 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
       if (!clientEnrRes.ok && !apiOk) {
         throw new Error(clientEnrRes.error || "Failed saving member enrollment.");
       }
+      setStartDateKey(effectiveStartDateKey);
+      setMemberHasSavedSchedule(true);
       setMemberSaveMsg(
         `Saved ${selectedTrainingDays.length}-day/week schedule (${selectedTrainingDays.map((d) => WEEKDAY_SHORT_LABELS[d]).join(", ")}) for member.`
       );
@@ -226,37 +230,48 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
     }
   };
 
-  // Live Member Daily View Preview
+  const catalogMeta = useMemo(
+    () => CORE_PROGRAM_CATALOG.find((c) => c.id === selectedProgramId),
+    [selectedProgramId]
+  );
+
+  // Live Member Daily View Preview (uses real member settings — never hardcoded mocks)
   const livePreview = useMemo(() => {
-    const mockWeekly: MemberWeeklyScheduleDoc = {
-      userId: selectedMemberUid || "preview",
-      programId: selectedProgramId,
-      trainingDaysPerWeek: selectedTrainingDays.length,
-      selectedTrainingDays,
-      weekdayOverrides,
-      timeZone: memberEnrollment?.timeZone || getBrowserTimeZone()
-    };
-    const mockEnrollment: MemberEnrollmentDoc = {
-      userId: selectedMemberUid || "preview",
-      programId: selectedProgramId,
-      startDateKey,
-      timeZone: memberEnrollment?.timeZone || getBrowserTimeZone(),
-      track: memberEnrollment?.track || "beginner",
-      status: "active",
-      totalDays: 180
-    };
+    const memberTz = memberEnrollment?.timeZone || getBrowserTimeZone();
+    const previewWeekly: MemberWeeklyScheduleDoc | null =
+      selectedTrainingDays.length > 0 || Object.keys(weekdayOverrides).length > 0
+        ? {
+            userId: selectedMemberUid || "preview",
+            programId: selectedProgramId,
+            trainingDaysPerWeek: selectedTrainingDays.length,
+            selectedTrainingDays,
+            weekdayOverrides,
+            timeZone: memberTz
+          }
+        : null;
+    const previewEnrollment: MemberEnrollmentDoc | null = startDateKey
+      ? {
+          userId: selectedMemberUid || "preview",
+          programId: selectedProgramId,
+          startDateKey,
+          timeZone: memberTz,
+          track: memberEnrollment?.track || "beginner",
+          status: memberEnrollment?.status || "active",
+          totalDays: memberEnrollment?.totalDays || catalogMeta?.totalDays || 0
+        }
+      : null;
     return resolveDailySchedule({
       programId: selectedProgramId,
       targetDate: previewDateKey,
-      timeZone: mockEnrollment.timeZone,
-      track: mockEnrollment.track,
+      timeZone: memberTz,
+      track: memberEnrollment?.track || "beginner",
       tier: "beginner",
       allExercises: exercises || [],
       scheduleOverrides,
-      memberWeeklySchedule: mockWeekly,
-      enrollment: mockEnrollment
+      memberWeeklySchedule: previewWeekly,
+      enrollment: previewEnrollment
     });
-  }, [selectedMemberUid, selectedProgramId, selectedTrainingDays, weekdayOverrides, startDateKey, previewDateKey, memberEnrollment, exercises, scheduleOverrides]);
+  }, [selectedMemberUid, selectedProgramId, selectedTrainingDays, weekdayOverrides, startDateKey, previewDateKey, memberEnrollment, catalogMeta, exercises, scheduleOverrides]);
 
   const previewHistoryRecord = dailyHistory[previewDateKey];
 
@@ -349,6 +364,12 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
               </span>
             )}
           </div>
+
+          {!loadingMember && !memberHasSavedSchedule && selectedMemberUid && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-600/40 text-xs font-bold text-amber-900 dark:text-amber-200">
+              No schedule configured for this member yet. Pick their training days and start date below, then click Save.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -533,13 +554,34 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
             )}
 
             {livePreview.isRestDay && (
-              <div className="space-y-1.5 text-xs text-[#444444] dark:text-neutral-300">
-                <p>{livePreview.restNotes}</p>
-                {livePreview.nextTrainingWeekdayLabel && (
-                  <p className="text-[#9A7B1C] dark:text-[#D4AF37] font-bold">
-                    Next scheduled training: {livePreview.nextTrainingWeekdayLabel} ({livePreview.nextTrainingDateKey})
-                  </p>
-                )}
+              <div className="pt-1 space-y-3">
+                <RestDayCard
+                  programId={selectedProgramId}
+                  programName={catalogMeta?.name || selectedProgramId}
+                  dayNumber={livePreview.dayNumber}
+                  totalDays={livePreview.totalDays || undefined}
+                  weekdayLabel={livePreview.weekdayLabel}
+                  dateKey={livePreview.dateKey}
+                  restNotes={livePreview.restNotes}
+                  nextTrainingWeekdayLabel={livePreview.nextTrainingWeekdayLabel}
+                  nextTrainingDateKey={livePreview.nextTrainingDateKey}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const wdKey = livePreview.weekdayKey;
+                    setSelectedTrainingDays((prev) =>
+                      prev.includes(wdKey) ? prev : WEEKDAY_ORDER.filter((d) => d === wdKey || prev.includes(d))
+                    );
+                    setWeekdayOverrides((prev) => ({
+                      ...prev,
+                      [wdKey]: { activityType: "WORKOUT" }
+                    }));
+                  }}
+                  className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider cursor-pointer transition"
+                >
+                  Turn {livePreview.weekdayLabel} Into Workout Day
+                </button>
               </div>
             )}
 

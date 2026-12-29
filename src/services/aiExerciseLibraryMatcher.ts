@@ -28,6 +28,10 @@ export interface RawLibraryExercise {
   genderSuitability?: string;
   womenCategories?: string[];
   gifUrl?: string;
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
+  maleMediaType?: "image" | "video";
+  femaleMediaType?: "image" | "video";
   customMediaUrl?: string;
   imageUrl?: string;
   originalUrlOrBase64?: string;
@@ -67,6 +71,8 @@ export interface EligibleExerciseRecord {
   difficulty: AiChallengeLevel;
   level?: AiChallengeLevel;
   gifUrl: string;
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
   imageUrl: string;
   recommendedSets?: string;
   recommendedReps?: string;
@@ -313,27 +319,45 @@ export function isValidRealMediaUrl(raw: unknown): raw is string {
 /**
  * Extracts the authoritative existing GIF/media URL for an exercise record and rejects conflicting pairings.
  */
-export function resolveVerifiedExerciseGif(record: RawLibraryExercise): {
+export function resolveVerifiedExerciseGif(
+  record: RawLibraryExercise,
+  userGender?: string | null
+): {
   gifUrl: string;
+  maleGifUrl?: string;
+  femaleGifUrl?: string;
   imageUrl: string;
   conflicting: boolean;
 } {
   const name = String(record.name || record.exerciseName || "").trim();
+  const maleGifUrl = isValidRealMediaUrl(record.maleGifUrl) ? record.maleGifUrl.trim() : undefined;
+  const femaleGifUrl = isValidRealMediaUrl(record.femaleGifUrl) ? record.femaleGifUrl.trim() : undefined;
+  const normGender = String(userGender || "").trim().toLowerCase();
+  const preferredGenderUrl =
+    (normGender === "female" || normGender === "woman" || normGender === "women") && femaleGifUrl
+      ? femaleGifUrl
+      : (normGender === "male" || normGender === "man" || normGender === "men") && maleGifUrl
+      ? maleGifUrl
+      : undefined;
+
   const candidates = [
+    preferredGenderUrl,
     record.customMediaUrl,
     record.gifUrl,
+    maleGifUrl,
+    femaleGifUrl,
     record.imageUrl,
     record.originalUrlOrBase64,
   ];
   const validUrl = candidates.find(isValidRealMediaUrl) || "";
   if (!validUrl) {
-    return { gifUrl: "", imageUrl: "", conflicting: false };
+    return { gifUrl: "", maleGifUrl, femaleGifUrl, imageUrl: "", conflicting: false };
   }
   if (name && isMediaUrlConflictingWithExercise(name, validUrl)) {
-    return { gifUrl: "", imageUrl: "", conflicting: true };
+    return { gifUrl: "", maleGifUrl, femaleGifUrl, imageUrl: "", conflicting: true };
   }
   const imageUrl = isValidRealMediaUrl(record.imageUrl) ? record.imageUrl : validUrl;
-  return { gifUrl: validUrl, imageUrl, conflicting: false };
+  return { gifUrl: validUrl, maleGifUrl, femaleGifUrl, imageUrl, conflicting: false };
 }
 
 function normalizeEquipmentList(raw: string | string[] | undefined): string[] {
@@ -529,8 +553,8 @@ export function filterEligibleExercisesForChallenge(
       }
     }
 
-    // 4. Real GIF / media validation (with anti-collision guard)
-    const media = resolveVerifiedExerciseGif(raw);
+    // 4. Real GIF / media validation (with anti-collision guard & gender GIF resolution)
+    const media = resolveVerifiedExerciseGif(raw, input.userGender);
     if (media.conflicting) {
       rejectedSummary.conflictingMedia += 1;
       continue;
@@ -615,6 +639,8 @@ export function filterEligibleExercisesForChallenge(
       difficulty: exDifficulty,
       level: exDifficulty,
       gifUrl: media.gifUrl,
+      ...(media.maleGifUrl ? { maleGifUrl: media.maleGifUrl } : {}),
+      ...(media.femaleGifUrl ? { femaleGifUrl: media.femaleGifUrl } : {}),
       imageUrl: media.imageUrl,
       ...(raw.recommendedSets ? { recommendedSets: String(raw.recommendedSets).slice(0, 24) } : {}),
       ...(raw.recommendedReps ? { recommendedReps: String(raw.recommendedReps).slice(0, 32) } : {}),

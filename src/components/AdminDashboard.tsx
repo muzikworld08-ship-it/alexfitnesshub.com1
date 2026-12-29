@@ -28,6 +28,7 @@ import { auth, db, getFirebaseIdToken, isMockFirebase, safeFirestoreSetDoc, subs
 import { doc, getDoc } from "firebase/firestore";
 import { sendEmailVerification } from "firebase/auth";
 import { PREMIUM_CHALLENGES } from "./Premium90DayChallenge";
+import { addDaysToLocalDateKey, getLocalDateKey } from "../utils/timezone";
 import UnifiedExerciseMedia from "./UnifiedExerciseMedia";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { uploadMediaToCloud, saveExerciseMediaToDatabase } from "../utils/mediaStorageService";
@@ -474,7 +475,7 @@ export default function AdminDashboard() {
       completedDays: Array.from({ length: Math.max(0, enrollDayNum - 1) }, (_, i) => i + 1),
       workoutHistory: Array.from({ length: Math.max(0, enrollDayNum - 1) }, (_, i) => ({
         dayNum: i + 1,
-        date: new Date(Date.now() - (enrollDayNum - 1 - i) * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+        date: addDaysToLocalDateKey(getLocalDateKey(Date.now()), -(enrollDayNum - 1 - i)),
         durationMinutes: 45,
         caloriesBurned: 350
       })),
