@@ -13,9 +13,6 @@ import {
   resolveOfflineMediaUri
 } from "../services/offlineMediaCache";
 import { registerOverlayBackHandler } from "../utils/backNavigation";
-import { resolveConvertedExerciseMedia, resolveOptimizedStaticImage } from "../utils/convertedMedia";
-import { useDataSaver } from "../utils/dataSaver";
-import { useMediaViewportActive } from "../utils/useMediaViewportActive";
 
 const isValidMediaUrl = (u?: string | null): u is string => {
   if (!u || typeof u !== "string") return false;
@@ -93,8 +90,6 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
         ? "exercise-media--showcase"
         : "exercise-media";
   const { exercises, loading: hookLoading } = useCentralizedExercises();
-  const { isDataSaver } = useDataSaver();
-  const { ref: viewportRef, isTabVisible, shouldLoadMedia } = useMediaViewportActive("160px");
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -119,7 +114,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
   );
   const rawMediaUrl = (isValidMediaUrl(authentic.gifUrl) ? authentic.gifUrl : "") || defaultFallbackUrl;
   const computedResolvedUrl = useMemo(
-    () => resolveOptimizedStaticImage(resolveAdminMediaUrl(rawMediaUrl) || defaultFallbackUrl),
+    () => resolveAdminMediaUrl(rawMediaUrl) || defaultFallbackUrl,
     [rawMediaUrl, defaultFallbackUrl]
   );
 
@@ -129,29 +124,16 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     getCachedOfflineMediaSrcSync(computedResolvedUrl)
   );
   const [retryCount, setRetryCount] = useState(0);
-  const [userActivatedAnimation, setUserActivatedAnimation] = useState(false);
-
   const resolvedMediaUrl =
     fallbackOverrideUrl !== null
       ? fallbackOverrideUrl
       : offlineLocalUri || computedResolvedUrl;
 
-  const converted = useMemo(
-    () => resolveConvertedExerciseMedia(resolvedMediaUrl) || resolveConvertedExerciseMedia(rawMediaUrl),
-    [resolvedMediaUrl, rawMediaUrl]
-  );
-
-  const [isLoaded, setIsLoaded] = useState<boolean>(() =>
-    Boolean(converted) || isImageCached(computedResolvedUrl) || Boolean(offlineLocalUri)
-  );
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => isImageCached(computedResolvedUrl) || Boolean(offlineLocalUri));
   const [hasError, setHasError] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState(false);
-
-  useEffect(() => {
-    setUserActivatedAnimation(false);
-  }, [computedResolvedUrl]);
 
   useEffect(() => {
     let active = true;
@@ -162,9 +144,9 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       setIsPaused(false);
       const syncLocal = getCachedOfflineMediaSrcSync(computedResolvedUrl);
       setOfflineLocalUri(syncLocal);
-      setIsLoaded(Boolean(converted) || isImageCached(computedResolvedUrl) || Boolean(syncLocal));
+      setIsLoaded(isImageCached(computedResolvedUrl) || Boolean(syncLocal));
 
-      if (!syncLocal && computedResolvedUrl && !converted) {
+      if (!syncLocal && computedResolvedUrl) {
         resolveOfflineMediaUri(computedResolvedUrl).then((localUri) => {
           if (active) {
             setOfflineLocalUri(localUri || null);
@@ -182,22 +164,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       active = false;
       window.removeEventListener(OFFLINE_MEDIA_UPDATED_EVENT, syncOfflineResolution);
     };
-  }, [computedResolvedUrl, retryCount, converted]);
-
-  // Pause and release buffered video decoder when scrolled off-screen or when tab is backgrounded
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (!shouldLoadMedia || isPaused) {
-      vid.pause?.();
-      if (!isTabVisible || !shouldLoadMedia) {
-        vid.removeAttribute("src");
-        try {
-          vid.load();
-        } catch {}
-      }
-    }
-  }, [shouldLoadMedia, isTabVisible, isPaused]);
+  }, [computedResolvedUrl, retryCount]);
 
   useEffect(() => {
     if (!isFullscreenModalOpen) return;
@@ -215,20 +182,17 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
     };
   }, [isFullscreenModalOpen]);
 
-  const isExplicitImage = !converted && (checkImageExt(resolvedMediaUrl) || checkImageExt(computedResolvedUrl));
-  const isVideoUrl =
-    Boolean(converted) ||
-    (!isExplicitImage && (checkVideoExt(resolvedMediaUrl) || checkVideoExt(computedResolvedUrl)));
-  const resolvedMediaType = converted
-    ? "video"
-    : isExplicitImage
-      ? "image"
-      : (exercise?.customMediaType === "video" && !isExplicitImage ? "video" : (isVideoUrl ? "video" : "image"));
+  const isExplicitImage = checkImageExt(resolvedMediaUrl) || checkImageExt(computedResolvedUrl);
+  const isVideoUrl = !isExplicitImage && (checkVideoExt(resolvedMediaUrl) || checkVideoExt(computedResolvedUrl));
+  const resolvedMediaType = isExplicitImage
+    ? "image"
+    : (exercise?.customMediaType === "video" && !isExplicitImage ? "video" : (isVideoUrl ? "video" : "image"));
 
   const handleMediaError = () => {
     const activeUrl = resolvedMediaUrl || "";
     const isAlreadyProxied = activeUrl.includes("/api/cdn-image");
 
+    // Stage 0 -> 1: Try streaming current external HTTP/HTTPS image through /api/cdn-image?stream=1
     if (
       fallbackStage === 0 &&
       resolvedMediaType !== "video" &&
@@ -240,6 +204,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       return;
     }
 
+    // Stage <= 1 -> 2: Try catalog/exercise default fallback directly
     if (
       fallbackStage <= 1 &&
       defaultFallbackUrl &&
@@ -251,8 +216,34 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       return;
     }
 
+    // Stage <= 2 -> 3: Try streaming default fallback through /api/cdn-image?stream=1
+    if (
+      fallbackStage <= 2 &&
+      resolvedMediaType !== "video" &&
+      defaultFallbackUrl &&
+      (defaultFallbackUrl.startsWith("http://") || defaultFallbackUrl.startsWith("https://")) &&
+      activeUrl !== toStreamProxyUrl(defaultFallbackUrl)
+    ) {
+      setFallbackStage(3);
+      setFallbackOverrideUrl(toStreamProxyUrl(defaultFallbackUrl));
+      return;
+    }
+
     setHasError(true);
   };
+
+  // Auto-escalate stalled external image fetches (e.g. CDN hotlink/rate throttle in Admin lists) to /api/cdn-image?stream=1
+  useEffect(() => {
+    if (isLoaded || hasError || resolvedMediaType === "video" || fallbackStage > 0) return;
+    const activeUrl = resolvedMediaUrl || "";
+    if (!(activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) || activeUrl.includes("/api/cdn-image")) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handleMediaError();
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [isLoaded, hasError, resolvedMediaType, fallbackStage, resolvedMediaUrl]);
 
   const handleRetryMedia = () => {
     setHasError(false);
@@ -264,10 +255,7 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   const toggleVideoPlay = () => {
     const vid = videoRef.current;
-    if (!vid) {
-      setUserActivatedAnimation(true);
-      return;
-    }
+    if (!vid) return;
     if (vid.paused) {
       vid.play?.().catch(() => {});
       setIsPaused(false);
@@ -295,11 +283,6 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
       }
     }
     setIsFullscreenModalOpen(true);
-  };
-
-  const setCombinedStageRef = (node: HTMLDivElement | null) => {
-    stageRef.current = node;
-    viewportRef.current = node;
   };
 
   if (hookLoading && !exercise && !isValidMediaUrl(mediaUrl)) {
@@ -355,108 +338,40 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
 
   const stageBgClass =
     stageBackgroundClassName ||
-    (resolvedMediaType === "video" && !converted
+    (resolvedMediaType === "video"
       ? "bg-[#111]"
-      : isLoaded || converted
+      : isLoaded
         ? "bg-white"
         : "bg-[#F7F7F7] dark:bg-[#141419]");
-
-  const canPlayAnimated =
-    (shouldLoadMedia || priority) &&
-    isTabVisible &&
-    (!isDataSaver || userActivatedAnimation);
-  const showDataSaverStillGate = Boolean(isDataSaver && !userActivatedAnimation && converted);
 
   return (
     <>
       <div
-        ref={setCombinedStageRef}
+        ref={stageRef}
         className={`${mediaContainerClass} relative group ${stageBgClass} ${className} ${aspectClass}`.trim()}
       >
-        {converted ? (
-          showDataSaverStillGate || !canPlayAnimated ? (
-            <button
-              type="button"
-              onClick={() => setUserActivatedAnimation(true)}
-              aria-label={`Play ${canonicalName || "exercise"} animation`}
-              className="relative w-full h-full flex items-center justify-center bg-white cursor-pointer"
-            >
-              <img
-                src={converted.posterUrl}
-                alt={exercise?.name || exerciseName || "Exercise Media"}
-                loading={priority ? "eager" : "lazy"}
-                decoding="async"
-                className={`w-full h-full object-contain workout-gif-display ${mediaScaleClassName}`.trim()}
-                onLoad={() => setIsLoaded(true)}
-              />
-              {showDataSaverStillGate && (
-                <span className="absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black/80 text-white text-[10px] font-bold tracking-wide">
-                  <Play className="w-3 h-3 fill-current text-[#E53935]" />
-                  <span>Tap to Animate</span>
-                </span>
-              )}
-            </button>
-          ) : (
+        {resolvedMediaType === "video" ? (
+          <>
             <video
-              key={`${converted.id}-${retryCount}`}
+              key={`${resolvedMediaUrl}-${retryCount}`}
               ref={videoRef}
-              poster={converted.posterUrl}
+              src={resolvedMediaUrl}
               autoPlay
               loop
               muted={isMuted}
               playsInline
               preload={priority ? "auto" : "metadata"}
               {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-              className={`w-full h-full object-contain workout-gif-display bg-white ${mediaScaleClassName}`.trim()}
+              className={`w-full h-full object-contain workout-gif-display ${mediaScaleClassName}`.trim()}
               onCanPlay={(e) => {
                 setIsLoaded(true);
-                if (!isPaused && isTabVisible) {
+                if (!isPaused) {
                   (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
                 }
               }}
               onError={handleMediaError}
-            >
-              <source src={converted.mp4Url} type="video/mp4" />
-              <source src={converted.webmUrl} type="video/webm" />
-            </video>
-          )
-        ) : resolvedMediaType === "video" ? (
-          <>
-            {canPlayAnimated ? (
-              <video
-                key={`${resolvedMediaUrl}-${retryCount}`}
-                ref={videoRef}
-                src={resolvedMediaUrl}
-                autoPlay
-                loop
-                muted={isMuted}
-                playsInline
-                preload={priority ? "auto" : "metadata"}
-                {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-                className={`w-full h-full object-contain workout-gif-display ${mediaScaleClassName}`.trim()}
-                onCanPlay={(e) => {
-                  setIsLoaded(true);
-                  if (!isPaused && isTabVisible) {
-                    (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-                  }
-                }}
-                onError={handleMediaError}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setUserActivatedAnimation(true)}
-                className="w-full h-full flex flex-col items-center justify-center bg-[#111] text-white gap-1.5 cursor-pointer"
-              >
-                <Play className="w-6 h-6 text-[#E53935]" />
-                {isDataSaver && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-300">
-                    Data Saver · Tap to Load Video
-                  </span>
-                )}
-              </button>
-            )}
-            {!isLoaded && canPlayAnimated && (
+            />
+            {!isLoaded && (
               <div className="absolute inset-0 bg-[#111]/85 flex flex-col items-center justify-center space-y-2 z-10">
                 <Dumbbell className={`${useFitContainer ? "w-5 h-5" : "w-7 h-7"} text-[var(--text-muted)] dark:text-neutral-400 animate-pulse`} />
                 {!useFitContainer && (
@@ -467,17 +382,6 @@ export const UnifiedExerciseMedia: React.FC<UnifiedExerciseMediaProps> = React.m
               </div>
             )}
           </>
-        ) : !canPlayAnimated && resolvedMediaUrl.toLowerCase().includes(".gif") ? (
-          <button
-            type="button"
-            onClick={() => setUserActivatedAnimation(true)}
-            className="w-full h-full flex flex-col items-center justify-center bg-[#F7F7F7] dark:bg-[#141419] text-[#171717] dark:text-white gap-1.5 p-3 cursor-pointer"
-          >
-            <Play className="w-5 h-5 text-[#E53935]" />
-            <span className="text-[10px] font-bold uppercase tracking-wider">
-              Data Saver · Tap to Animate
-            </span>
-          </button>
         ) : (
           <OptimizedImage
             key={`${resolvedMediaUrl}-${retryCount}-${fallbackStage}`}

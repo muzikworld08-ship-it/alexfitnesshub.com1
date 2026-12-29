@@ -1,7 +1,6 @@
 import { initializeApp, getApp, getApps } from "firebase/app";
 import { getAuth, setPersistence, browserLocalPersistence, browserSessionPersistence, inMemoryPersistence } from "firebase/auth";
 import { initializeFirestore, getFirestore, setLogLevel } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
 import firebaseConfig from "../../firebase-applet-config.json";
 import { resolveApiUrl } from "../platform/apiClient";
 import {
@@ -177,12 +176,22 @@ try {
       console.warn("Notice: fallback auth persistence config:", err?.message || err);
     });
   
-  storage = getStorage(
-    app,
-    activeFirebaseConfig.storageBucket
-      ? `gs://${activeFirebaseConfig.storageBucket}`
-      : undefined
-  );
+  if (typeof window !== "undefined") {
+    setTimeout(() => {
+      import("firebase/storage")
+        .then(({ getStorage }) => {
+          if (!storage && app) {
+            storage = getStorage(
+              app,
+              activeFirebaseConfig.storageBucket
+                ? `gs://${activeFirebaseConfig.storageBucket}`
+                : undefined
+            );
+          }
+        })
+        .catch(() => {});
+    }, 500);
+  }
 
   if (typeof window !== "undefined" && db) {
     setTimeout(async () => {

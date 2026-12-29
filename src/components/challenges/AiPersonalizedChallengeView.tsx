@@ -1019,6 +1019,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
             nextTrainingDayNumber={effectiveLockStatus.nextTrainingDayNumber}
             nextTrainingUnlockAtMs={effectiveLockStatus.nextTrainingUnlockAtMs}
             serverNowOffsetMs={serverOffsetMs}
+            onOpenNutrition={() => setView("nutrition")}
           />
         ) : (
           <ProgramCooldownWaitingScreen
@@ -1043,30 +1044,72 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
           <span>Loading today&apos;s workout...</span>
         </div>
       ) : !isLocked && !effectiveLockStatus.isLocked && nextSession ? (
-        <section className="w-full max-w-full min-w-0 overflow-hidden rounded-3xl border border-[#E10600]/40 bg-[#121214] text-white p-5 sm:p-6 flex flex-col gap-4 shadow-xl">
+        <section className="w-full max-w-full min-w-0 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--surface)] text-[var(--fg)] p-5 sm:p-6 flex flex-col gap-4 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1 min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#E10600]">
-                Today&apos;s Workout
+              <p className="text-[11px] font-black uppercase tracking-[0.14em] text-[#E10600]">
+                Week {nextSession.weekNumber} · Day {nextSession.dayNumber} of {totalDays}
               </p>
-              <h3 className="text-xl sm:text-2xl font-black text-white break-words leading-tight">
+              <h3 className="text-xl sm:text-2xl font-black text-[var(--fg)] break-words leading-tight">
                 {nextSession.title}
               </h3>
-              <p className="text-xs text-[#8E8E93]">
-                {nextSession.focus} · {activeWeekPlan?.sessionDurationMinutes || 40} min
+              <p className="text-xs text-[var(--fg-muted)] tabular-nums">
+                {nextSession.focus} · {activeWeekPlan?.sessionDurationMinutes || 40} min · {nextSession.drills.length} drills
               </p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-[#E10600]/15 border border-[#E10600]/35 text-[#E10600] flex items-center justify-center shrink-0">
-              <Dumbbell className="w-6 h-6" />
+            <div className="flex items-center gap-2 shrink-0">
+              {!isAiPaused && !completedWeekNumbers.includes(nextSession.weekNumber) && (
+                <button
+                  type="button"
+                  onClick={() => openSetupForWeek(nextSession.weekNumber)}
+                  className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] hover:border-[#E10600] text-[11px] font-bold text-[var(--fg)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#E10600]" />
+                  <span>Adapt</span>
+                </button>
+              )}
+              <div className="w-11 h-11 rounded-2xl bg-[#E10600]/12 border border-[#E10600]/25 text-[#E10600] flex items-center justify-center shrink-0">
+                <Dumbbell className="w-5 h-5" />
+              </div>
             </div>
           </div>
+
+          {/* Drill Schedule Preview with direct adaptive Swap per drill */}
+          {nextSession.drills.length > 0 && (
+            <div className="divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] overflow-hidden">
+              {nextSession.drills.map((drill, idx) => (
+                <div
+                  key={`${drill.exerciseId}_${idx}`}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--fg)] truncate">
+                      {idx + 1}. {drill.exerciseName}
+                    </p>
+                    <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
+                      {drill.sets} sets × {drill.reps} · {drill.restSeconds || 60}s rest
+                    </p>
+                  </div>
+                  {nextSession.isApproved && (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenSwapModal(nextSession, drill)}
+                      className="min-h-[36px] px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] hover:border-[#E10600] text-[11px] font-bold text-[var(--fg)] shrink-0 cursor-pointer"
+                    >
+                      Swap
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {nextSession.isApproved ? (
             <button
               type="button"
               disabled={verifyingDayId === nextSession.id}
               onClick={() => void handleOpenSessionSafely(nextSession)}
-              className="w-full min-h-[56px] px-6 rounded-2xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2.5 cursor-pointer shadow-lg"
+              className="w-full min-h-[54px] px-6 rounded-2xl bg-[#E10600] hover:bg-[#c50500] disabled:opacity-60 text-white text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2.5 cursor-pointer shadow-sm"
             >
               <Play className="w-5 h-5 fill-current shrink-0" />
               <span>
@@ -1074,7 +1117,7 @@ export const AiPersonalizedChallengeView: React.FC<AiPersonalizedChallengeViewPr
               </span>
             </button>
           ) : (
-            <div className="min-h-[44px] px-4 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-300 text-xs font-bold flex items-center gap-2">
+            <div className="min-h-[44px] px-4 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>Awaiting coach approval. Your daily workout will unlock automatically.</span>
             </div>

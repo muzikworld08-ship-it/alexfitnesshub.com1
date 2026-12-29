@@ -4,9 +4,6 @@ import { getFirestoreDiagnostics, type FirestoreSyncState } from "../lib/firesto
 // Per project requirement, this string must ONLY exist in this store file.
 const STORAGE_KEY = "fit_program_schedule_overrides";
 const UPDATED_AT_KEY = "fit_schedule_overrides_updated_at";
-const FETCHED_AT_KEY = "fit_schedule_overrides_fetched_at";
-const BOOT_FRESHNESS_MS = 15 * 60 * 1000;
-const VISIBILITY_REFRESH_COOLDOWN_MS = 10 * 60 * 1000;
 
 export type ScheduleSource = "remote" | "cache" | "bundled";
 
@@ -141,9 +138,6 @@ export async function refreshScheduleOverridesFromServer(forceFresh = false): Pr
 
     if (res.ok) {
       const data = await res.json();
-      try {
-        window.localStorage.setItem(FETCHED_AT_KEY, String(Date.now()));
-      } catch {}
       if (data && data.overrides && typeof data.overrides === "object") {
         setScheduleOverridesFromRemote(data.overrides, data.updatedAt || data.serverTime, data.source);
       }
@@ -171,37 +165,20 @@ export async function refreshScheduleOverridesFromServer(forceFresh = false): Pr
   return getScheduleOverrides();
 }
 
-function isWarmCacheRecentlySynced(maxAgeMs: number): boolean {
-  if (!memoryOverrides || Object.keys(memoryOverrides).length === 0) return false;
-  try {
-    const raw = window.localStorage.getItem(FETCHED_AT_KEY);
-    const ts = raw ? Number(raw) : 0;
-    return Number.isFinite(ts) && ts > 0 && Date.now() - ts < maxAgeMs;
-  } catch {
-    return false;
-  }
-}
-
 function triggerThrottledAutoRefresh() {
   const now = Date.now();
-  if (now - lastAutoRefreshAt < VISIBILITY_REFRESH_COOLDOWN_MS) return;
-  if (isWarmCacheRecentlySynced(VISIBILITY_REFRESH_COOLDOWN_MS)) return;
+  if (now - lastAutoRefreshAt < 120_000) return;
   lastAutoRefreshAt = now;
   refreshScheduleOverridesFromServer(false);
 }
 
-// Sync latest overrides from server on startup ONLY when warm cache is absent or stale (>15m)
+// Sync latest overrides from server on startup and throttled tab/network transitions (AppContext maintains the single Firestore real-time listener)
 if (typeof window !== "undefined") {
   const hasWarmCache = Boolean(memoryOverrides && Object.keys(memoryOverrides).length > 0);
-  const skipBootFetch = isWarmCacheRecentlySynced(BOOT_FRESHNESS_MS);
-  if (!skipBootFetch) {
-    setTimeout(() => {
-      lastAutoRefreshAt = Date.now();
-      refreshScheduleOverridesFromServer(false);
-    }, hasWarmCache ? 2500 : 100);
-  } else {
+  setTimeout(() => {
     lastAutoRefreshAt = Date.now();
-  }
+    refreshScheduleOverridesFromServer(false);
+  }, hasWarmCache ? 1200 : 80);
 
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {

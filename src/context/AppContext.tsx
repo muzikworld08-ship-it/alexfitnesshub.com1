@@ -21,8 +21,7 @@ import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
 import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
-import { signInWithNativeGoogle, signInWithNativeApple, signOutNative } from "../platform/nativeAuth";
-import { purchaseNativePlan, restoreNativeIapPurchases, type NativeBillingPlan } from "../platform/nativeBilling";
+import type { NativeBillingPlan } from "../platform/nativeBilling";
 import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
 import {
   doesUserNeedOnboarding,
@@ -91,13 +90,8 @@ import {
   formatWorkoutExistsError,
   normalizeGifUrlForComparison
 } from "../utils/exerciseHydration";
-import { fetchAllExerciseMediaFromDatabase } from "../utils/mediaStorageService";
-import { samplePopupTestimonials } from "../data/sampleTestimonials";
-import { queueWelcomeEmail, queueWorkoutSummaryEmail, queueBellyFatShredReminderEmail } from "../lib/mailTriggers";
-import { sendEmail } from "../services/emailNotificationService";
 import { isRestrictedHomeWorkout } from "../utils/adminWorkoutCleaner";
 import { sanitizeFormInstructions } from "../utils/formInstructions";
-import { updatePublicAthleteProfileSummary } from "../services/cardioService";
 import {
   buildClientTimeContextPayload,
   getLocalDateKey,
@@ -1139,7 +1133,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (stored) localOverrides = JSON.parse(stored);
         } catch {}
 
-        // 1. Query cached Express custom-media endpoint ONLY when local cache is cold or >10m old
+        // 1. Query cached Express custom-media endpoint first (already cloud-hydrated in RAM);
+        // fall back to direct Firestore reads only if server endpoint returns empty or fails
         let serverOverrides: Record<string, any> = {};
         let serverDeletedIds: string[] = [];
         let persistentMediaOverrides: Record<string, any> = {};
@@ -1147,50 +1142,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const firestoreDeletedIds: string[] = [];
         let serverSuccess = false;
 
-        let localCacheIsFresh = false;
         try {
-          const fetchedAt = Number(localStorage.getItem("fit_custom_media_fetched_at") || "0");
-          if (
-            Object.keys(localOverrides).length > 0 &&
-            Number.isFinite(fetchedAt) &&
-            Date.now() - fetchedAt < 10 * 60 * 1000
-          ) {
-            localCacheIsFresh = true;
-            serverSuccess = true;
-          }
-        } catch {}
-
-        if (!localCacheIsFresh) {
+          const mediaCtrl = new AbortController();
+          const mediaTimer = setTimeout(() => mediaCtrl.abort(), 1600);
           try {
-            const mediaCtrl = new AbortController();
-            const mediaTimer = setTimeout(() => mediaCtrl.abort(), 1600);
-            try {
-              const apiRes = await fetch("/api/exercises/custom-media", { signal: mediaCtrl.signal });
-              const apiData = await apiRes.json();
-              if (apiData.success && apiData.overrides) {
-                serverOverrides = apiData.overrides;
-                serverSuccess = Object.keys(serverOverrides).length > 0;
-                if (serverSuccess) {
-                  try {
-                    localStorage.setItem("fit_custom_media_fetched_at", String(Date.now()));
-                  } catch {}
-                }
-              }
-              if (apiData.success && Array.isArray(apiData.deletedExerciseIds)) {
-                serverDeletedIds = apiData.deletedExerciseIds;
-              }
-            } finally {
-              clearTimeout(mediaTimer);
+            const apiRes = await fetch("/api/exercises/custom-media", { signal: mediaCtrl.signal });
+            const apiData = await apiRes.json();
+            if (apiData.success && apiData.overrides) {
+              serverOverrides = apiData.overrides;
+              serverSuccess = Object.keys(serverOverrides).length > 0;
             }
-          } catch (sErr) {
-            console.warn("Server overrides fetch warning:", sErr);
+            if (apiData.success && Array.isArray(apiData.deletedExerciseIds)) {
+              serverDeletedIds = apiData.deletedExerciseIds;
+            }
+          } finally {
+            clearTimeout(mediaTimer);
           }
+        } catch (sErr) {
+          console.warn("Server overrides fetch warning:", sErr);
         }
 
         if (!serverSuccess && !isMockFirebase) {
           try {
             persistentMediaOverrides = await Promise.race([
-              fetchAllExerciseMediaFromDatabase(),
+              import("../utils/mediaStorageService").then(({ fetchAllExerciseMediaFromDatabase }) =>
+                fetchAllExerciseMediaFromDatabase()
+              ),
               new Promise<Record<string, any>>(resolve => setTimeout(() => resolve({}), 1500))
             ]);
           } catch (pErr) {
@@ -2150,9 +2127,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         
         // Handle Welcome email trigger for new sign-ups
         if (additionalData?.displayName) {
-          queueWelcomeEmail(email, additionalData.displayName).catch(err => {
-            console.warn("Could not queue welcome email:", err);
-          });
+          import("../lib/mailTriggers")
+            .then(({ queueWelcomeEmail }) => queueWelcomeEmail(email, additionalData.displayName))
+            .catch(err => {
+              console.warn("Could not queue welcome email:", err);
+            });
         }
       } catch (dbErr: any) {
         console.warn("Firestore error during unified profile load/sync:", dbErr);
@@ -3776,6 +3755,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isCapacitorNative()) {
       try {
         localStorage.removeItem("fit_explicitly_logged_out");
+        const { signInWithNativeGoogle } = await import("../platform/nativeAuth");
         const nativeCred = await signInWithNativeGoogle(auth);
         if (nativeCred && nativeCred.user) {
           let isNewSignUp = false;
@@ -3856,6 +3836,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isCapacitorNative()) {
       try {
         localStorage.removeItem("fit_explicitly_logged_out");
+        const { signInWithNativeApple } = await import("../platform/nativeAuth");
         const nativeCred = await signInWithNativeApple(auth);
         if (nativeCred && nativeCred.user) {
           let isNewSignUp = false;
@@ -4065,7 +4046,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn("Push token cleanup notice:", err);
     }
     try {
-      await signOutNative();
+      if (isCapacitorNative()) {
+        const { signOutNative } = await import("../platform/nativeAuth");
+        await signOutNative();
+      }
       if (auth) await signOut(auth);
     } catch (e) {
       console.warn("SignOut notice:", e);
@@ -4129,15 +4113,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // Trigger Congratulations Email after user finishes their exercise
     if (user.email) {
-      sendEmail({
-        to: user.email,
-        recipientName: user.displayName || undefined,
-        programName: "AlexFitnessHub Training Session",
-        dayNumber: 1,
-        caloriesBurned: Math.round((weight || 60) * 0.4 + (reps || 10) * 3),
-        exercisesCompleted: [targetEx?.name || exerciseId],
-        subject: `🎉 Congratulations on Crushing Your ${targetEx?.name || "Workout Drill"}!`
-      }).catch(err => console.warn("[AppContext] Failed to trigger exercise congrats email:", err));
+      import("../services/emailNotificationService")
+        .then(({ sendEmail }) =>
+          sendEmail({
+            to: user.email,
+            recipientName: user.displayName || undefined,
+            programName: "AlexFitnessHub Training Session",
+            dayNumber: 1,
+            caloriesBurned: Math.round((weight || 60) * 0.4 + (reps || 10) * 3),
+            exercisesCompleted: [targetEx?.name || exerciseId],
+            subject: `🎉 Congratulations on Crushing Your ${targetEx?.name || "Workout Drill"}!`
+          })
+        )
+        .catch(err => console.warn("[AppContext] Failed to trigger exercise congrats email:", err));
     }
   };
 
@@ -4294,12 +4282,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       photoURL
     };
     await syncUserToStorageAndPlatform(updated);
-    updatePublicAthleteProfileSummary(
-      updated.uid,
-      updated.displayName,
-      updated.photoURL,
-      updated.username
-    ).catch(() => {});
+    import("../services/cardioService")
+      .then(({ updatePublicAthleteProfileSummary }) =>
+        updatePublicAthleteProfileSummary(
+          updated.uid,
+          updated.displayName,
+          updated.photoURL,
+          updated.username
+        )
+      )
+      .catch(() => {});
   };
 
   // --- WEEKLY REPORTS HANDLERS ---
@@ -4361,16 +4353,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           safeSetItem(`fit_weekly_reports_${user.uid}`, JSON.stringify(nextReports));
 
           // Automatically trigger and queue Workout Summary email via Firebase Trigger Email Extension
-          queueWorkoutSummaryEmail(
-            user.email,
-            user.displayName || "Athlete",
-            resData.report.totalWorkouts || 0,
-            resData.report.totalWorkoutTimeMinutes || 0,
-            resData.report.milestones || [],
-            ""
-          ).catch(err => {
-            console.warn("Could not queue weekly report summary email:", err);
-          });
+          import("../lib/mailTriggers")
+            .then(({ queueWorkoutSummaryEmail }) =>
+              queueWorkoutSummaryEmail(
+                user.email,
+                user.displayName || "Athlete",
+                resData.report.totalWorkouts || 0,
+                resData.report.totalWorkoutTimeMinutes || 0,
+                resData.report.milestones || [],
+                ""
+              )
+            )
+            .catch(err => {
+              console.warn("Could not queue weekly report summary email:", err);
+            });
         } else {
           throw new Error(resData.error || "Failed to generate weekly progress report.");
         }
@@ -4445,16 +4441,20 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         setWeeklyReports(nextReports);
         safeSetItem(`fit_weekly_reports_${user.uid}`, JSON.stringify(nextReports));
 
-        queueWorkoutSummaryEmail(
-          user.email,
-          user.displayName || "Athlete",
-          totalWorkouts,
-          totalWorkoutTimeMinutes,
-          milestones,
-          ""
-        ).catch(err => {
-          console.warn("Could not queue weekly report summary email:", err);
-        });
+        import("../lib/mailTriggers")
+          .then(({ queueWorkoutSummaryEmail }) =>
+            queueWorkoutSummaryEmail(
+              user.email,
+              user.displayName || "Athlete",
+              totalWorkouts,
+              totalWorkoutTimeMinutes,
+              milestones,
+              ""
+            )
+          )
+          .catch(err => {
+            console.warn("Could not queue weekly report summary email:", err);
+          });
       }
     } finally {
       setLoading(false);
@@ -4575,6 +4575,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
 
     setLoading(true);
     try {
+      const { restoreNativeIapPurchases, purchaseNativePlan } = await import("../platform/nativeBilling");
       let productIdentifier: string | undefined;
       if (opts.restoreOnly) {
         const restoreRes = await restoreNativeIapPurchases(currentUid);
@@ -4751,12 +4752,16 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       details.displayName !== undefined ||
       details.photoURL !== undefined
     ) {
-      updatePublicAthleteProfileSummary(
-        updated.uid,
-        updated.displayName,
-        updated.photoURL,
-        updated.username
-      ).catch(() => {});
+      import("../services/cardioService")
+        .then(({ updatePublicAthleteProfileSummary }) =>
+          updatePublicAthleteProfileSummary(
+            updated.uid,
+            updated.displayName,
+            updated.photoURL,
+            updated.username
+          )
+        )
+        .catch(() => {});
     }
   };
 
@@ -5515,7 +5520,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length === samplePopupTestimonials.length) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
           setPopupTestimonials(parsed);
         }
       } catch (err) {
@@ -5543,20 +5548,24 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       } catch (error: any) {
         recordFirestoreError("popup_testimonials", String(error?.code || "unknown"), String(error?.message || error), isQuotaErrorObject(error));
         console.warn("Error reading popup_testimonials from Firestore, falling back to seed:", error);
-        seedLocalPopupTestimonials();
+        await seedLocalPopupTestimonials();
       }
     } else {
-      seedLocalPopupTestimonials();
+      await seedLocalPopupTestimonials();
     }
   };
 
-  const seedLocalPopupTestimonials = () => {
-    setPopupTestimonials(samplePopupTestimonials);
-    safeSetItem("fit_popup_testimonials", JSON.stringify(samplePopupTestimonials));
+  const seedLocalPopupTestimonials = async () => {
+    try {
+      const { samplePopupTestimonials } = await import("../data/sampleTestimonials");
+      setPopupTestimonials(samplePopupTestimonials);
+      safeSetItem("fit_popup_testimonials", JSON.stringify(samplePopupTestimonials));
+    } catch {}
   };
 
   const seedFirestorePopupTestimonials = async () => {
     try {
+      const { samplePopupTestimonials } = await import("../data/sampleTestimonials");
       const promises = samplePopupTestimonials.map(async (item) => {
         const docRef = doc(db, "popup_testimonials", item.id);
         await setDoc(docRef, item);
@@ -5566,7 +5575,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
       safeSetItem("fit_popup_testimonials", JSON.stringify(samplePopupTestimonials));
     } catch (err) {
       console.warn("Failed to seed firestore popup testimonials (quota limits may apply):", err);
-      seedLocalPopupTestimonials();
+      await seedLocalPopupTestimonials();
     }
   };
 

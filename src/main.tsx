@@ -2,13 +2,14 @@ import React, { StrictMode, Component, ErrorInfo, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
-import { installNativeFetchInterceptor } from './platform/apiClient';
-import { initializeNativeBridge } from './platform/nativeBridge';
+import { installNativeFetchInterceptor, isCapacitorNative } from './platform/apiClient';
 import { initPerformanceTier } from './utils/perfMonitor';
 
 initPerformanceTier();
 installNativeFetchInterceptor();
-void initializeNativeBridge();
+if (isCapacitorNative()) {
+  void import('./platform/nativeBridge').then((m) => m.initializeNativeBridge());
+}
 
 // Google Maps Platform Demo Key runtime quota & auth failure listener
 if (typeof window !== 'undefined') {

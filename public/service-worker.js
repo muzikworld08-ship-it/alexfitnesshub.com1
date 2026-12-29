@@ -1,12 +1,12 @@
 // ALEX FITNESS HUB Unified Service Worker
 // Version: afh-sw-v10.0.0 (Unified PWA, Offline Caching, Safe Content-Type Guard)
 
-const CACHE_VERSION = "v11";
+const CACHE_VERSION = "v10";
 const SHELL_CACHE = `afh-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `afh-static-${CACHE_VERSION}`;
-const MEDIA_CACHE = "afh-media-v1";
+const MEDIA_CACHE = `afh-media-${CACHE_VERSION}`;
 const VALID_CACHES = [SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE];
-const MAX_MEDIA_ENTRIES = 1200;
+const MAX_MEDIA_ENTRIES = 200;
 
 const SHELL_ASSETS = [
   "/offline.html",
@@ -365,7 +365,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for images, posters, and GIFs (eliminates redundant background re-downloads on hit)
+  // Stale-while-revalidate for images and GIFs (capped at MAX_MEDIA_ENTRIES, never cache HTML fallback)
   if (isImageOrGif(url)) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
@@ -377,24 +377,24 @@ self.addEventListener("fetch", (event) => {
         if (cached && !validCached) {
           cache.delete(request).catch(() => {});
         }
-        if (validCached) {
-          return validCached;
-        }
-        const networkRes = await fetch(request);
-        const contentType = (networkRes.headers.get("content-type") || "").toLowerCase();
-        if (
-          networkRes &&
-          networkRes.ok &&
-          networkRes.status === 200 &&
-          !contentType.includes("text/html") &&
-          (networkRes.type === "basic" || networkRes.type === "cors")
-        ) {
-          cache
-            .put(request, networkRes.clone())
-            .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES))
-            .catch(() => {});
-        }
-        return networkRes;
+        const fetchPromise = fetch(request)
+          .then((networkRes) => {
+            const contentType = (networkRes.headers.get("content-type") || "").toLowerCase();
+            if (
+              networkRes &&
+              networkRes.ok &&
+              !contentType.includes("text/html") &&
+              (networkRes.type === "basic" || networkRes.type === "cors")
+            ) {
+              cache
+                .put(request, networkRes.clone())
+                .then(() => trimCache(MEDIA_CACHE, MAX_MEDIA_ENTRIES))
+                .catch(() => {});
+            }
+            return networkRes;
+          })
+          .catch(() => validCached);
+        return validCached || fetchPromise;
       })
     );
   }

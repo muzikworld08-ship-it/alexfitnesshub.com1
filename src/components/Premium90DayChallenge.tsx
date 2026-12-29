@@ -105,7 +105,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Intense cardiorespiratory conditioning designed to burn stubborn adipose tissue while locking in lean muscle preservation.",
     category: "Conditioning",
     goal: "Burn body fat while preserving muscle.",
-    image: "/images/belly-fat-shred-hero.webp",
+    image: "/images/belly-fat-shred-hero.png",
     badgeId: "badge_fat_burner",
     badgeName: "Adipose Vaporizer",
     badgeColor: "from-orange-500 to-red-600"
@@ -116,7 +116,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "The ultimate recomposition blueprint. Simultaneously stimulate local muscular development and systemic body fat depletion.",
     category: "Recomposition",
     goal: "Lose fat while gaining muscle.",
-    image: "/images/hero-athlete-shred.webp",
+    image: "/images/hero-athlete-shred.png",
     badgeId: "badge_transformation_master",
     badgeName: "Aesthetic Shapeshifter",
     badgeColor: "from-purple-500 to-indigo-600"
@@ -138,7 +138,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Command major barbell compound movements. Systematically overload neurological pathways to claim high personal records.",
     category: "Powerlifting",
     goal: "Increase overall strength and lifting performance.",
-    image: "/images/hero-gym-facility.webp",
+    image: "/images/hero-gym-facility.png",
     badgeId: "badge_strength_titan",
     badgeName: "Titanium Leviathan",
     badgeColor: "from-yellow-600 to-amber-700"
@@ -171,7 +171,7 @@ export const PREMIUM_CHALLENGES: PremiumChallenge[] = [
     description: "Continuous 7-Day Spinal Alignment & Joint Mobility. Reverses slouching, thoracic kyphosis, and rounded shoulders with clinically verified spinal mechanics.",
     category: "Posture & Joint Longevity",
     goal: "Reverse slouching, anterior shoulder rounding, and lower back tightness with clinical mobility.",
-    image: "/images/lifestyle-academy-stretch.webp",
+    image: "/images/lifestyle-academy-stretch.png",
     badgeId: "badge_posture_master",
     badgeName: "Postural Radiance",
     badgeColor: "from-cyan-500 to-blue-600"

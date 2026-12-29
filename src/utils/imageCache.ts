@@ -108,19 +108,17 @@ export function preloadImage(src: string, isPriority: boolean = false): Promise<
   return promise;
 }
 
-import { isDataSaverActive } from "./dataSaver";
-
 /**
  * Preloads critical core app assets and top demonstration loops on idle.
  */
 export function preloadCriticalFitnessAssets(): void {
-  if (typeof window === "undefined" || isDataSaverActive()) return;
+  if (typeof window === "undefined") return;
 
   const CRITICAL_URLS = [
     "/icon-192.png",
     "/videos/login-bg-poster.jpg",
-    "/images/hero-gym-facility.webp",
-    "/images/lifestyle-academy-stretch.webp"
+    "/images/hero-gym-facility.png",
+    "/images/lifestyle-academy-stretch.png"
   ];
 
   const schedulePreload = () => {

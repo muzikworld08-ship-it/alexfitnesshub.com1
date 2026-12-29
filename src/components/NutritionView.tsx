@@ -61,23 +61,28 @@ import { dispatchDailyProgressUpdated, getUnifiedDailySnapshot } from "../utils/
 import { LOCAL_NAIRA_MEALS, formatNaira, type LocalNairaMeal } from "../data/localNairaMeals";
 import ModuleShell, { syncModuleRouteUrl, type ModuleNavItem } from "./ModuleShell";
 import { SectionErrorBoundary } from "./ErrorBoundary";
+import { lazyWithRetry } from "../utils/lazyWithRetry";
 import PremiumPaywall from "./PremiumPaywall";
-import TodayMealPlanSection from "./nutrition/TodayMealPlanSection";
-import LifestyleHabitsCard from "./nutrition/LifestyleHabitsCard";
-import NutritionGuideTab from "./nutrition/NutritionGuideTab";
-import SugarTrackerTab from "./nutrition/SugarTrackerTab";
-import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
-import HealthyMealsPanel from "./nutrition/HealthyMealsPanel";
-import RecipesPanel from "./nutrition/RecipesPanel";
-import MacrosEducationPanel from "./nutrition/MacrosEducationPanel";
-import BarcodeScannerModal from "./nutrition/BarcodeScannerModal";
-import VoiceMealLogger from "./nutrition/VoiceMealLogger";
+const TodayMealPlanSection = lazyWithRetry(() => import("./nutrition/TodayMealPlanSection"), "TodayMealPlanSection");
+const LifestyleHabitsCard = lazyWithRetry(() => import("./nutrition/LifestyleHabitsCard"), "LifestyleHabitsCard");
+const NutritionGuideTab = lazyWithRetry(() => import("./nutrition/NutritionGuideTab"), "NutritionGuideTab");
+const SugarTrackerTab = lazyWithRetry(() => import("./nutrition/SugarTrackerTab"), "SugarTrackerTab");
+const AiCoachChatPanel = lazyWithRetry(() => import("./nutrition/AiCoachChatPanel"), "AiCoachChatPanel");
+const HealthyMealsPanel = lazyWithRetry(() => import("./nutrition/HealthyMealsPanel"), "HealthyMealsPanel");
+const RecipesPanel = lazyWithRetry(() => import("./nutrition/RecipesPanel"), "RecipesPanel");
+const MacrosEducationPanel = lazyWithRetry(() => import("./nutrition/MacrosEducationPanel"), "MacrosEducationPanel");
+const BarcodeScannerModal = lazyWithRetry(() => import("./nutrition/BarcodeScannerModal"), "BarcodeScannerModal");
+const VoiceMealLogger = lazyWithRetry(() => import("./nutrition/VoiceMealLogger"), "VoiceMealLogger");
+const MacroMealSwapSheet = lazyWithRetry(() => import("./nutrition/MacroMealSwapSheet"), "MacroMealSwapSheet");
 import EditableEstimatedIngredients, {
   sumMealIngredients,
   type EditableMealIngredient,
 } from "./nutrition/EditableEstimatedIngredients";
 import { Barcode } from "lucide-react";
-import { CameraCaptureModal, compressImageFile } from "./CameraCaptureModal";
+const CameraCaptureModal = lazyWithRetry(
+  () => import("./CameraCaptureModal").then((m) => ({ default: m.CameraCaptureModal })),
+  "CameraCaptureModal"
+);
 import {
   addDaysToDateKey,
   analyzeMealPhotoWithServer,
@@ -87,11 +92,13 @@ import {
   getWeekStartMonday,
   loadNutritionDiaryPage,
   loadNutritionEntriesRange,
+  pickBestMacroFitMeal,
   resizeImageToJpegBase64,
   saveNutritionEntry,
   updateNutritionEntry,
   type MealSlot,
-  type NutritionEntry
+  type NutritionEntry,
+  type PlannedMealItem
 } from "../services/nutritionService";
 import {
   deleteSavedDish,
@@ -378,6 +385,8 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   const [showTargetsModal, setShowTargetsModal] = useState(false);
   const [editingEntry, setEditingEntry] = useState<NutritionEntry | null>(null);
   const [showLegacySuite, setShowLegacySuite] = useState(false);
+  const [swapSheetTarget, setSwapSheetTarget] = useState<{ slot: MealSlot; currentDishName?: string } | null>(null);
+  const [swappedNextMeal, setSwappedNextMeal] = useState<PlannedMealItem | null>(null);
 
   // Food Camera & Analysis State
   const mealVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1560,6 +1569,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     setAnalyzerImageName(file.name);
     setAnalyzerError("");
     try {
+      const { compressImageFile } = await import("./CameraCaptureModal");
       const processed = await compressImageFile(file);
       setAnalyzerImage({ data: processed.base64, mimeType: processed.mimeType });
     } catch {
@@ -2198,11 +2208,33 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             {/* Next Meal Card (Order: 1. Calories/Macros/Water -> 2. Next Meal Log & Swap -> 3. Logged Meals -> 4. Tabs) */}
             {(() => {
               const hr = new Date().getHours();
-              const nextSlot: "Breakfast" | "Lunch" | "Snack" | "Dinner" =
+              const nextSlot: MealSlot =
                 hr < 11 ? "Breakfast" : hr < 15 ? "Lunch" : hr < 18 ? "Snack" : "Dinner";
-              const suggestion = LOCAL_NAIRA_MEALS[
-                (hr + (dayTotals.foodsBySlot[nextSlot]?.length || 0)) % LOCAL_NAIRA_MEALS.length
-              ];
+              const remainingMacros = {
+                calories: Math.max(0, Math.round(activeProfile.calorieTarget - dayTotals.foodCalories)),
+                proteinG: Math.max(0, Math.round(activeProfile.proteinTargetG - dayTotals.proteinG)),
+                carbsG: Math.max(0, Math.round(activeProfile.carbsTargetG - dayTotals.carbsG)),
+                fatG: Math.max(0, Math.round(activeProfile.fatTargetG - dayTotals.fatG)),
+              };
+              const loggedTodayNames = dayEntries
+                .filter((e) => e.type === "food" && e.mealName)
+                .map((e) => e.mealName || "");
+              const activeSwapped = swappedNextMeal && swappedNextMeal.slot === nextSlot ? swappedNextMeal : null;
+              const bestLocal = pickBestMacroFitMeal(
+                LOCAL_NAIRA_MEALS,
+                remainingMacros,
+                nextSlot,
+                loggedTodayNames
+              );
+              const suggestion = bestLocal.meal;
+              const activeName = activeSwapped?.dishName || suggestion?.name || `${nextSlot} Meal`;
+              const activeKcal = activeSwapped?.calories ?? suggestion?.calories ?? 0;
+              const activeProt = activeSwapped?.proteinG ?? suggestion?.proteinG ?? 0;
+              const activeCost = activeSwapped?.estimatedCost || (suggestion ? formatNaira(suggestion.priceNaira) : "");
+              const activeSub = activeSwapped
+                ? activeSwapped.localNote
+                : bestLocal.fitLabel;
+
               return (
                 <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 flex items-center justify-between gap-3 shadow-sm">
                   <div className="min-w-0">
@@ -2210,26 +2242,50 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                       Next Meal · {nextSlot}
                     </p>
                     <p className="text-sm font-black text-[var(--fg)] truncate mt-0.5">
-                      {suggestion?.name || `${nextSlot} Meal`}
+                      {activeName}
                     </p>
-                    {suggestion && (
-                      <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
-                        {suggestion.calories} kcal · {suggestion.proteinG}g P · {formatNaira(suggestion.priceNaira)}
+                    <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
+                      {activeKcal} kcal · {activeProt}g P{activeCost ? ` · ${activeCost}` : ""}
+                    </p>
+                    {activeSub && (
+                      <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
+                        {activeSub}
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => openFoodCamera(nextSlot)}
-                      className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[11px] font-bold text-[var(--fg)] cursor-pointer"
+                      onClick={() => setSwapSheetTarget({ slot: nextSlot, currentDishName: activeName })}
+                      className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[11px] font-bold text-[var(--fg)] hover:border-[#E10600] cursor-pointer"
                     >
                       Swap
                     </button>
                     <button
                       type="button"
-                      onClick={() => suggestion && void handleLogLocalNairaMeal(suggestion)}
-                      className="min-h-[38px] px-3.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                      onClick={() => {
+                        if (activeSwapped) {
+                          void saveNutritionEntry(uid, {
+                            type: "food",
+                            date: selectedDate || todayKey,
+                            mealSlot: activeSwapped.slot,
+                            mealName: activeSwapped.dishName,
+                            calories: Math.round(activeSwapped.calories),
+                            proteinG: Math.round(activeSwapped.proteinG),
+                            carbsG: Math.round(activeSwapped.carbsG),
+                            fatG: Math.round(activeSwapped.fatG),
+                            notes: activeSwapped.localNote || "Logged from macro meal swap"
+                          }).then((saved) => {
+                            setRangeEntries((prev) => [saved.entry, ...prev]);
+                            dispatchDailyProgressUpdated();
+                            setSwappedNextMeal(null);
+                            showToast(`Logged ${saved.entry.mealName}`);
+                          });
+                        } else if (suggestion) {
+                          void handleLogLocalNairaMeal(suggestion);
+                        }
+                      }}
+                      className="min-h-[44px] px-3.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
                     >
                       Log
                     </button>
@@ -2635,62 +2691,68 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             </div>
 
             {/* Voice & Text Quick Meal Logger */}
-            <VoiceMealLogger
-              onLogMeal={(meal) => {
-                void saveNutritionEntry(uid, {
-                  type: "food",
-                  date: selectedDate,
-                  mealSlot: "Snack",
-                  mealName: meal.name,
-                  calories: Math.round(meal.calories),
-                  proteinG: Math.round(meal.proteinG),
-                  carbsG: Math.round(meal.carbsG),
-                  fatG: Math.round(meal.fatG),
-                  confidence: 0.7,
-                  notes: "Estimated via voice/text log"
-                }).then((saved) => {
-                  setRangeEntries((prev) => [saved.entry, ...prev]);
-                  dispatchDailyProgressUpdated();
-                  showToast("Meal logged (Estimated)");
-                });
-              }}
-            />
+            <React.Suspense fallback={<div className="h-14 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <VoiceMealLogger
+                onLogMeal={(meal) => {
+                  void saveNutritionEntry(uid, {
+                    type: "food",
+                    date: selectedDate,
+                    mealSlot: "Snack",
+                    mealName: meal.name,
+                    calories: Math.round(meal.calories),
+                    proteinG: Math.round(meal.proteinG),
+                    carbsG: Math.round(meal.carbsG),
+                    fatG: Math.round(meal.fatG),
+                    confidence: 0.7,
+                    notes: "Estimated via voice/text log"
+                  }).then((saved) => {
+                    setRangeEntries((prev) => [saved.entry, ...prev]);
+                    dispatchDailyProgressUpdated();
+                    showToast("Meal logged (Estimated)");
+                  });
+                }}
+              />
+            </React.Suspense>
 
             {/* Personalized Country & Budget Daily Meal Plan */}
             <SectionErrorBoundary resetKey={`meal-plan-${selectedDate}`} fallbackTitle="Something went wrong">
-              <TodayMealPlanSection
-                uid={uid}
-                user={user}
-                targets={hasCompleteProfile ? activeProfile : null}
-                dateKey={selectedDate}
-                todayEntries={dayEntries}
-                consumedTotals={dayTotals}
-                isWorkoutDay={isWorkoutDayToday}
-                workoutTitle={todayWorkoutTitle}
-                onUpdateUserProfile={updateProfileDetails}
-                onMealLogged={refreshRangeEntries}
-                onToast={showToast}
-              />
+              <React.Suspense fallback={<div className="h-36 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+                <TodayMealPlanSection
+                  uid={uid}
+                  user={user}
+                  targets={hasCompleteProfile ? activeProfile : null}
+                  dateKey={selectedDate}
+                  todayEntries={dayEntries}
+                  consumedTotals={dayTotals}
+                  isWorkoutDay={isWorkoutDayToday}
+                  workoutTitle={todayWorkoutTitle}
+                  onUpdateUserProfile={updateProfileDetails}
+                  onMealLogged={refreshRangeEntries}
+                  onToast={showToast}
+                />
+              </React.Suspense>
             </SectionErrorBoundary>
 
             {/* Lifestyle & Daily Habits — Personalized Nutrition & Activity Tips */}
             <SectionErrorBoundary resetKey={`lifestyle-habits-${uid}`} fallbackTitle="Something went wrong">
-              <LifestyleHabitsCard
-                uid={uid}
-                user={user}
-                onSaved={(nextHabits) => {
-                  void updateProfileDetails({
-                    lifestyleHabits: nextHabits,
-                  } as any);
-                  showToast("Lifestyle habits updated");
-                }}
-                onAskCoach={(prompt) => {
-                  try {
-                    sessionStorage.setItem("afh_coach_pending_prompt", prompt);
-                  } catch {}
-                  setView("coach");
-                }}
-              />
+              <React.Suspense fallback={<div className="h-28 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+                <LifestyleHabitsCard
+                  uid={uid}
+                  user={user}
+                  onSaved={(nextHabits) => {
+                    void updateProfileDetails({
+                      lifestyleHabits: nextHabits,
+                    } as any);
+                    showToast("Lifestyle habits updated");
+                  }}
+                  onAskCoach={(prompt) => {
+                    try {
+                      sessionStorage.setItem("afh_coach_pending_prompt", prompt);
+                    } catch {}
+                    setView("coach");
+                  }}
+                />
+              </React.Suspense>
             </SectionErrorBoundary>
 
             {/* Preserved Legacy Meal Plans & Calculators Entry Card */}
@@ -3334,123 +3396,135 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         {/* ======================= TAB 4: GUIDE (PILLARS + NATURAL FOODS + CHALLENGES) ======================= */}
         {subTab === "guide" && (
           <SectionErrorBoundary resetKey="nutrition-guide" fallbackTitle="Something went wrong">
-            <NutritionGuideTab
-              uid={uid}
-              entries={rangeEntries}
-              joinedChallengeIds={user?.nutritionChallengesJoined || []}
-              onToggleJoinChallenge={async (chId) => {
-                const current = user?.nutritionChallengesJoined || [];
-                const next = current.includes(chId)
-                  ? current.filter((id) => id !== chId)
-                  : [...current, chId];
-                await updateProfileDetails({ nutritionChallengesJoined: next }).catch(() => {});
-              }}
-              onFoodLogged={refreshRangeEntries}
-              onToast={showToast}
-            />
+            <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <NutritionGuideTab
+                uid={uid}
+                entries={rangeEntries}
+                joinedChallengeIds={user?.nutritionChallengesJoined || []}
+                onToggleJoinChallenge={async (chId) => {
+                  const current = user?.nutritionChallengesJoined || [];
+                  const next = current.includes(chId)
+                    ? current.filter((id) => id !== chId)
+                    : [...current, chId];
+                  await updateProfileDetails({ nutritionChallengesJoined: next }).catch(() => {});
+                }}
+                onFoodLogged={refreshRangeEntries}
+                onToast={showToast}
+              />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
 
         {/* ======================= TAB 5: SUGAR TRACKER ======================= */}
         {subTab === "sugar" && (
           <SectionErrorBoundary resetKey="nutrition-sugar" fallbackTitle="Something went wrong">
-            <SugarTrackerTab
-              uid={uid}
-              user={user}
-              entries={rangeEntries}
-              onUpdateUserProfile={updateProfileDetails}
-              onEntriesChanged={refreshRangeEntries}
-              onToast={showToast}
-            />
+            <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <SugarTrackerTab
+                uid={uid}
+                user={user}
+                entries={rangeEntries}
+                onUpdateUserProfile={updateProfileDetails}
+                onEntriesChanged={refreshRangeEntries}
+                onToast={showToast}
+              />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
 
         {/* ======================= TAB 6: 24/7 AI COACH ======================= */}
         {subTab === "coach" && (
           <SectionErrorBoundary resetKey="nutrition-coach" fallbackTitle="Something went wrong">
-            <AiCoachChatPanel
-              uid={uid}
-              user={user}
-              coachContext={buildAiCoachUserContext({
-                user,
-                activeProgramId,
-                programProgress,
-                activityLogs,
-                weightLogs,
-                vitalsLogs,
-                nutritionEntries: rangeEntries
-              })}
-              nutritionEntries={rangeEntries}
-              onLogMeal={async (meal) => {
-                const saved = await saveNutritionEntry(uid, {
-                  type: "food",
-                  date: selectedDate,
-                  mealSlot: (meal.mealSlot as MealSlot) || "Lunch",
-                  mealName: meal.dishName,
-                  calories: Math.max(0, Math.round(meal.calories || 0)),
-                  proteinG: Math.max(0, Math.round(meal.proteinG || 0)),
-                  carbsG: Math.max(0, Math.round(meal.carbsG || 0)),
-                  fatG: Math.max(0, Math.round(meal.fatG || 0)),
-                  notes: "Logged via AI Coach"
-                });
-                setRangeEntries((prev) => [saved.entry, ...prev]);
-                dispatchDailyProgressUpdated();
-                showToast(`Logged "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
-              }}
-              onAddWater={async () => {
-                await handleAdjustWater(1);
-              }}
-              onOpenSettings={() => setView("settings")}
-              onOpenWorkout={(viewName) => setView(viewName || "challenges")}
-              onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
-            />
+            <React.Suspense fallback={<div className="h-64 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <AiCoachChatPanel
+                uid={uid}
+                user={user}
+                coachContext={buildAiCoachUserContext({
+                  user,
+                  activeProgramId,
+                  programProgress,
+                  activityLogs,
+                  weightLogs,
+                  vitalsLogs,
+                  nutritionEntries: rangeEntries
+                })}
+                nutritionEntries={rangeEntries}
+                onLogMeal={async (meal) => {
+                  const saved = await saveNutritionEntry(uid, {
+                    type: "food",
+                    date: selectedDate,
+                    mealSlot: (meal.mealSlot as MealSlot) || "Lunch",
+                    mealName: meal.dishName,
+                    calories: Math.max(0, Math.round(meal.calories || 0)),
+                    proteinG: Math.max(0, Math.round(meal.proteinG || 0)),
+                    carbsG: Math.max(0, Math.round(meal.carbsG || 0)),
+                    fatG: Math.max(0, Math.round(meal.fatG || 0)),
+                    notes: "Logged via AI Coach"
+                  });
+                  setRangeEntries((prev) => [saved.entry, ...prev]);
+                  dispatchDailyProgressUpdated();
+                  showToast(`Logged "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
+                }}
+                onAddWater={async () => {
+                  await handleAdjustWater(1);
+                }}
+                onOpenSettings={() => setView("settings")}
+                onOpenWorkout={(viewName) => setView(viewName || "challenges")}
+                onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+              />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
 
         {/* ======================= PART 2: HEALTHY MEALS ======================= */}
         {subTab === "meals" && (
           <SectionErrorBoundary resetKey="nutrition-meals" fallbackTitle="Something went wrong">
-            <HealthyMealsPanel
-              onQuickLog={(meal) => {
-                void saveNutritionEntry(uid, {
-                  type: "food",
-                  date: selectedDate,
-                  mealSlot: "Lunch",
-                  mealName: meal.name,
-                  calories: Math.round(meal.calories),
-                  proteinG: Math.round(meal.proteinG),
-                  carbsG: Math.round(meal.carbsG),
-                  fatG: Math.round(meal.fatG),
-                  notes: "Estimated healthy meal idea"
-                }).then((saved) => {
-                  setRangeEntries((prev) => [saved.entry, ...prev]);
-                  dispatchDailyProgressUpdated();
-                  showToast("Meal logged (Estimated)");
-                });
-              }}
-            />
+            <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <HealthyMealsPanel
+                onQuickLog={(meal) => {
+                  void saveNutritionEntry(uid, {
+                    type: "food",
+                    date: selectedDate,
+                    mealSlot: "Lunch",
+                    mealName: meal.name,
+                    calories: Math.round(meal.calories),
+                    proteinG: Math.round(meal.proteinG),
+                    carbsG: Math.round(meal.carbsG),
+                    fatG: Math.round(meal.fatG),
+                    notes: "Estimated healthy meal idea"
+                  }).then((saved) => {
+                    setRangeEntries((prev) => [saved.entry, ...prev]);
+                    dispatchDailyProgressUpdated();
+                    showToast("Meal logged (Estimated)");
+                  });
+                }}
+              />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
 
         {/* ======================= PART 2: RECIPES & SHOPPING LIST ======================= */}
         {subTab === "recipes" && (
           <SectionErrorBoundary resetKey="nutrition-recipes" fallbackTitle="Something went wrong">
-            <RecipesPanel userId={uid} />
+            <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <RecipesPanel userId={uid} />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
 
         {/* ======================= PART 2: LEARN ABOUT MACROS ======================= */}
         {subTab === "macros" && (
           <SectionErrorBoundary resetKey="nutrition-macros" fallbackTitle="Something went wrong">
-            <MacrosEducationPanel
-              user={user}
-              todayProteinG={dayTotals.proteinG}
-              todayCarbsG={dayTotals.carbsG}
-              todayFatG={dayTotals.fatG}
-              targetProteinG={activeProfile?.proteinTargetG || 120}
-              targetCarbsG={activeProfile?.carbsTargetG || 220}
-              targetFatG={activeProfile?.fatTargetG || 65}
-            />
+            <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
+              <MacrosEducationPanel
+                user={user}
+                todayProteinG={dayTotals.proteinG}
+                todayCarbsG={dayTotals.carbsG}
+                todayFatG={dayTotals.fatG}
+                targetProteinG={activeProfile?.proteinTargetG || 120}
+                targetCarbsG={activeProfile?.carbsTargetG || 220}
+                targetFatG={activeProfile?.fatTargetG || 65}
+              />
+            </React.Suspense>
           </SectionErrorBoundary>
         )}
         {/* ======================= MORE MENU (EXACTLY 4 ITEMS) ======================= */}
@@ -3787,27 +3861,85 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       {/* Note: ModuleShell owns the single fixed 5-item bottom menu (Home, Diary, +, Charts, More). */}
       {/* Guide & Sugar components/data remain intact in the repository and removed from menus per Phase 8. */}
 
-      <BarcodeScannerModal
-        open={showBarcodeModal}
-        onClose={() => setShowBarcodeModal(false)}
-        onLogFood={(meal) => {
-          void saveNutritionEntry(uid, {
-            type: "food",
-            date: selectedDate,
-            mealSlot: "Snack",
-            mealName: meal.name,
-            calories: Math.round(meal.calories),
-            proteinG: Math.round(meal.proteinG),
-            carbsG: Math.round(meal.carbsG),
-            fatG: Math.round(meal.fatG),
-            notes: "Scanned via Open Food Facts barcode lookup"
-          }).then((saved) => {
-            setRangeEntries((prev) => [saved.entry, ...prev]);
-            dispatchDailyProgressUpdated();
-            showToast("Scanned food added to diary");
-          });
-        }}
-      />
+      {showBarcodeModal && (
+        <React.Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={showBarcodeModal}
+            onClose={() => setShowBarcodeModal(false)}
+            onLogFood={(meal) => {
+              void saveNutritionEntry(uid, {
+                type: "food",
+                date: selectedDate,
+                mealSlot: "Snack",
+                mealName: meal.name,
+                calories: Math.round(meal.calories),
+                proteinG: Math.round(meal.proteinG),
+                carbsG: Math.round(meal.carbsG),
+                fatG: Math.round(meal.fatG),
+                notes: "Scanned via Open Food Facts barcode lookup"
+              }).then((saved) => {
+                setRangeEntries((prev) => [saved.entry, ...prev]);
+                dispatchDailyProgressUpdated();
+                showToast("Scanned food added to diary");
+              });
+            }}
+          />
+        </React.Suspense>
+      )}
+
+      {swapSheetTarget && (
+        <React.Suspense fallback={null}>
+          <MacroMealSwapSheet
+            open={Boolean(swapSheetTarget)}
+            onClose={() => setSwapSheetTarget(null)}
+            slot={swapSheetTarget.slot}
+            currentDishName={swapSheetTarget.currentDishName}
+            remainingTargets={{
+              calories: Math.max(0, Math.round(activeProfile.calorieTarget - dayTotals.foodCalories)),
+              proteinG: Math.max(0, Math.round(activeProfile.proteinTargetG - dayTotals.proteinG)),
+              carbsG: Math.max(0, Math.round(activeProfile.carbsTargetG - dayTotals.carbsG)),
+              fatG: Math.max(0, Math.round(activeProfile.fatTargetG - dayTotals.fatG)),
+            }}
+            loggedToday={dayEntries
+              .filter((e) => e.type === "food")
+              .map((e) => ({
+                mealSlot: e.mealSlot,
+                mealName: e.mealName,
+                calories: e.calories || 0,
+                proteinG: e.proteinG || 0,
+                carbsG: e.carbsG || 0,
+                fatG: e.fatG || 0,
+              }))}
+            user={user}
+            isWorkoutDay={isWorkoutDayToday}
+            workoutTitle={todayWorkoutTitle}
+            onSelectAsNextMeal={(meal) => {
+              setSwappedNextMeal(meal);
+              showToast(`Updated ${meal.slot} pick to "${meal.dishName}"`);
+            }}
+            onLogSwapMeal={async (meal) => {
+              const saved = await saveNutritionEntry(uid, {
+                type: "food",
+                date: selectedDate || todayKey,
+                mealSlot: meal.slot,
+                mealName: meal.dishName,
+                calories: Math.round(meal.calories),
+                proteinG: Math.round(meal.proteinG),
+                carbsG: Math.round(meal.carbsG),
+                fatG: Math.round(meal.fatG),
+                notes: meal.localNote || "Logged via Macro Meal Swap"
+              });
+              setRangeEntries((prev) => [saved.entry, ...prev]);
+              if (subTab === "diary") {
+                setDiaryEntries((prev) => [saved.entry, ...prev]);
+              }
+              dispatchDailyProgressUpdated();
+              showToast(`Logged "${saved.entry.mealName}" (${saved.entry.calories} kcal)`);
+            }}
+            onOpenCamera={(slot) => openFoodCamera(slot)}
+          />
+        </React.Suspense>
+      )}
 
       {/* ======================= + ACTION MENU OVERLAY ======================= */}
       {showAddMenu && (
@@ -4774,17 +4906,21 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       )}
 
       {/* Preserved Legacy Camera Modal inside Legacy Suite */}
-      <CameraCaptureModal
-        isOpen={showLegacyCameraModal}
-        title="AI Food Snap Camera"
-        defaultFacingMode="environment"
-        onClose={() => setShowLegacyCameraModal(false)}
-        onCapture={(result) => {
-          setAnalyzerImageName(result.file.name || "camera_meal.jpg");
-          setAnalyzerImage({ data: result.base64, mimeType: result.mimeType });
-          setAnalyzerError("");
-        }}
-      />
+      {showLegacyCameraModal && (
+        <React.Suspense fallback={null}>
+          <CameraCaptureModal
+            isOpen={showLegacyCameraModal}
+            title="AI Food Snap Camera"
+            defaultFacingMode="environment"
+            onClose={() => setShowLegacyCameraModal(false)}
+            onCapture={(result) => {
+              setAnalyzerImageName(result.file.name || "camera_meal.jpg");
+              setAnalyzerImage({ data: result.base64, mimeType: result.mimeType });
+              setAnalyzerError("");
+            }}
+          />
+        </React.Suspense>
+      )}
     </ModuleShell>
   );
 }

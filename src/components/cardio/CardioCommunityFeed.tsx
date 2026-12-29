@@ -35,88 +35,7 @@ import {
   toggleFollowAthlete
 } from "../../services/cardioService";
 import { formatDurationClock, formatPace, getActivityConfig } from "../../utils/cardioAnalytics";
-
-function CardioRouteSvgThumb({ points }: { points: Array<{ lat: number; lng: number }> }) {
-  const pathData = useMemo(() => {
-    const valid = (points || []).filter(
-      (p) => typeof p?.lat === "number" && typeof p?.lng === "number" && Number.isFinite(p.lat) && Number.isFinite(p.lng)
-    );
-    if (valid.length < 2) return null;
-    const W = 320;
-    const H = 140;
-    const pad = 18;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    let minLng = Infinity;
-    let maxLng = -Infinity;
-    for (const p of valid) {
-      if (p.lat < minLat) minLat = p.lat;
-      if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lng < minLng) minLng = p.lng;
-      if (p.lng > maxLng) maxLng = p.lng;
-    }
-    const spanLat = Math.max(0.0004, maxLat - minLat);
-    const spanLng = Math.max(0.0004, maxLng - minLng);
-    const scale = Math.min((W - pad * 2) / spanLng, (H - pad * 2) / spanLat);
-    const ox = (W - spanLng * scale) / 2;
-    const oy = (H - spanLat * scale) / 2;
-    const coords = valid.map((p) => ({
-      x: Number((ox + (p.lng - minLng) * scale).toFixed(1)),
-      y: Number((H - (oy + (p.lat - minLat) * scale)).toFixed(1)),
-    }));
-    return {
-      W,
-      H,
-      pts: coords.map((c) => `${c.x},${c.y}`).join(" "),
-      start: coords[0],
-      end: coords[coords.length - 1],
-    };
-  }, [points]);
-
-  if (!pathData) return null;
-
-  return (
-    <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-[#E5E5E5] dark:border-[#303030] bg-[#0B0B0D]">
-      <div
-        className="absolute inset-0 opacity-25 pointer-events-none"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
-      <svg
-        viewBox={`0 0 ${pathData.W} ${pathData.H}`}
-        preserveAspectRatio="xMidYMid meet"
-        className="relative w-full h-full"
-        aria-label="Route track preview"
-      >
-        <polyline
-          fill="none"
-          stroke="#E10600"
-          strokeOpacity="0.28"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={pathData.pts}
-        />
-        <polyline
-          fill="none"
-          stroke="#E10600"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={pathData.pts}
-        />
-        <circle cx={pathData.start.x} cy={pathData.start.y} r="4.5" fill="#10B981" stroke="#FFFFFF" strokeWidth="1.5" />
-        <circle cx={pathData.end.x} cy={pathData.end.y} r="4.5" fill="#E10600" stroke="#FFFFFF" strokeWidth="1.5" />
-      </svg>
-      <span className="absolute bottom-2 right-2.5 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[9px] font-mono font-bold uppercase text-neutral-300">
-        Tap for full map
-      </span>
-    </div>
-  );
-}
+import CardioRouteMap from "./CardioRouteMap";
 
 interface CardioCommunityFeedProps {
   uid?: string | null;
@@ -191,8 +110,7 @@ export default function CardioCommunityFeed({
   const [feedError, setFeedError] = useState<string | null>(null);
   const [feedNotice, setFeedNotice] = useState<string | null>(null);
 
-  // Pagination & Filters
-  const [feedFetchLimit, setFeedFetchLimit] = useState<number>(15);
+  // Filters
   const [scope, setScope] = useState<FeedScope>("all");
   const [sportFilter, setSportFilter] = useState<SportFilter>("all");
 
@@ -215,14 +133,13 @@ export default function CardioCommunityFeed({
   } | null>(null);
 
   const fetchFeedData = useCallback(
-    async (isManualRefresh: boolean = false, limitOverride?: number) => {
+    async (isManualRefresh: boolean = false) => {
       if (isManualRefresh) setRefreshing(true);
       else setLoading(true);
       setFeedError(null);
-      const effectiveLimit = limitOverride ?? feedFetchLimit;
       try {
         const [pubFeed, chList, kudosSet, followSet] = await Promise.all([
-          loadPublicCardioFeed(effectiveLimit),
+          loadPublicCardioFeed(40),
           loadCardioChallenges(),
           uid ? loadUserKudoedActivityIds(uid) : Promise.resolve(new Set<string>()),
           uid ? loadFollowedAthleteIds(uid) : Promise.resolve(new Set<string>())
@@ -238,7 +155,7 @@ export default function CardioCommunityFeed({
         setRefreshing(false);
       }
     },
-    [uid, feedFetchLimit]
+    [uid]
   );
 
   useEffect(() => {
@@ -757,7 +674,12 @@ export default function CardioCommunityFeed({
                     </div>
 
                     {act.routePreview && act.routePreview.length >= 2 && (
-                      <CardioRouteSvgThumb points={act.routePreview} />
+                      <CardioRouteMap
+                        points={act.routePreview}
+                        liveTracking={false}
+                        heightClassName="h-44"
+                        showSplitsPins={false}
+                      />
                     )}
                   </div>
 
@@ -876,22 +798,6 @@ export default function CardioCommunityFeed({
                 </article>
               );
             })}
-            {feed.length >= feedFetchLimit && feedFetchLimit < 60 && (
-              <div className="pt-2 flex justify-center">
-                <button
-                  type="button"
-                  disabled={refreshing}
-                  onClick={() => {
-                    const nextLimit = Math.min(60, feedFetchLimit + 15);
-                    setFeedFetchLimit(nextLimit);
-                    void fetchFeedData(true, nextLimit);
-                  }}
-                  className="min-h-[40px] px-5 rounded-xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] text-xs font-black uppercase tracking-wider hover:border-[#E10600] cursor-pointer disabled:opacity-50"
-                >
-                  {refreshing ? "Loading..." : "Load More Activities"}
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>

@@ -1,4 +1,3 @@
-import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { collection, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 import { db, storage, getFirebaseIdToken, logFirebaseError, safeFirestoreSetDocWithResult, safeFirestoreDeleteDoc } from "../lib/firebase";
 
@@ -185,18 +184,18 @@ export async function compressImageForProduct(
   }
 }
 
-function uploadBlobWithProgress(
+async function uploadBlobWithProgress(
   storagePath: string,
   blob: Blob,
   mimeType: string,
   onProgress?: (pct: number) => void
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!storage) {
-      reject(new Error("Firebase Storage is not initialized."));
-      return;
-    }
+  if (!storage) {
+    throw new Error("Firebase Storage is not initialized.");
+  }
+  const { ref, uploadBytesResumable, getDownloadURL } = await import("firebase/storage");
 
+  return new Promise((resolve, reject) => {
     let settled = false;
     let lastProgressAt = Date.now();
     const storageRef = ref(storage, storagePath);
@@ -373,6 +372,7 @@ export async function deleteSingleProductMediaAsset(params: {
 
   if (storage && !storagePathOrRef.startsWith("http") && !storagePathOrRef.startsWith("data:")) {
     try {
+      const { deleteObject, ref } = await import("firebase/storage");
       await deleteObject(ref(storage, storagePathOrRef));
     } catch {}
   }
@@ -387,12 +387,18 @@ export async function deleteAllProductMediaAssets(params: {
 
   // 1. Delete all Storage files listed in imagePaths
   if (storage && Array.isArray(imagePaths)) {
-    for (const p of imagePaths) {
-      if (p && !p.startsWith("firestore-img://") && !p.startsWith("http") && !p.startsWith("data:")) {
-        try {
-          await deleteObject(ref(storage, p));
-        } catch {}
-      }
+    const validPaths = imagePaths.filter(
+      (p) => p && !p.startsWith("firestore-img://") && !p.startsWith("http") && !p.startsWith("data:")
+    );
+    if (validPaths.length > 0) {
+      try {
+        const { deleteObject, ref } = await import("firebase/storage");
+        for (const p of validPaths) {
+          try {
+            await deleteObject(ref(storage, p));
+          } catch {}
+        }
+      } catch {}
     }
   }
 

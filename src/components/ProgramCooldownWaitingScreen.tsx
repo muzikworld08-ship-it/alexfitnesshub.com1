@@ -6,7 +6,6 @@ import { getUserTimeZone } from "../utils/timezone";
 import { useApp } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { formatCountdownHMS } from "../utils/challengeScheduleLock";
-import Logo from "./Logo";
 
 interface ProgramCooldownWaitingScreenProps {
   programId: string;
@@ -128,57 +127,49 @@ export default function ProgramCooldownWaitingScreen({
     <div
       id="program-cooldown-waiting-screen"
       data-testid="next-workout-countdown-screen"
-      className="w-full max-w-lg mx-auto my-4 px-2 sm:px-4"
+      className="w-full max-w-lg mx-auto my-3 px-2 sm:px-4"
     >
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-[#09090B] border border-white/12 rounded-3xl p-6 text-center text-white space-y-5 shadow-2xl"
+        className="bg-[var(--surface)] border border-[var(--line)] rounded-3xl p-5 sm:p-6 text-[var(--fg)] space-y-5 shadow-sm"
       >
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-1 w-14 rounded-full bg-[#E10600]" />
-          <div className="flex items-center gap-2">
-            <Logo size="sm" variant="gold" showFullEmblemOnly />
-            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-neutral-200">
-              ALEXFITNESSHUB
-            </span>
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#E10600]">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Unlocks Automatically</span>
           </div>
+          <span className="text-[11px] font-bold tabular-nums text-[var(--fg-muted)]">
+            Day {completedDay} Completed
+          </span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E10600]/15 border border-[#E10600]/45 text-[#E10600] text-[10px] font-black uppercase tracking-widest">
-          <Lock className="w-3 h-3" />
-          <span>Locked · Unlocks Automatically</span>
-        </div>
-
-        <div className="space-y-1">
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-[#E10600]">
-            NEXT WORKOUT
+        <div className="space-y-1 text-left">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-[var(--fg-muted)] truncate">
+            {programName}
           </p>
-          <h2 className="text-2xl font-black tracking-tight text-white">
-            Day {resolvedNextDay}
+          <h2 className="text-2xl font-black tracking-tight text-[var(--fg)]">
+            Next Up · Day {resolvedNextDay}
           </h2>
-          <p className="text-xs text-neutral-400">
-            {programName} · Day {completedDay} completed
-          </p>
         </div>
 
-        <div className="bg-white/5 border border-white/12 rounded-2xl p-5 space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
+        <div className="bg-[var(--surface-2)] border border-[var(--line)] rounded-2xl p-5 text-center space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
             <Clock className="w-3.5 h-3.5 text-[#E10600]" />
             <span>Unlocks in</span>
           </div>
-          <div className="text-4xl sm:text-5xl font-black font-mono tabular-nums tracking-tight text-white">
+          <div className="text-4xl sm:text-5xl font-black font-mono tabular-nums tracking-tight text-[var(--fg)]">
             {formatCountdownHMS(remainingMs)}
           </div>
-          <p className="text-[11px] text-neutral-400 pt-1">
-            Scheduled unlock: {unlockDateLabel} ({activeTimeZone})
+          <p className="text-[11px] text-[var(--fg-muted)] pt-0.5 tabular-nums">
+            {unlockDateLabel} · {activeTimeZone}
           </p>
         </div>
 
-        <div className="flex items-start gap-2.5 text-left rounded-2xl bg-white/5 border border-white/10 p-3.5">
+        <div className="flex items-start gap-2.5 text-left rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-3.5">
           <Flame className="w-4 h-4 text-[#E10600] shrink-0 mt-0.5" />
-          <p className="text-xs text-neutral-300 leading-relaxed">
-            Consistency builds unstoppable results. Hydrate, eat well, get deep sleep, and come back ready to crush Day {resolvedNextDay}.
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            Hydrate, hit your protein target, and sleep deeply so you come back strong for Day {resolvedNextDay}.
           </p>
         </div>
 
@@ -192,7 +183,7 @@ export default function ProgramCooldownWaitingScreen({
               setView("nutrition");
             }
           }}
-          className="w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[#E10600] hover:bg-[#c50500] active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
+          className="w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[#E10600] hover:bg-[#c50500] active:scale-[0.99] text-white text-xs sm:text-[13px] font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 cursor-pointer transition touch-manipulation"
         >
           <Utensils className="w-4 h-4 shrink-0" />
           <span>Go to Nutrition</span>

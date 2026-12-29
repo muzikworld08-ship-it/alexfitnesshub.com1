@@ -1,4 +1,8 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../src");
+@source "../index.html";
+@source not "../src/tests";
+@source not "../src/server";
+@source not "../src/data/*.json";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 /* =========================================================================

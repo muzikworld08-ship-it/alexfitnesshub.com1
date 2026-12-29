@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import ExerciseInfoSheet from "./ExerciseInfoSheet";
 import { triggerHaptic } from "../platform/nativeBridge";
+import { playRestBeep, playRestCompletionSound } from "../utils/restTimerAudio";
 import {
   computeLiveWorkoutTotals,
   evaluateSetPR,
@@ -187,7 +188,11 @@ export default function WorkoutSetLoggerSheet({
     }
     timerRef.current = window.setInterval(() => {
       setRestRemaining((prev) => {
+        if (prev <= 4 && prev > 1) {
+          playRestBeep(880, 140);
+        }
         if (prev <= 1) {
+          playRestCompletionSound();
           void triggerHaptic("medium");
           return 0;
         }

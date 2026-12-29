@@ -70,6 +70,15 @@ export default defineConfig({
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-is)[\\/]/.test(id)) {
             return "vendor-react";
           }
+          if (/[\\/]node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore|@firebase[\\/]webchannel-wrapper)[\\/]/.test(id)) {
+            return "vendor-firebase-firestore";
+          }
+          if (/[\\/]node_modules[\\/](@firebase[\\/]storage|firebase[\\/]storage)[\\/]/.test(id)) {
+            return "vendor-firebase-storage";
+          }
+          if (/[\\/]node_modules[\\/](@firebase[\\/]messaging|firebase[\\/]messaging|@firebase[\\/]installations)[\\/]/.test(id)) {
+            return "vendor-firebase-messaging";
+          }
           if (/[\\/]node_modules[\\/](firebase|@firebase)[\\/]/.test(id)) {
             return "vendor-firebase";
           }
@@ -81,9 +90,6 @@ export default defineConfig({
           }
           if (/[\\/]node_modules[\\/]@google[\\/]genai[\\/]/.test(id)) {
             return "vendor-ai";
-          }
-          if (/[\\/]node_modules[\\/](leaflet|@react-leaflet)[\\/]/.test(id)) {
-            return "vendor-maps";
           }
           if (/[\\/]node_modules[\\/]pdf-lib[\\/]/.test(id)) {
             return "vendor-pdf";

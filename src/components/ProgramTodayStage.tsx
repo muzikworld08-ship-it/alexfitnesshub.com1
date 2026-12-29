@@ -175,8 +175,8 @@ export default function ProgramTodayStage({
           <Sparkles className="w-5 h-5" />
         </div>
         {isCompleted && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--success)]/15 border border-[var(--success)]/35 text-[var(--success)] text-[10px] font-black uppercase tracking-wider shrink-0">
-            <CheckCircle2 className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[var(--success)] shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Done</span>
           </span>
         )}
@@ -279,12 +279,12 @@ export default function ProgramTodayStage({
 
         <div className="rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] p-4 sm:p-5 space-y-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--fg-muted)] tabular-nums">
                 {formattedDayHeader}
               </p>
               {isUpcoming && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 text-[10px] font-black uppercase tracking-wider">
+                <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
                   Upcoming
                 </span>
               )}

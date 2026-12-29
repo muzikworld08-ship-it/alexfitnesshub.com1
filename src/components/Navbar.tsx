@@ -16,22 +16,11 @@ import { usePWAInstall } from "../hooks/usePWAInstall";
 import { safeScrollToTop, safeStorageGet, safeStorageSet } from "../utils/iosCompat";
 import SocialLinksBar from "./SocialLinksBar";
 import { BRAND_CONTACTS } from "../constants/socialLinks";
-import { getAllScheduledMorningNotifications } from "../utils/notificationScheduler";
-import { getSavedReminderSchedule, formatTime12Hour, REMINDER_SCHEDULE_EVENT } from "../utils/pushNotificationService";
+import { getSavedReminderSchedule, formatTime12Hour, REMINDER_SCHEDULE_EVENT } from "../utils/reminderScheduleUtils";
 import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { formatAthleteHandle } from "../utils/username";
 import { OFFICIAL_GYM_BG_URL, OFFICIAL_GYM_LANDSCAPE_FALLBACK_URL } from "../constants/branding";
-import {
-  loadNotificationHistory,
-  markNotificationRead,
-  NotificationHistoryItem,
-  resolveNotificationTargetView
-} from "../services/fcmNotificationService";
-import {
-  fetchUserNotifications,
-  markNotificationAsRead as markCommunityNotifRead,
-  markAllNotificationsAsRead as markAllCommunityNotifsRead,
-} from "../services/communityService";
+import type { NotificationHistoryItem } from "../services/fcmNotificationService";
 import type { CommunityNotification } from "../types";
 import { subscribeAuthUid } from "../lib/firebase";
 import {
@@ -183,11 +172,17 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
   useEffect(() => {
     const syncReminders = () => {
       setReminderTasks(readTodayReminderTasks(user?.timeZone));
-      const morningMap = getAllScheduledMorningNotifications();
-      const morningKeys = Object.keys(morningMap);
       const sched = getSavedReminderSchedule();
       setScheduleTimeLabel(formatTime12Hour(sched.scheduledTime));
-      setScheduledCount(morningKeys.length + (sched.enabled ? 1 : 0));
+      import("../utils/notificationScheduler")
+        .then(({ getAllScheduledMorningNotifications }) => {
+          const morningMap = getAllScheduledMorningNotifications();
+          const morningKeys = Object.keys(morningMap);
+          setScheduledCount(morningKeys.length + (sched.enabled ? 1 : 0));
+        })
+        .catch(() => {
+          setScheduledCount(sched.enabled ? 1 : 0);
+        });
     };
     syncReminders();
     window.addEventListener(REMINDER_SCHEDULE_EVENT, syncReminders);
@@ -221,12 +216,18 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
         setCommunityNotifs([]);
         return;
       }
-      loadNotificationHistory(authUid, 20).then((items) => {
-        if (active) setInboxItems(items);
-      });
-      fetchUserNotifications(authUid).then((items) => {
-        if (active) setCommunityNotifs(items);
-      }).catch(() => {});
+      import("../services/fcmNotificationService")
+        .then(({ loadNotificationHistory }) => loadNotificationHistory(authUid, 20))
+        .then((items) => {
+          if (active) setInboxItems(items);
+        })
+        .catch(() => {});
+      import("../services/communityService")
+        .then(({ fetchUserNotifications }) => fetchUserNotifications(authUid))
+        .then((items) => {
+          if (active) setCommunityNotifs(items);
+        })
+        .catch(() => {});
     });
     return () => {
       active = false;
@@ -577,7 +578,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                           type="button"
                           onClick={() => {
                             setCommunityNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
-                            void markAllCommunityNotifsRead(communityNotifs);
+                            void import("../services/communityService").then(({ markAllNotificationsAsRead }) =>
+                              markAllNotificationsAsRead(communityNotifs)
+                            );
                           }}
                           className="text-[10px] font-bold text-[#E10600] hover:underline cursor-pointer"
                         >
@@ -609,7 +612,9 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                               setCommunityNotifs((prev) =>
                                 prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
                               );
-                              void markCommunityNotifRead(notif.id);
+                              void import("../services/communityService").then(({ markNotificationAsRead }) =>
+                                markNotificationAsRead(notif.id)
+                              );
                             }
                             setIsRemindersOpen(false);
                             handleCustomNav("home");
@@ -678,10 +683,15 @@ export default function Navbar({ currentView, setView, onBack }: NavbarProps) {
                                     : item
                                 )
                               );
-                              void markNotificationRead(msg.id);
+                              void import("../services/fcmNotificationService").then(
+                                ({ markNotificationRead }) => markNotificationRead(msg.id)
+                              );
                             }
                             if (msg.url) {
-                              handleCustomNav(resolveNotificationTargetView(msg.url, hasPaidAccess(user)));
+                              void import("../services/fcmNotificationService").then(
+                                ({ resolveNotificationTargetView }) =>
+                                  handleCustomNav(resolveNotificationTargetView(msg.url, hasPaidAccess(user)))
+                              );
                             }
                           }}
                           className={`w-full p-3 rounded-2xl border text-left flex items-start gap-2.5 transition cursor-pointer ${

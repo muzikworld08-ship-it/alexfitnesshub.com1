@@ -407,48 +407,24 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     safeExercises,
   ]);
 
-  // Preload strictly the next 1 exercise lightweight poster (disabled in Data Saver or when tab hidden)
+  // Preload next 2 exercise GIF/images early so transitions feel instant
   useEffect(() => {
     if (typeof window === "undefined" || totalExercises <= 1) return;
-    if (document.visibilityState === "hidden") return;
-    const navConn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
-    const saveData =
-      Boolean(navConn?.saveData) ||
-      (() => {
-        try {
-          return localStorage.getItem("afh_data_saver_mode") === "on";
-        } catch {
-          return false;
-        }
-      })();
-    if (saveData) return;
-
-    const nextIdx = playerState.currentIndex + 1;
-    if (nextIdx >= totalExercises) return;
-    const nextEx = safeExercises[nextIdx];
-    if (!nextEx) return;
-    const nextRawUrl = nextEx.mediaUrl !== undefined ? nextEx.mediaUrl : nextEx.gifUrl;
-    if (!nextRawUrl || typeof nextRawUrl !== "string") return;
-    const trimmed = nextRawUrl.trim();
-    if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) return;
-    const resolvedNextUrl = resolveAdminMediaUrl(trimmed) || trimmed;
-
-    let cancelled = false;
-    import("../utils/convertedMedia")
-      .then(({ resolveConvertedExerciseMedia, resolveOptimizedStaticImage }) => {
-        if (cancelled) return;
-        const converted = resolveConvertedExerciseMedia(resolvedNextUrl) || resolveConvertedExerciseMedia(trimmed);
-        const preloadUrl = converted?.posterUrl || (/\.(mp4|webm|mov)(\?|$)/i.test(resolvedNextUrl) ? "" : resolveOptimizedStaticImage(resolvedNextUrl));
-        if (!preloadUrl) return;
-        const img = new Image();
-        img.decoding = "async";
-        img.src = preloadUrl;
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
+    for (const offset of [1, 2]) {
+      const nextIdx = playerState.currentIndex + offset;
+      if (nextIdx >= totalExercises) continue;
+      const nextEx = safeExercises[nextIdx];
+      if (!nextEx) continue;
+      const nextRawUrl = nextEx.mediaUrl !== undefined ? nextEx.mediaUrl : nextEx.gifUrl;
+      if (!nextRawUrl || typeof nextRawUrl !== "string") continue;
+      const trimmed = nextRawUrl.trim();
+      if (!trimmed || ["none", "deleted", "null"].includes(trimmed.toLowerCase())) continue;
+      if (/\.(mp4|webm|mov)(\?|$)/i.test(trimmed)) continue;
+      const resolvedNextUrl = resolveAdminMediaUrl(trimmed) || trimmed;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = resolvedNextUrl;
+    }
   }, [playerState.currentIndex, totalExercises, safeExercises]);
 
   const hasActiveSessionProgress =

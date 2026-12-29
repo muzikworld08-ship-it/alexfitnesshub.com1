@@ -951,6 +951,134 @@ export async function requestCountryMealPlan(
   }
 }
 
+export interface MacroMealFitCandidate {
+  id: string;
+  name: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  defaultSlot?: MealSlot;
+  priceNaira?: number;
+  serving?: string;
+}
+
+export function pickBestMacroFitMeal<T extends MacroMealFitCandidate>(
+  meals: T[],
+  remainingTargets: RemainingTargetsBrief,
+  preferredSlot: MealSlot,
+  excludeNames: string[] = []
+): { meal: T | null; fitLabel: string } {
+  if (!Array.isArray(meals) || meals.length === 0) {
+    return { meal: null, fitLabel: "" };
+  }
+
+  const excludedLower = new Set(excludeNames.map((n) => String(n || "").trim().toLowerCase()).filter(Boolean));
+  const remCal = Math.max(0, Math.round(Number(remainingTargets?.calories) || 0));
+  const remProt = Math.max(0, Math.round(Number(remainingTargets?.proteinG) || 0));
+  const targetMealCal = remCal > 0 ? Math.min(Math.max(220, remCal), remCal > 1000 ? Math.round(remCal * 0.48) : remCal) : 450;
+
+  let best: T | null = null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+
+  for (const item of meals) {
+    let score = 0;
+    const isExcluded = excludedLower.has(item.name.trim().toLowerCase());
+    if (isExcluded) score -= 250;
+
+    if (item.defaultSlot && item.defaultSlot.toLowerCase() === preferredSlot.toLowerCase()) {
+      score += 40;
+    }
+
+    if (remCal > 0) {
+      const calDiff = item.calories - remCal;
+      if (calDiff <= 40) {
+        score += 65 - Math.abs(targetMealCal - item.calories) * 0.08;
+      } else {
+        score -= calDiff * 0.32;
+      }
+    } else {
+      score -= item.calories * 0.12;
+    }
+
+    if (remProt > 0) {
+      const proteinCoverage = Math.min(item.proteinG, remProt) / Math.max(12, remProt);
+      score += proteinCoverage * 48;
+    } else {
+      score += item.proteinG * 0.4;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+
+  const chosen = best || meals[0];
+  let fitLabel = "";
+  if (remCal > 0) {
+    if (chosen.calories <= remCal + 40 && remProt > 0) {
+      fitLabel = `Fits ${remCal} kcal left · ${chosen.proteinG}g/${remProt}g protein`;
+    } else if (chosen.calories <= remCal + 40) {
+      fitLabel = `Fits within ${remCal} kcal left`;
+    } else {
+      fitLabel = `${remCal} kcal left · tap Swap for lighter fit`;
+    }
+  } else {
+    fitLabel = "Daily calorie budget reached · swap for lighter pick";
+  }
+
+  return { meal: chosen, fitLabel };
+}
+
+export async function requestMacroMealSwaps(payload: {
+  mealSlot: MealSlot;
+  currentDishName?: string;
+  preferenceNote?: string;
+  remainingTargets: RemainingTargetsBrief;
+  loggedToday?: LoggedMealBrief[];
+  isWorkoutDay?: boolean;
+  workoutTitle?: string;
+  country?: string;
+  currency?: string;
+  budget?: string;
+  allergies?: string;
+  dislikes?: string;
+  dietaryRestrictions?: string;
+  timeZone?: string | null;
+}): Promise<{
+  ok: boolean;
+  swaps?: PlannedMealItem[];
+  safetyNote?: string;
+  premiumRequired?: boolean;
+  error?: string;
+}> {
+  const tz = resolveUserTimeZone(payload.timeZone);
+  try {
+    const res = await fetchWithFirebaseAuth("/api/nutrition/meal-swaps", {
+      method: "POST",
+      body: JSON.stringify({
+        ...payload,
+        clientTimeContext: buildClientTimeContextPayload(tz)
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data?.premiumRequired) {
+      return { ok: false, premiumRequired: true, error: data?.error || "Premium subscription required." };
+    }
+    if (!res.ok || !Array.isArray(data?.swaps)) {
+      return { ok: false, error: data?.error || "Could not load macro-calibrated meal swaps." };
+    }
+    return {
+      ok: true,
+      swaps: data.swaps as PlannedMealItem[],
+      safetyNote: typeof data?.safetyNote === "string" ? data.safetyNote : undefined
+    };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Network unavailable while loading meal swaps." };
+  }
+}
+
 export interface CoachChatMessageRecord {
   id: string;
   role: "user" | "assistant";

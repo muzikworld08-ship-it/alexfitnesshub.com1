@@ -27,11 +27,10 @@ import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove } fr
 import AppLoader from "./components/AppLoader";
 import Logo from "./components/Logo";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { resetWorkoutFocusActive } from "./utils/workoutFocusSignal";
 import { isCapacitorNative, getNativePlatform } from "./platform/apiClient";
-import { exitCapacitorApp } from "./platform/nativeBridge";
 import {
   consumeNextNavigationReplace,
   dismissTopOverlay,
@@ -59,6 +58,7 @@ const InstallAppPage = lazyWithRetry(() => import("./components/InstallAppPage")
 const ForegroundNotificationToast = lazyWithRetry(() => import("./components/ForegroundNotificationToast"), "ForegroundNotificationToast");
 const SocialLinksBar = lazyWithRetry(() => import("./components/SocialLinksBar"), "SocialLinksBar");
 import AppScreen from "./components/AppScreen";
+const QuickInspectorModal = lazyWithRetry(() => import("./components/QuickInspectorModal"), "QuickInspectorModal");
 
 // Lazy-load heavy views with automatic retry to drastically reduce initial bundle size and prevent chunk-load errors
 const HomeView = lazyWithRetry(() => import("./components/HomeView"), "HomeView");
@@ -282,10 +282,25 @@ function FitnessAppContent() {
     enabled: currentView !== "admin",
     onRefresh: () => {
       window.dispatchEvent(new CustomEvent("afh:pull-refresh", { detail: { view: currentView } }));
+      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
     },
   });
 
+  // Warm critical media cache after initial 2s boot window
+  React.useEffect(() => {
+    if (typeof window !== "undefined") {
+      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
+    }
+  }, []);
+
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isQuickInspectorOpen, setIsQuickInspectorOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpenInspector = () => setIsQuickInspectorOpen(true);
+    window.addEventListener("afh:open-quick-inspector", handleOpenInspector);
+    return () => window.removeEventListener("afh:open-quick-inspector", handleOpenInspector);
+  }, []);
 
   // Refactored Auth Sync: Track previous uid to trigger redirect immediately on login/logout
   const prevUserUid = React.useRef<string | undefined>(undefined);
@@ -623,7 +638,7 @@ function FitnessAppContent() {
     if (isCapacitorNative() && getNativePlatform() === "android") {
       const now = Date.now();
       if (now - lastBackPressTimeRef.current < 2000) {
-        void exitCapacitorApp();
+        void import("./platform/nativeBridge").then((m) => m.exitCapacitorApp());
       } else {
         lastBackPressTimeRef.current = now;
         setShowBackExitToast(true);
@@ -1389,6 +1404,33 @@ function FitnessAppContent() {
         <ForegroundNotificationToast setView={handleSetView} />
         {!isStartFlowView && currentView !== "onboarding" && <GenderSelectionModal />}
       </React.Suspense>
+
+      {/* Quick Inspector Modal ("Show Me" in front of me) */}
+      {isQuickInspectorOpen && (
+        <React.Suspense fallback={null}>
+          <QuickInspectorModal
+            open={isQuickInspectorOpen}
+            onClose={() => setIsQuickInspectorOpen(false)}
+            setView={handleSetView}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Floating "Show Me" Edge Tab (Ahead of Tawk.to chat button) */}
+      {user && !isStartFlowView && !isCoachFullView && !["login", "signin", "signup", "register", "auth", "onboarding", "start", "admin", "coach"].includes(currentView) && (
+        <button
+          type="button"
+          onClick={() => setIsQuickInspectorOpen(true)}
+          aria-label="Show Me Overview"
+          title="Show Me Overview"
+          className="fixed right-0 z-20 w-7 h-14 rounded-l-2xl bg-[#E10600] text-white shadow-md flex flex-col items-center justify-center gap-1 hover:opacity-95 active:scale-95 transition cursor-pointer"
+          style={{
+            bottom: "calc(var(--nav-h, 3.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 5.5rem)"
+          }}
+        >
+          <Sparkles className="w-4 h-4 text-white" strokeWidth={2.2} />
+        </button>
+      )}
 
     </div>
   );

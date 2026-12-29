@@ -73,7 +73,6 @@ import { isCapacitorNative } from "../../platform/apiClient";
 import { isIOSDevice } from "../../utils/iosCompat";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
 import { setWorkoutFocusActive, setCardioLiveActive } from "../../utils/workoutFocusSignal";
-import { useDataSaver } from "../../utils/dataSaver";
 import CardioRouteMap from "./CardioRouteMap";
 
 interface LiveCardioTrackerModalProps {
@@ -177,15 +176,12 @@ export default function LiveCardioTrackerModal({
     formatCardioLocalTimeWithZone(Date.now(), resolveDeviceTimeZone())
   );
 
-  const { isDataSaver } = useDataSaver();
-
   // Map & panel HUD controls
   const [statsExpanded, setStatsExpanded] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [darkTileStyle, setDarkTileStyle] = useState<boolean>(true);
   const [headingUp, setHeadingUp] = useState<boolean>(false);
   const [recenterSignal, setRecenterSignal] = useState<number>(0);
-  const [lowDataMap, setLowDataMap] = useState<boolean>(() => isDataSaver);
 
   const [keepRecordingOpen, setKeepRecordingOpen] = useState<boolean>(false);
   const [confirmFinishOpen, setConfirmFinishOpen] = useState<boolean>(false);
@@ -219,22 +215,6 @@ export default function LiveCardioTrackerModal({
   currentHrRef.current = currentHr;
   const maxSpeedRef = useRef<number>(maxSpeedKmh);
   maxSpeedRef.current = maxSpeedKmh;
-  const distanceKmRef = useRef<number>(distanceKm);
-  distanceKmRef.current = distanceKm;
-  const elevationGainRef = useRef<number>(elevationGainM);
-  elevationGainRef.current = elevationGainM;
-  const hrSamplesRef = useRef<number[]>(hrSamples);
-  hrSamplesRef.current = hrSamples;
-  const autoPausedRef = useRef<boolean>(autoPaused);
-  autoPausedRef.current = autoPaused;
-  const autoPauseEnabledRef = useRef<boolean>(autoPauseEnabled);
-  autoPauseEnabledRef.current = autoPauseEnabled;
-  const actTypeRef = useRef<CardioActivityType>(actType);
-  actTypeRef.current = actType;
-  const startedAtRef = useRef<number>(startedAt);
-  startedAtRef.current = startedAt;
-  const usesGpsRef = useRef<boolean>(config.usesGps);
-  usesGpsRef.current = config.usesGps;
 
   // Hide mobile bottom nav and Tawk edge tab while fullscreen live tracking is mounted
   useEffect(() => {
@@ -583,54 +563,53 @@ export default function LiveCardioTrackerModal({
     };
   }, [actType, config.usesGps, initialDraft, permCheckTrigger, startRecordingFromLock]);
 
-  // Throttled (15s) local draft persistence + immediate flush on pause/visibility/unmount
+  // Continuous local draft persistence once recording has started
   useEffect(() => {
     if (gatePhase !== "recording") return;
     const resolvedContext = workoutContext || initialDraft?.workoutContext;
-    const buildDraft = (): CardioActivityDraft => ({
+    const draft: CardioActivityDraft = {
       id: sessionId,
-      activityType: actTypeRef.current,
-      startedAt: startedAtRef.current,
+      activityType: actType,
+      startedAt,
       accumulatedMovingMs: movingMsRef.current,
       lastTickMs: Date.now(),
-      isPaused: isPausedRef.current,
-      autoPaused: autoPausedRef.current,
-      autoPauseEnabled: autoPauseEnabledRef.current,
-      points: pointsRef.current,
-      distanceKm: distanceKmRef.current,
-      elevationGainM: elevationGainRef.current,
-      maxSpeedKmh: maxSpeedRef.current,
-      manualDistanceKm: usesGpsRef.current ? undefined : distanceKmRef.current,
-      heartRateSamples: hrSamplesRef.current,
+      isPaused,
+      autoPaused,
+      autoPauseEnabled,
+      points,
+      distanceKm,
+      elevationGainM,
+      maxSpeedKmh,
+      manualDistanceKm: config.usesGps ? undefined : distanceKm,
+      heartRateSamples: hrSamples,
       ...(resolvedContext ? { workoutContext: resolvedContext } : {})
-    });
-
-    const persistDraft = () => {
-      saveActiveCardioDraft(uid, buildDraft());
     };
-
-    persistDraft();
-    const intervalId = window.setInterval(persistDraft, 15_000);
+    saveActiveCardioDraft(uid, draft);
     const onVisChange = () => {
-      if (document.hidden) persistDraft();
+      if (document.hidden) {
+        saveActiveCardioDraft(uid, { ...draft, lastTickMs: Date.now() });
+      }
     };
     document.addEventListener("visibilitychange", onVisChange);
-    window.addEventListener("pagehide", persistDraft);
     return () => {
-      window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisChange);
-      window.removeEventListener("pagehide", persistDraft);
-      if (gatePhaseRef.current === "recording") {
-        persistDraft();
-      }
     };
   }, [
     gatePhase,
     uid,
     sessionId,
+    actType,
+    startedAt,
+    movingSeconds,
     isPaused,
     autoPaused,
     autoPauseEnabled,
+    points,
+    distanceKm,
+    elevationGainM,
+    maxSpeedKmh,
+    hrSamples,
+    config.usesGps,
     workoutContext,
     initialDraft?.workoutContext
   ]);
@@ -880,8 +859,6 @@ export default function LiveCardioTrackerModal({
             heightClassName="h-full w-full"
             showSplitsPins={true}
             darkTileStyle={darkTileStyle}
-            lowDataMode={lowDataMap}
-            onToggleLowDataMode={() => setLowDataMap((v) => !v)}
             onToggleDarkTileStyle={() => setDarkTileStyle((v) => !v)}
             headingUp={headingUp}
             onToggleHeadingUp={() => setHeadingUp((h) => !h)}
@@ -965,23 +942,8 @@ export default function LiveCardioTrackerModal({
           </div>
         </div>
 
-        {/* Top-Right Controls: Low-Data Map Toggle + Settings + Compass */}
+        {/* Top-Right Controls: Settings + Compass */}
         <div className="flex items-center gap-2 pointer-events-auto">
-          {config.usesGps && (
-            <button
-              type="button"
-              onClick={() => setLowDataMap((v) => !v)}
-              aria-label="Toggle low-data map mode"
-              title={lowDataMap ? "Low-Data SVG track active (saves map tiles)" : "Switch to Low-Data SVG mode"}
-              className={`h-10 px-3 rounded-full border text-[10px] font-mono font-bold uppercase flex items-center gap-1 cursor-pointer ${
-                lowDataMap
-                  ? "bg-emerald-600/90 text-white border-emerald-400/50"
-                  : "bg-black/85 hover:bg-black text-neutral-200 border-[var(--border)] dark:border-white/15"
-              }`}
-            >
-              <span>{lowDataMap ? "Low-Data" : "Live Map"}</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
@@ -990,7 +952,7 @@ export default function LiveCardioTrackerModal({
           >
             <Settings2 className="w-4 h-4" />
           </button>
-          {config.usesGps && !lowDataMap && (
+          {config.usesGps && (
             <button
               type="button"
               onClick={() => setHeadingUp((h) => !h)}
@@ -1009,7 +971,7 @@ export default function LiveCardioTrackerModal({
       </div>
 
       {/* Right Floating Map Controls: Layers + Recenter */}
-      {config.usesGps && !lowDataMap && (
+      {config.usesGps && (
         <div className="fixed right-3 top-20 z-20 flex flex-col gap-2">
           <button
             type="button"

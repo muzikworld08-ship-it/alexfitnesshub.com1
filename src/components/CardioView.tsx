@@ -92,7 +92,6 @@ import CardioDashboardCharts from "./cardio/CardioDashboardCharts";
 import CardioActivityDetailModal from "./cardio/CardioActivityDetailModal";
 import CardioCommunityFeed from "./cardio/CardioCommunityFeed";
 import CardioRouteMap from "./cardio/CardioRouteMap";
-import { useDataSaver } from "../utils/dataSaver";
 
 export interface CardioSessionEntry {
   id: string;
@@ -200,29 +199,9 @@ function getActivityIcon(type: CardioActivityType): React.ComponentType<{ classN
   }
 }
 
-function CardioDataSaverButton() {
-  const { isDataSaver, toggle } = useDataSaver();
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={isDataSaver ? "Turn off Data Saver" : "Turn on Data Saver"}
-      title={isDataSaver ? "Data Saver ON (Low-data SVG route mode)" : "Enable Data Saver"}
-      className={`h-9 px-2.5 rounded-full border text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition ${
-        isDataSaver
-          ? "bg-emerald-500/90 border-emerald-300/60 text-white"
-          : "bg-white/15 hover:bg-white/25 border-white/25 text-white"
-      }`}
-    >
-      <span>{isDataSaver ? "Data Saver ON" : "Data Saver"}</span>
-    </button>
-  );
-}
-
 export default function CardioView({ setView }: CardioViewProps) {
   const { user } = useApp();
   const { startGuidedWorkout, globalTimerSettings } = useWorkoutTimer();
-  const { isDataSaver } = useDataSaver();
   const uid = user?.uid || "guest";
   const displayName = formatAthleteHandle(user, "ALEXFITNESSHUB Athlete");
 
@@ -890,21 +869,18 @@ export default function CardioView({ setView }: CardioViewProps) {
       direction={slideDir}
       hideBottomNav={liveTrackerOpen}
       headerRight={
-        <div className="flex items-center gap-1.5">
-          <CardioDataSaverButton />
-          <button
-            type="button"
-            onClick={() => {
-              setYouSubTab("history");
-              setHistoryFilter("all");
-              switchCardioTab("you");
-            }}
-            aria-label="Open activity history"
-            className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white cursor-pointer"
-          >
-            <History className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setYouSubTab("history");
+            setHistoryFilter("all");
+            switchCardioTab("you");
+          }}
+          aria-label="Open activity history"
+          className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/15 hover:bg-white/25 border border-white/25 flex items-center justify-center text-white cursor-pointer"
+        >
+          <History className="w-4 h-4" />
+        </button>
       }
     >
       <div className="max-w-3xl mx-auto px-3.5 sm:px-5 py-4 space-y-4 w-full">
@@ -1248,7 +1224,6 @@ export default function CardioView({ setView }: CardioViewProps) {
                   <CardioRouteMap
                     points={latestRoutePoints}
                     heightClassName="h-72 sm:h-96"
-                    lowDataMode={isDataSaver}
                     showControls
                   />
                 </div>

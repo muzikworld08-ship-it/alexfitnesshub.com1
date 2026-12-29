@@ -1,8 +1,12 @@
 import React from "react";
 import { 
+  Compass, 
+  CheckCircle2, 
+  AlertCircle, 
   Dumbbell, 
+  Activity, 
   ListTodo, 
-  Play,
+  Sparkles, 
   ShieldCheck 
 } from "lucide-react";
 import { useCentralizedExercises } from "../hooks/useCentralizedExercises";
@@ -12,9 +16,6 @@ import { getExerciseGifUrl } from "../data/exercises";
 import { resolveAuthenticExercise } from "../data/authoritativeExerciseMap";
 import { getMediaCdnUrl } from "../utils/mediaCdn";
 import { isImageCached, markImageCached } from "../utils/imageCache";
-import { resolveConvertedExerciseMedia, resolveOptimizedStaticImage } from "../utils/convertedMedia";
-import { useDataSaver } from "../utils/dataSaver";
-import { useMediaViewportActive } from "../utils/useMediaViewportActive";
 
 interface WorkoutVisualProps {
   exerciseId?: string;
@@ -42,8 +43,6 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
 }: WorkoutVisualProps) {
 
   const { exercises } = useCentralizedExercises();
-  const { isDataSaver } = useDataSaver();
-  const { ref: viewportRef, isTabVisible, shouldLoadMedia } = useMediaViewportActive("140px");
 
   // Try to find the detailed exercise object from our centralized database cleanly
   const exercise = React.useMemo(
@@ -54,6 +53,7 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
   const displayCategory = exercise?.category || category || "General Fitness";
   const displayMuscles = exercise?.muscleGroups || muscleGroups || [];
   const displayEquipment = exercise?.equipment || [];
+  const displayDifficulty = exercise?.difficulty || "Beginner";
 
   // Priority: explicit exerciseName passed as prop ALWAYS takes priority
   const targetName = exerciseName || exercise?.name || category || "";
@@ -77,22 +77,14 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
     [authentic.gifUrl, targetName, displayCategory]
   );
   const primaryRawUrl = authentic.gifUrl || defaultGifUrl;
-  const initialResolvedUrl = resolveOptimizedStaticImage(resolveAdminMediaUrl(primaryRawUrl) || defaultGifUrl);
+  const initialResolvedUrl = resolveAdminMediaUrl(primaryRawUrl) || defaultGifUrl;
   
   // Performance & Robustness states
   const [activeMediaUrl, setActiveMediaUrl] = React.useState<string>(initialResolvedUrl);
-  const [userActivatedAnimation, setUserActivatedAnimation] = React.useState(false);
-  const converted = React.useMemo(
-    () => resolveConvertedExerciseMedia(activeMediaUrl) || resolveConvertedExerciseMedia(primaryRawUrl),
-    [activeMediaUrl, primaryRawUrl]
-  );
-  const [loading, setLoading] = React.useState<boolean>(() =>
-    !converted && !isImageCached(initialResolvedUrl)
-  );
+  const [loading, setLoading] = React.useState<boolean>(() => !isImageCached(initialResolvedUrl));
   const [hasError, setHasError] = React.useState(false);
   const [retryCount, setRetryCount] = React.useState(0);
   const imgRef = React.useRef<HTMLImageElement | null>(null);
-  const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
@@ -100,12 +92,11 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
-    const nextUrl = resolveOptimizedStaticImage(resolveAdminMediaUrl(primaryRawUrl) || defaultGifUrl);
+    const nextUrl = resolveAdminMediaUrl(primaryRawUrl) || defaultGifUrl;
     setActiveMediaUrl(nextUrl);
     setHasError(false);
     setRetryCount(0);
-    setUserActivatedAnimation(false);
-    if (resolveConvertedExerciseMedia(nextUrl) || isImageCached(nextUrl)) {
+    if (isImageCached(nextUrl)) {
       setLoading(false);
     } else {
       setLoading(true);
@@ -118,30 +109,18 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
     };
   }, [primaryRawUrl, defaultGifUrl]);
 
-  // Pause & release offscreen or backgrounded videos cleanly
-  React.useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (!shouldLoadMedia || !isTabVisible) {
-      vid.pause?.();
-      vid.removeAttribute("src");
-      try {
-        vid.load();
-      } catch {}
-    }
-  }, [shouldLoadMedia, isTabVisible]);
-
   const resolvedMediaUrl = activeMediaUrl || initialResolvedUrl;
-  const resolvedMediaType = converted ? "video" : (customMediaType || exercise?.customMediaType || "image");
+  const resolvedMediaType = customMediaType || exercise?.customMediaType || "image";
 
   const handleMediaError = () => {
-    if (retryCount < 1) {
+    if (retryCount < 2) {
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
         setRetryCount(prev => prev + 1);
-      }, 1500);
+      }, 800);
     } else {
+      // Try falling back to default exercise gifUrl or imageUrl if customMediaUrl failed
       const stdGif = exercise?.gifUrl ? resolveAdminMediaUrl(exercise.gifUrl) : "";
       const stdImg = exercise?.imageUrl ? resolveAdminMediaUrl(exercise.imageUrl) : "";
       const catGif = defaultGifUrl;
@@ -162,16 +141,17 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
     }
   };
 
-  const formatMediaSrc = (url: string) => {
+  const formatMediaSrc = (url: string, retry: number) => {
     if (!url) return "";
-    const normalized = resolveOptimizedStaticImage(url);
-    const isGif = normalized.toLowerCase().includes(".gif");
-    if (isGif) return normalized;
-    return getMediaCdnUrl(normalized, {
+    const isGif = url.toLowerCase().includes(".gif");
+    if (isGif) return url;
+    const cdnOptimized = getMediaCdnUrl(url, {
       width: isCard ? 500 : 900,
       quality: 80,
       format: "webp",
     });
+    if (retry === 0) return cdnOptimized;
+    return cdnOptimized.includes("?") ? `${cdnOptimized}&retry=${retry}` : `${cdnOptimized}?retry=${retry}`;
   };
 
   const handleImageRef = (node: HTMLImageElement | null) => {
@@ -187,112 +167,42 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
     markImageCached(resolvedMediaUrl);
   };
 
-  const canAnimateNow =
-    shouldLoadMedia &&
-    isTabVisible &&
-    (!isDataSaver || userActivatedAnimation);
-  const showTapToPlayStill = Boolean(isDataSaver && !userActivatedAnimation && converted);
-
   // Card Mode Layout Helper
   if (isCard) {
     const hasExplicitAspect = className.includes("aspect-") || className.includes("h-");
     return (
       <div 
-        ref={viewportRef}
         id={`visual-card-${(exerciseName || exercise?.name || "exercise").replace(/\s+/g, '-').toLowerCase()}`} 
         className={`relative w-full ${!hasExplicitAspect ? 'aspect-[16/10] min-h-[180px] sm:min-h-[210px]' : ''} ${className} workout-media-frameless workout-gif-frameless overflow-hidden flex flex-col items-center justify-center bg-transparent`}
       >
         {resolvedMediaUrl && !hasError ? (
           <div className="relative w-full h-full flex items-center justify-center bg-transparent">
-            {loading && !converted && (
+            {loading && (
               <div className="absolute inset-0 bg-transparent animate-pulse z-10 flex flex-col items-center justify-center space-y-2 min-h-[160px] pointer-events-none">
                 <Dumbbell className="w-5 h-5 text-slate-400 animate-spin" />
                 <span className="text-[8px] font-mono font-bold text-slate-400 tracking-wider">LOADING</span>
               </div>
             )}
-            {converted ? (
-              canAnimateNow ? (
-                <video
-                  ref={videoRef}
-                  key={`${converted.id}-card-${retryCount}`}
-                  poster={converted.posterUrl}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-                  className="w-full h-full block object-contain workout-gif-display workout-gif-frameless bg-white"
-                  onCanPlay={(e) => {
-                    setLoading(false);
-                    if (isTabVisible) {
-                      (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-                    }
-                  }}
-                  onError={handleMediaError}
-                >
-                  <source src={converted.mp4Url} type="video/mp4" />
-                  <source src={converted.webmUrl} type="video/webm" />
-                </video>
-              ) : (
-                <div
-                  role={showTapToPlayStill ? "button" : undefined}
-                  tabIndex={showTapToPlayStill ? 0 : undefined}
-                  onClick={showTapToPlayStill ? (e) => {
-                    e.stopPropagation();
-                    setUserActivatedAnimation(true);
-                  } : undefined}
-                  onKeyDown={showTapToPlayStill ? (e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setUserActivatedAnimation(true);
-                    }
-                  } : undefined}
-                  className={`relative w-full h-full flex items-center justify-center bg-white ${showTapToPlayStill ? "cursor-pointer" : ""}`}
-                >
-                  <img
-                    src={converted.posterUrl}
-                    alt={exerciseName || "Exercise Preview"}
-                    className="w-full h-full block object-contain workout-gif-display workout-gif-frameless"
-                    loading="lazy"
-                    decoding="async"
-                    onLoad={() => setLoading(false)}
-                  />
-                  {showTapToPlayStill && (
-                    <span className="absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/75 text-white text-[9px] font-bold uppercase tracking-wider">
-                      <Play className="w-2.5 h-2.5 fill-current text-[#E53935]" />
-                      Play
-                    </span>
-                  )}
-                </div>
-              )
-            ) : resolvedMediaType === "video" || (resolvedMediaUrl && (resolvedMediaUrl.toLowerCase().endsWith(".mp4") || resolvedMediaUrl.toLowerCase().endsWith(".webm") || resolvedMediaUrl.toLowerCase().endsWith(".mov") || resolvedMediaUrl.startsWith("data:video/"))) ? (
-              canAnimateNow ? (
-                <video
-                  ref={videoRef}
-                  src={formatMediaSrc(resolvedMediaUrl)}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload={priority ? "metadata" : "none"}
-                  {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-                  className="w-full h-full block object-contain workout-gif-display workout-gif-frameless"
-                  onCanPlay={(e) => {
-                    setLoading(false);
-                    if (isTabVisible) {
-                      (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-                    }
-                  }}
-                  onError={handleMediaError}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-[#111]" />
-              )
-            ) : formatMediaSrc(resolvedMediaUrl) ? (
+            {resolvedMediaType === "video" || (resolvedMediaUrl && (resolvedMediaUrl.toLowerCase().endsWith(".mp4") || resolvedMediaUrl.toLowerCase().endsWith(".webm") || resolvedMediaUrl.toLowerCase().endsWith(".mov") || resolvedMediaUrl.startsWith("data:video/"))) ? (
+              <video
+                src={formatMediaSrc(resolvedMediaUrl, retryCount)}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
+                className="w-full h-full block object-contain workout-gif-display workout-gif-frameless"
+                onCanPlay={(e) => {
+                  setLoading(false);
+                  (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
+                }}
+                onError={handleMediaError}
+              />
+            ) : formatMediaSrc(resolvedMediaUrl, retryCount) ? (
               <img 
                 ref={handleImageRef}
-                src={formatMediaSrc(resolvedMediaUrl)} 
+                src={formatMediaSrc(resolvedMediaUrl, retryCount)} 
                 alt={exerciseName || "Exercise Preview"} 
                 className="w-full h-full block object-contain workout-gif-display workout-gif-frameless transition-opacity duration-200 opacity-100" 
                 referrerPolicy="no-referrer"
@@ -321,12 +231,12 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
   }
 
   return (
-    <div ref={viewportRef} id="workout-visual-root" className="w-full max-w-full overflow-hidden flex flex-col space-y-3 min-w-0">
+    <div id="workout-visual-root" className="w-full max-w-full overflow-hidden flex flex-col space-y-3 min-w-0">
       {/* Manually uploaded GIF / custom media display */}
       <div id="exercise-demo-media-box" className="relative w-full aspect-video sm:aspect-[16/10] overflow-hidden workout-media-frameless workout-gif-frameless flex items-center justify-center bg-transparent">
         {resolvedMediaUrl && !hasError ? (
           <>
-            {loading && !converted && (
+            {loading && (
               <div className="absolute inset-0 bg-transparent animate-pulse z-20 flex flex-col items-center justify-center space-y-2 pointer-events-none">
                 <div className="relative z-30 flex flex-col items-center justify-center space-y-1.5 p-3 bg-black/40 backdrop-blur-xs rounded-xl text-white">
                   <Dumbbell className="w-6 h-6 text-slate-400 animate-spin" />
@@ -334,74 +244,26 @@ const WorkoutVisual = React.memo(function WorkoutVisual({
                 </div>
               </div>
             )}
-            {converted ? (
-              canAnimateNow ? (
-                <video
-                  ref={videoRef}
-                  key={`${converted.id}-detail-${retryCount}`}
-                  poster={converted.posterUrl}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload={priority ? "auto" : "metadata"}
-                  {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
-                  className="w-full h-full object-contain workout-gif-display workout-gif-frameless bg-white"
-                  onCanPlay={(e) => {
-                    setLoading(false);
-                    if (isTabVisible) {
-                      (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-                    }
-                  }}
-                  onError={handleMediaError}
-                >
-                  <source src={converted.mp4Url} type="video/mp4" />
-                  <source src={converted.webmUrl} type="video/webm" />
-                </video>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setUserActivatedAnimation(true)}
-                  className="relative w-full h-full flex items-center justify-center bg-white cursor-pointer"
-                >
-                  <img
-                    src={converted.posterUrl}
-                    alt={exerciseName || "Exercise Demo"}
-                    className="w-full h-full object-contain workout-gif-display"
-                    decoding="async"
-                    onLoad={() => setLoading(false)}
-                  />
-                  {showTapToPlayStill && (
-                    <span className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/80 text-white text-xs font-bold">
-                      <Play className="w-3.5 h-3.5 fill-current text-[#E53935]" />
-                      Tap to Play Demo
-                    </span>
-                  )}
-                </button>
-              )
-            ) : resolvedMediaType === "video" || (resolvedMediaUrl && (resolvedMediaUrl.toLowerCase().endsWith(".mp4") || resolvedMediaUrl.toLowerCase().endsWith(".webm") || resolvedMediaUrl.toLowerCase().endsWith(".mov") || resolvedMediaUrl.startsWith("data:video/"))) ? (
+            {resolvedMediaType === "video" || (resolvedMediaUrl && (resolvedMediaUrl.toLowerCase().endsWith(".mp4") || resolvedMediaUrl.toLowerCase().endsWith(".webm") || resolvedMediaUrl.toLowerCase().endsWith(".mov") || resolvedMediaUrl.startsWith("data:video/"))) ? (
               <video
-                ref={videoRef}
-                src={formatMediaSrc(resolvedMediaUrl)}
-                autoPlay={canAnimateNow}
+                src={formatMediaSrc(resolvedMediaUrl, retryCount)}
+                autoPlay
                 loop
                 muted
                 playsInline
-                preload={priority ? "metadata" : "none"}
+                preload="auto"
                 {...({ "webkit-playsinline": "true", "x-webkit-airplay": "allow" } as any)}
                 className="w-full h-full object-contain workout-gif-display workout-gif-frameless"
                 onCanPlay={(e) => {
                   setLoading(false);
-                  if (canAnimateNow) {
-                    (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
-                  }
+                  (e.currentTarget as HTMLVideoElement).play?.().catch(() => {});
                 }}
                 onError={handleMediaError}
               />
-            ) : formatMediaSrc(resolvedMediaUrl) ? (
+            ) : formatMediaSrc(resolvedMediaUrl, retryCount) ? (
               <img 
                 ref={handleImageRef}
-                src={formatMediaSrc(resolvedMediaUrl)} 
+                src={formatMediaSrc(resolvedMediaUrl, retryCount)} 
                 alt={exerciseName || "Exercise Demo GIF"} 
                 decoding="async"
                 className="w-full h-full object-contain workout-gif-display transition-opacity duration-200 opacity-100" 

@@ -4,15 +4,15 @@ import { Utensils } from "lucide-react";
 const FOOD_PHOTO_RULES: Array<{ keywords: string[]; url: string }> = [
   {
     keywords: ["jollof", "rice", "plantain", "yam", "beans", "chicken", "suya", "beef", "fish", "tilapia", "egg", "oats", "salad", "bowl"],
-    url: "/images/nutrition-meal-calibrator.webp"
+    url: "/images/nutrition-meal-calibrator.png"
   },
   {
     keywords: ["smoothie", "shake", "yogurt", "parfait", "fruit", "banana", "mango", "watermelon", "apple"],
-    url: "/images/nutrition-meal-calibrator.webp"
+    url: "/images/nutrition-meal-calibrator.png"
   }
 ];
 
-const DEFAULT_FOOD_PHOTO = "/images/nutrition-meal-calibrator.webp";
+const DEFAULT_FOOD_PHOTO = "/images/nutrition-meal-calibrator.png";
 
 /**
  * Resolves a matching food photograph URL for any meal name, ingredient, or recipe title.

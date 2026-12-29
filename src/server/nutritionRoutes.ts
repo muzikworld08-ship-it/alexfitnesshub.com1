@@ -996,6 +996,178 @@ ${extraExclusionWarning}`;
     }
   });
 
+  // 2b. Macro-aware daily meal swap generator (uses logged macros + remaining targets)
+  app.post("/api/nutrition/meal-swaps", async (req: Request, res: Response) => {
+    try {
+      const verified = await requireVerifiedPremiumUser(req, res);
+      if (!verified) return;
+
+      const timeCtx = resolveServerTimeContext(req);
+      const profile = verified.profile || {};
+      const mealSlot = normalizePlannedSlot(req.body?.mealSlot || timeCtx.suggestedMealSlot, 1);
+      const currentDishName = typeof req.body?.currentDishName === "string" ? req.body.currentDishName.trim().slice(0, 120) : "";
+      const preferenceNote = typeof req.body?.preferenceNote === "string" ? req.body.preferenceNote.trim().slice(0, 200) : "";
+      const loggedToday = Array.isArray(req.body?.loggedToday) ? req.body.loggedToday.slice(0, 20) : [];
+      const remaining = req.body?.remainingTargets && typeof req.body.remainingTargets === "object"
+        ? req.body.remainingTargets
+        : {};
+      const remCal = clampInt(remaining?.calories, 0, 5000, 550);
+      const remProtein = clampInt(remaining?.proteinG, 0, 400, 35);
+      const remCarbs = clampInt(remaining?.carbsG, 0, 600, 50);
+      const remFat = clampInt(remaining?.fatG, 0, 250, 18);
+      const isWorkoutDay = req.body?.isWorkoutDay !== false;
+      const workoutTitle = typeof req.body?.workoutTitle === "string" ? req.body.workoutTitle.trim().slice(0, 100) : "";
+
+      const country = String(req.body?.country || profile.country || profile.countryRegion || "Nigeria").trim().slice(0, 64);
+      const currency = String(req.body?.currency || profile.currency || (/nigeria/i.test(country) ? "NGN" : "USD")).trim().slice(0, 12);
+      const budget = String(req.body?.budget || profile.foodBudget || "Moderate daily budget").trim().slice(0, 80);
+      const allergies = String(req.body?.allergies ?? profile.foodAllergies ?? "None").trim().slice(0, 240);
+      const dislikes = String(req.body?.dislikes ?? profile.foodDislikes ?? "").trim().slice(0, 240);
+      const dietaryRestrictions = String(req.body?.dietaryRestrictions || profile.dietaryPreference || "Standard Mixed").slice(0, 80);
+
+      const ai = getAi();
+      if (!ai) {
+        return res.status(503).json({
+          error: "AI meal swapper is not configured on the server. Please try again later."
+        });
+      }
+
+      const loggedSummaryText = loggedToday.length > 0
+        ? loggedToday.map((m: any) => `${m.mealSlot || "Meal"}: ${m.mealName || "Logged"} (${Math.round(Number(m.calories) || 0)} kcal, P ${Math.round(Number(m.proteinG) || 0)}g)`).join("; ")
+        : "Nothing logged yet today";
+
+      const generateSwaps = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
+        const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
+
+You are an expert sports nutritionist generating exactly 3 practical, distinct meal swap alternatives for a single meal slot calibrated strictly to the user's REMAINING daily calorie and macro budget.
+RULES:
+1. Calibrate portion calories close to the target range for this meal (within the user's remaining ${remCal} kcal budget; if remaining kcal <= 250, provide light, high-protein or clean whole-food options <= 320 kcal).
+2. Prioritize hitting the user's remaining protein target (${remProtein}g remaining today) without blowing calories.
+3. Match foods affordable and widely available in ${country} (${currency}, budget: ${budget}).
+4. NEVER repeat "${currentDishName || "the replaced dish"}".
+5. STRICTLY exclude all allergies (${allergies || "None"}) and dislikes (${dislikes || "None"}).
+6. Return strictly valid JSON.`;
+
+        const promptInput = `Generate 3 distinct ${mealSlot} meal swaps for a user in ${country} (${currency}, budget: ${budget}).
+Time context: ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime}.
+Training status: ${isWorkoutDay ? `Training Day${workoutTitle ? ` (${workoutTitle})` : ""}` : "Rest & Recovery Day"}.
+Already logged today: ${loggedSummaryText}.
+REMAINING DAILY BUDGET: ${remCal} kcal | Protein: ${remProtein}g | Carbs: ${remCarbs}g | Fat: ${remFat}g.
+Replacing dish: ${currentDishName || "None specified"}.
+User swap preference/craving: ${preferenceNote || "Balanced macro fit & high protein"}.
+Diet style: ${dietaryRestrictions}.
+STRICT ALLERGIES TO EXCLUDE: ${allergies || "None"}.
+FOODS TO AVOID / DISLIKES: ${dislikes || "None"}.
+${extraExclusionWarning}
+
+For each of the 3 swaps, include localNote explaining clearly WHY it fits their remaining macros (e.g., "Covers 34g of your remaining protein inside 420 kcal").`;
+
+        let rawOut = "";
+        try {
+          const interaction = await ai.interactions.create({
+            model: "gemini-3.5-flash-lite",
+            system_instruction: systemInstruction,
+            input: promptInput,
+            store: false,
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: {
+                type: "object",
+                properties: {
+                  swaps: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        slot: { type: "string" },
+                        dishName: { type: "string" },
+                        localNote: { type: "string" },
+                        ingredients: { type: "array", items: { type: "string" } },
+                        estimatedCost: { type: "string" },
+                        prepMinutes: { type: "number" },
+                        calories: { type: "number" },
+                        proteinG: { type: "number" },
+                        carbsG: { type: "number" },
+                        fatG: { type: "number" }
+                      },
+                      required: ["dishName", "localNote", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
+                    }
+                  }
+                },
+                required: ["swaps"]
+              }
+            }
+          });
+          rawOut = interaction.output_text?.trim() || "";
+        } catch (geminiErr: any) {
+          console.warn("[Meal Swaps Gemini Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+        }
+
+        if (!rawOut) {
+          const groqRes = await callGroqAiChat({
+            systemInstruction,
+            userMessage: promptInput + "\n\nReturn strictly valid JSON with top-level property 'swaps' array (3 items) having keys: slot, dishName, localNote, ingredients (array), estimatedCost, prepMinutes, calories, proteinG, carbsG, fatG.",
+            maxTokens: 1100
+          });
+          if (groqRes.ok && groqRes.reply) {
+            rawOut = groqRes.reply;
+          } else {
+            throw new Error(groqRes.error || "AI returned an empty meal swap response.");
+          }
+        }
+
+        let jsonStr = rawOut;
+        if (jsonStr.includes("```json")) {
+          const parts = jsonStr.split("```json");
+          if (parts[1]) jsonStr = parts[1].split("```")[0];
+        } else if (jsonStr.includes("```")) {
+          const parts = jsonStr.split("```");
+          if (parts[1]) jsonStr = parts[1].split("```")[0];
+        }
+
+        const parsed = JSON.parse(jsonStr.trim());
+        const normalized = sanitizePlannedMeals(parsed?.swaps || []).map((item, idx) => ({
+          ...item,
+          id: `swap_${Date.now()}_${idx}`,
+          slot: mealSlot,
+        }));
+        return normalized;
+      };
+
+      let candidateSwaps = await generateSwaps();
+      let safety = filterPlanMealsForSafety(candidateSwaps, { allergies, dislikes });
+      if (safety.flaggedMeals.length > 0) {
+        candidateSwaps = await generateSwaps(
+          `CRITICAL RE-CHECK: Your previous swaps violated exclusions (${safety.flaggedReasons.join("; ")}). Strictly exclude those ingredients.`
+        );
+        safety = filterPlanMealsForSafety(candidateSwaps, { allergies, dislikes });
+      }
+
+      const finalSwaps = safety.safeMeals.slice(0, 3);
+      if (finalSwaps.length === 0) {
+        return res.status(422).json({
+          error: "Could not find safe swaps matching your allergies and dislikes. Adjust preferences and retry."
+        });
+      }
+
+      return res.json({
+        success: true,
+        slot: mealSlot,
+        swaps: finalSwaps,
+        safetyNote:
+          safety.flaggedMeals.length > 0
+            ? `Filtered out ${safety.flaggedMeals.length} option(s) matching your exclusions.`
+            : `Calibrated for ${remCal} kcal & ${remProtein}g protein remaining.`
+      });
+    } catch (err: any) {
+      console.warn("[Meal Swaps Error]:", err?.message || err);
+      return res.status(502).json({
+        error: "Could not generate macro-fit meal swaps right now. Please tap Retry."
+      });
+    }
+  });
+
   // 3. 24/7 AI Nutrition & Fitness Coach endpoint (Stage 8 — Premium gated + 40/day limit + SSE streaming)
   app.post("/api/coach/chat", async (req: Request, res: Response) => {
     const reqStart = Date.now();

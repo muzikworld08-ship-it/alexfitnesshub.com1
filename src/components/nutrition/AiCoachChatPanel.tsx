@@ -62,10 +62,10 @@ import { recordPlanChangeNotice } from "../../services/planChangeService";
 import { InlineToast, triggerRecordHaptic } from "../ui/InteractivePrimitives";
 
 export const COACH_SUGGESTED_PROMPTS = [
+  "Swap next meal for my remaining macros",
+  "Adapt today's workout for energy & recovery",
   "Build me a 4-day program",
   "Plan my meals today",
-  "Swap a food I dislike",
-  "Adjust my workout",
 ];
 
 const PAGE_SIZE = 30;
@@ -880,12 +880,9 @@ export default function AiCoachChatPanel({
             <p className="text-sm font-black tracking-tight text-[var(--fg)] leading-none truncate">
               Coach Aura
             </p>
-            <div className="flex items-center gap-1.5 mt-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                Coach Online
-              </span>
-            </div>
+            <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+              24/7 Live Sync
+            </p>
           </div>
         </div>
         <button
@@ -1090,12 +1087,12 @@ export default function AiCoachChatPanel({
 
       <div className="p-4 space-y-4 overflow-y-auto">
         {/* Readiness Score (Strict real logs — zero fake percentages) */}
-        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
           <div className="flex items-center gap-2 min-w-0">
             <Zap className="w-4 h-4 text-emerald-500 shrink-0" />
             <span className="text-xs font-bold text-[var(--fg)]">Readiness</span>
           </div>
-          <span className="text-xs font-black text-emerald-700 dark:text-emerald-300 bg-[var(--surface)] px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+          <span className="text-xs font-black tabular-nums text-emerald-700 dark:text-emerald-300">
             {resolvedContext.progressRecords.latestReadinessPct !== null
               ? `${resolvedContext.progressRecords.latestReadinessPct}%`
               : "No check-in"}
@@ -1220,7 +1217,7 @@ export default function AiCoachChatPanel({
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
               Active Training
             </span>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#E10600]/30 text-red-200 border border-[#E10600]/50">
+            <span className="text-[11px] font-black tabular-nums text-red-300">
               {resolvedContext.activeProgram ? `Day ${resolvedContext.activeProgram.currentDay}` : "Not Set"}
             </span>
           </div>
@@ -2017,23 +2014,29 @@ export default function AiCoachChatPanel({
                         <button
                           type="button"
                           onClick={() => void sendMessageText("Tell me more detail about your last answer.")}
-                          className="px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-bold text-[var(--primary)] cursor-pointer"
+                          className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-bold text-[var(--primary)] cursor-pointer"
                         >
                           Tell me more
                         </button>
                         <button
                           type="button"
-                          onClick={() => void sendMessageText("How is my protein and calorie balance today?")}
-                          className="px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-semibold text-[var(--fg)] cursor-pointer"
+                          onClick={() =>
+                            void sendMessageText(
+                              snapCalRemaining !== null
+                                ? `Suggest 2 local meal swaps that fit my remaining ${snapCalRemaining} kcal and ${Math.max(0, (snapProtGoal || 0) - snapProt)}g protein today.`
+                                : "How is my protein and calorie balance today?"
+                            )
+                          }
+                          className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-semibold text-[var(--fg)] cursor-pointer"
                         >
-                          How's my protein today?
+                          Swap for remaining macros
                         </button>
                         <button
                           type="button"
-                          onClick={() => void sendMessageText("Give me tomorrow's game plan for my program.")}
-                          className="px-2.5 py-1 rounded-full bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-semibold text-[var(--fg)] cursor-pointer"
+                          onClick={() => void sendMessageText("Adapt today's workout intensity and recovery plan based on my recent logs.")}
+                          className="min-h-[34px] px-3 py-1 rounded-xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)] text-[11px] font-semibold text-[var(--fg)] cursor-pointer"
                         >
-                          Tomorrow's plan
+                          Adapt today&apos;s workout
                         </button>
                       </div>
                     )}

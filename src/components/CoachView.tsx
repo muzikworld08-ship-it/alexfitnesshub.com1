@@ -6,8 +6,9 @@ import { db, isMockFirebase, auth, safeFirestoreAddDoc, safeFirestoreDeleteDoc, 
 import PageHero from "./PageHero";
 import WorkoutVisual from "./WorkoutVisual";
 import PremiumPaywall from "./PremiumPaywall";
-import AiCoachChatPanel from "./nutrition/AiCoachChatPanel";
-import LifestyleHabitsCard from "./nutrition/LifestyleHabitsCard";
+import { lazyWithRetry } from "../utils/lazyWithRetry";
+const AiCoachChatPanel = lazyWithRetry(() => import("./nutrition/AiCoachChatPanel"), "AiCoachChatPanel");
+const LifestyleHabitsCard = lazyWithRetry(() => import("./nutrition/LifestyleHabitsCard"), "LifestyleHabitsCard");
 import type { InjuryMemoryState } from "./coach/InjuryMemoryConsentCard";
 import { bodyNeeds, loadDailyCheckIn, type DailyCheckInSnapshot } from "../utils/bodyNeedsEngine";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
@@ -383,29 +384,37 @@ export default function CoachView() {
 
     return (
       <div className="fixed inset-0 z-30 w-full h-[100dvh] bg-[var(--bg)] flex flex-col overflow-hidden">
-        <AiCoachChatPanel
-          uid={coachUid}
-          user={user}
-          fullScreen
-          onBack={() => triggerAppBack()}
-          onSwitchTab={(t) => setActiveTab(t)}
-          coachContext={fullCoachContext}
-          nutritionEntries={todayNutritionEntries}
-          bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
-          injuryContext={
-            injuryMemory.enabled && injuryMemory.injuries.length > 0
-              ? `Areas to be cautious with: ${injuryMemory.injuries.join(", ")}`
-              : undefined
+        <React.Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-6 text-xs font-bold text-[var(--fg-muted)]">
+              Loading AI Coach…
+            </div>
           }
-          pendingPrompt={pendingPrompt}
-          onPendingPromptConsumed={() => setPendingPrompt(null)}
-          onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
-          onLogMeal={handleCoachLogMeal}
-          onAddWater={handleCoachAddWater}
-          onSaveProgram={handleCoachSaveProgram}
-          onOpenSettings={() => setView("settings")}
-          onOpenWorkout={(viewName) => setView(viewName || "challenges")}
-        />
+        >
+          <AiCoachChatPanel
+            uid={coachUid}
+            user={user}
+            fullScreen
+            onBack={() => triggerAppBack()}
+            onSwitchTab={(t) => setActiveTab(t)}
+            coachContext={fullCoachContext}
+            nutritionEntries={todayNutritionEntries}
+            bodyNeedsContext={computed.hasEnoughData ? computed.summaryContext : undefined}
+            injuryContext={
+              injuryMemory.enabled && injuryMemory.injuries.length > 0
+                ? `Areas to be cautious with: ${injuryMemory.injuries.join(", ")}`
+                : undefined
+            }
+            pendingPrompt={pendingPrompt}
+            onPendingPromptConsumed={() => setPendingPrompt(null)}
+            onRequireUpgrade={() => redirectToUpgradePricing("24/7 AI Nutrition & Fitness Coach", setView)}
+            onLogMeal={handleCoachLogMeal}
+            onAddWater={handleCoachAddWater}
+            onSaveProgram={handleCoachSaveProgram}
+            onOpenSettings={() => setView("settings")}
+            onOpenWorkout={(viewName) => setView(viewName || "challenges")}
+          />
+        </React.Suspense>
       </div>
     );
   }
@@ -469,14 +478,16 @@ export default function CoachView() {
       {/* CONTENT AREA: Tab Conditional Rendering */}
       {activeTab === "lifestyle" && (
         <div className="flex-1 overflow-y-auto my-4 py-4 space-y-8 px-1 scrollbar-thin text-left">
-          <LifestyleHabitsCard
-            uid={user?.uid}
-            user={user}
-            onAskCoach={(prompt) => {
-              setPendingPrompt(prompt);
-              setActiveTab("chat");
-            }}
-          />
+          <React.Suspense fallback={<div className="h-32 rounded-2xl bg-[var(--surface)] border border-[var(--line)] animate-pulse" />}>
+            <LifestyleHabitsCard
+              uid={user?.uid}
+              user={user}
+              onAskCoach={(prompt) => {
+                setPendingPrompt(prompt);
+                setActiveTab("chat");
+              }}
+            />
+          </React.Suspense>
 
           {/* HEADER HERO CARD */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#1C1C1C] border border-[#E5E5E5] dark:border-[#303030] shadow-sm relative overflow-hidden">
