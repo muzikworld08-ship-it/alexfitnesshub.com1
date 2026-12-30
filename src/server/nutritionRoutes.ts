@@ -6,6 +6,12 @@ import {
   resolveServerTimeContext,
   type ServerResolvedTimeContext
 } from "./dateTimeContext";
+import {
+  callGroqAiChat,
+  extractJsonFromAiReply,
+  getGroqModel,
+  isGroqConfigured
+} from "./groqService";
 
 export interface NutritionRouteDeps {
   verifyFirebaseIdToken: (
@@ -75,6 +81,8 @@ export interface CountryMealPlanResult {
   calorieSource: "Estimated" | "Verified";
   safetyNote: string;
   generatedAt: string;
+  provider?: "groq" | "gemini";
+  model?: string;
   suggestedMealSlot?: "Breakfast" | "Lunch" | "Dinner" | "Snack";
   trainingDayNote?: string;
   nextMealSuggestion?: NextMealSuggestionResult;
@@ -796,10 +804,9 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
         }
       }
 
-      const ai = getAi();
-      if (!ai) {
+      if (!isGroqConfigured()) {
         return res.status(503).json({
-          error: "AI meal planner is not configured on the server. Please try again later."
+          error: "Groq AI meal planner is not configured on the server. Please configure GROQ_API_KEY."
         });
       }
 
@@ -834,11 +841,12 @@ export function registerNutritionRoutes(app: Express, deps: NutritionRouteDeps):
             .join(" | ")
         : "";
 
-      const generateWithGemini = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
+      let usedGroqModel = getGroqModel();
+      const generateWithGroq = async (extraExclusionWarning = ""): Promise<PlannedMealItem[]> => {
         const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
 
-You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences and real-time context. RULES: 1. Start the day with a balanced Breakfast (optional glass of water alongside breakfast, never call it a mandatory detox). 2. Slots must cover Breakfast (Morning), Lunch (Afternoon), Dinner (Evening/Night), and Snack. 3. Every Snack slot should favor fresh healthy fruits or light whole-food snacks. 4. Pay special attention to the next meal slot (${timeCtx.suggestedMealSlot}) for the current local time (${timeCtx.localTime}), calibrating portion macros to remaining targets and ${isWorkoutDay ? "Workout Day performance fueling" : "Rest Day recovery nutrition"}. 5. STRICTLY avoid every allergen and disliked food listed. 6. Tailor meals practically and non-judgmentally around their regular foods, cravings, and lifestyle habits. Return strictly valid JSON.`;
-        const promptInput = `Create a complete daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}) on ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeZone}).
+You are an expert sports nutritionist creating affordable, realistic whole-food daily meal plans tailored to the user's preferences and real-time context. RULES: 1. Start the day with a balanced Breakfast (optional glass of water alongside breakfast, never call it a mandatory detox). 2. Slots must cover Breakfast (Morning), Lunch (Afternoon), Dinner (Evening/Night), and Snack. 3. Every Snack slot should favor fresh healthy fruits or light whole-food snacks. 4. Pay special attention to the next meal slot (${timeCtx.suggestedMealSlot}) for the current local time (${timeCtx.localTime}), calibrating portion macros to remaining targets and ${isWorkoutDay ? "Workout Day performance fueling" : "Rest Day recovery nutrition"}. 5. STRICTLY avoid every allergen and disliked food listed. 6. Tailor meals practically and non-judgmentally around their regular foods, cravings, and lifestyle habits. Return ONLY a valid JSON object matching this exact schema: {"meals":[{"slot":"Breakfast|Lunch|Dinner|Snack","dishName":"string","localNote":"string","ingredients":["string"],"estimatedCost":"string","prepMinutes":20,"calories":450,"proteinG":30,"carbsG":45,"fatG":15}]}`;
+        const promptInput = `Create a complete ${mealsPerDay}-meal (plus healthy fruit snack) daily meal plan for someone in ${country} (currency: ${currency}, food budget: ${budget || "affordable"}) on ${timeCtx.localDate} (${timeCtx.dayName}) at ${timeCtx.localTime} (${timeCtx.timeZone}).
 Targets: ${targetCalories > 0 ? `${targetCalories} kcal/day, Protein ${targets?.proteinTargetG || ""}g, Carbs ${targets?.carbsTargetG || ""}g, Fat ${targets?.fatTargetG || ""}g` : "Balanced daily maintenance macros"}.
 Today's Training Status: ${isWorkoutDay ? `WORKOUT DAY${workoutTitle ? ` (${workoutTitle})` : ""} — support performance & muscle recovery.` : "REST DAY — moderate energy, emphasize lean protein, vegetables & whole fruits."}
 Already Logged Today: ${loggedSummaryText}.
@@ -852,72 +860,35 @@ STRICT ALLERGIES TO EXCLUDE COMPLETELY: ${allergies || "None"}.
 FOODS THEY DISLIKE TO EXCLUDE COMPLETELY: ${dislikes || "None"}.
 ${extraExclusionWarning}`;
 
-        let rawOut = "";
-        try {
-          const interaction = await ai.interactions.create({
-            model: "gemini-3.5-flash-lite",
-            system_instruction: systemInstruction,
-            input: promptInput,
-            store: false,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  meals: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        slot: { type: "string" },
-                        dishName: { type: "string" },
-                        localNote: { type: "string" },
-                        ingredients: { type: "array", items: { type: "string" } },
-                        estimatedCost: { type: "string" },
-                        prepMinutes: { type: "number" },
-                        calories: { type: "number" },
-                        proteinG: { type: "number" },
-                        carbsG: { type: "number" },
-                        fatG: { type: "number" }
-                      },
-                      required: ["slot", "dishName", "ingredients", "calories", "proteinG", "carbsG", "fatG"]
-                    }
-                  }
-                },
-                required: ["meals"]
-              }
-            }
-          });
-          rawOut = interaction.output_text?.trim() || "";
-        } catch (geminiErr: any) {
-          throw new Error(`Gemini meal planner error: ${geminiErr?.message || String(geminiErr)}`);
-        }
+        const groqRes = await callGroqAiChat({
+          systemInstruction,
+          userMessage: promptInput,
+          maxTokens: 2800,
+          temperature: 0.4,
+          jsonMode: true,
+          timeoutMs: 30000,
+          maxRetries: 2,
+        });
 
-        if (!rawOut) {
-          throw new Error("Gemini returned an empty meal plan response.");
+        if (!groqRes.ok) {
+          throw new Error(groqRes.error || "Groq daily meal planner request failed.");
         }
+        if (groqRes.model) usedGroqModel = groqRes.model;
 
-        let jsonStr = rawOut;
-        if (jsonStr.includes("```json")) {
-          const parts = jsonStr.split("```json");
-          if (parts[1]) jsonStr = parts[1].split("```")[0];
-        } else if (jsonStr.includes("```")) {
-          const parts = jsonStr.split("```");
-          if (parts[1]) jsonStr = parts[1].split("```")[0];
+        const parsedRes = extractJsonFromAiReply(groqRes.reply || "");
+        if (!parsedRes.ok || !parsedRes.data) {
+          throw new Error(parsedRes.error || "Groq returned malformed meal plan JSON.");
         }
-
-        const parsed = JSON.parse(jsonStr.trim());
-        return sanitizePlannedMeals(parsed?.meals || []);
+        return sanitizePlannedMeals(parsedRes.data?.meals || []);
       };
 
       try {
-        let candidateMeals = await generateWithGemini();
+        let candidateMeals = await generateWithGroq();
         let safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
 
         // If any generated meal contains an allergen or dislike, regenerate ONCE explicitly forbidding them
         if (safety.flaggedMeals.length > 0) {
-          candidateMeals = await generateWithGemini(
+          candidateMeals = await generateWithGroq(
             `CRITICAL RE-CHECK: Your previous draft violated exclusions (${safety.flaggedReasons.join("; ")}). Do NOT use ANY of those ingredients or derivatives.`
           );
           safety = filterPlanMealsForSafety(candidateMeals, { allergies, dislikes });
@@ -937,20 +908,23 @@ ${extraExclusionWarning}`;
             country,
             currency,
             budget,
+            provider: "groq",
+            model: usedGroqModel,
             calorieSource: "Estimated",
             safetyNote:
               safety.flaggedMeals.length > 0
                 ? `Filtered out ${safety.flaggedMeals.length} item(s) matching your exclusions. Educational guidance, not medical advice.`
-                : "Personalized using local foods in your country & budget. Educational guidance, not medical advice.",
+                : "Personalized with Groq AI using local foods in your country & budget. Educational guidance, not medical advice.",
             generatedAt: new Date().toISOString(),
             ...dynamicMeta,
             meals: finalSafeMeals
           };
         }
       } catch (aiErr: any) {
-        console.warn("[Meal Plan AI Error]:", aiErr?.message || aiErr);
+        const realMsg = aiErr?.message || String(aiErr);
+        console.warn("[Meal Plan Groq Error]:", realMsg);
         return res.status(502).json({
-          error: "Could not generate your meal plan from AI right now. Please tap Retry."
+          error: `Groq could not generate your daily meal plan: ${realMsg}`
         });
       }
 

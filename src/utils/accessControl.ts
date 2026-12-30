@@ -92,20 +92,44 @@ export const GUEST_ALLOWED_VIEWS = new Set([
 ]);
 
 /**
- * Tab views that remain navigable for free users so they see the dedicated
- * reusable PremiumPaywall inline instead of hard-bouncing directly off the tab.
+ * Free content pages available to signed-in users without an active subscription.
+ * Cardio Center is the ONLY free page; billing/account/auth routes stay open so users
+ * can subscribe, confirm payment, manage account settings, or sign out.
  */
-export const PAYWALL_TAB_VIEWS = new Set([
-  "challenges",
-  "nutrition"
+export const FREE_AUTHENTICATED_VIEWS = new Set([
+  "cardio",
+  "pricing",
+  "payment-success",
+  "profile",
+  "account",
+  "settings",
+  "preferences",
+  "install",
+  "onboarding",
+  "start",
+  "login",
+  "signin",
+  "signup",
+  "register",
+  "auth",
+  "not-found"
 ]);
 
+/**
+ * Legacy export kept empty: free users no longer get bypass tabs into challenges or nutrition.
+ */
+export const PAYWALL_TAB_VIEWS = new Set<string>([]);
+
 export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
+  "home": "Community Feed & Full App Access",
+  "community": "Community Feed & Posting",
+  "free-workout": "Training Programs",
   "challenge-engine": "Challenge Engine Hub",
   "daily-plan": "My Daily Plan",
   "coach": "24/7 AI Nutrition & Fitness Coach",
   "nutrition": "Premium Nutrition Hub",
   "challenges": "Challenge Hub & Programs",
+  "training-hub": "Training Hub & Programs",
   "dashboard": "Athlete Performance Desk",
   "weight-trajectory": "Weight Trajectory Logs",
   "daily-calibration-desk": "Biometric Calibration Desk",
@@ -114,6 +138,12 @@ export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "handbook": "Athlete Handbook",
   "workout-generator": "Workout Management Desk",
   "library": "Workout Library & Drills",
+  "workout-videos": "Workout Videos Library",
+  "progress-tracker": "Progress Tracker",
+  "tracker": "Progress Tracker",
+  "activity-tracker": "Activity Tracker",
+  "daily-habit-tracker": "Daily Habit Tracker",
+  "strength": "Strength Center",
   "belly-fat-shred": "5-Month Belly Fat Shred",
   "women-confidence": "Women's Confidence & Glute 180",
   "custom-program": "Custom Training Program",
@@ -135,15 +165,23 @@ export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "hybrid-warrior-180": "180-Day Hybrid Warrior",
   "hybrid_warrior_180": "180-Day Hybrid Warrior",
   "hybrid-warrior": "180-Day Hybrid Warrior",
-  "lifestyle-academy": "Programs & Lifestyle Academy"
+  "lifestyle-academy": "Programs & Lifestyle Academy",
+  "education": "Fitness Education Library",
+  "success-stories": "Success Stories",
+  "bmiCalculator": "Body Stats Calculator",
+  "calculator": "Body Stats Calculator",
+  "body-calculator": "Body Stats Calculator",
+  "macro-calculator": "Macro Calculator",
+  "body-stats": "Body Stats Calculator",
+  "body-stats-calculator": "Body Stats Calculator",
+  "bmi-calculator": "Body Stats Calculator",
+  "assessment": "Physique Assessment",
+  "physique-assessment": "Physique Assessment"
 };
 
-export function getGatedFeatureName(view: string, selectedProgramId?: string | null): string | null {
-  if (view === "free-workout") return null;
-  if (view === "custom-program" && isFreeProgramId(selectedProgramId)) {
-    return null;
-  }
-  return PAID_GATED_PROGRAM_VIEWS[view] || null;
+export function getGatedFeatureName(view: string, _selectedProgramId?: string | null): string | null {
+  if (FREE_AUTHENTICATED_VIEWS.has(view)) return null;
+  return PAID_GATED_PROGRAM_VIEWS[view] || "Premium Membership";
 }
 
 export function getSelectedCustomProgramId(): string {
@@ -181,7 +219,6 @@ export function resolveGuardedNavigation(
   options?: { selectedProgramId?: string | null; allowPaywallTab?: boolean }
 ): GuardDecision {
   const view = String(rawTargetView || "home").trim() || "home";
-  const allowPaywallTab = options?.allowPaywallTab !== false;
 
   if (!isKnownView(view)) {
     return {
@@ -194,7 +231,7 @@ export function resolveGuardedNavigation(
   }
 
   if (!user) {
-    if (GUEST_ALLOWED_VIEWS.has(view)) {
+    if (GUEST_ALLOWED_VIEWS.has(view) || view === "cardio") {
       return {
         allowed: true,
         targetView: view,
@@ -207,36 +244,6 @@ export function resolveGuardedNavigation(
       allowed: false,
       targetView: "home",
       redirectedToAuth: true,
-      redirectedToPricing: false,
-      gatedFeatureLabel: null
-    };
-  }
-
-  if (view === "free-workout") {
-    if (hasPaidAccess(user)) {
-      return {
-        allowed: true,
-        targetView: "challenges",
-        redirectedToAuth: false,
-        redirectedToPricing: false,
-        gatedFeatureLabel: null
-      };
-    }
-    return {
-      allowed: true,
-      targetView: "free-workout",
-      redirectedToAuth: false,
-      redirectedToPricing: false,
-      gatedFeatureLabel: null
-    };
-  }
-
-  const progId = options?.selectedProgramId ?? getSelectedCustomProgramId();
-  if (view === "custom-program" && isFreeProgramId(progId)) {
-    return {
-      allowed: true,
-      targetView: "custom-program",
-      redirectedToAuth: false,
       redirectedToPricing: false,
       gatedFeatureLabel: null
     };
@@ -267,7 +274,7 @@ export function resolveGuardedNavigation(
     };
   }
 
-  if (allowPaywallTab && PAYWALL_TAB_VIEWS.has(view)) {
+  if (FREE_AUTHENTICATED_VIEWS.has(view)) {
     return {
       allowed: true,
       targetView: view,
@@ -277,23 +284,14 @@ export function resolveGuardedNavigation(
     };
   }
 
-  const featureLabel = getGatedFeatureName(view, progId);
-  if (featureLabel) {
-    return {
-      allowed: false,
-      targetView: "pricing",
-      redirectedToAuth: false,
-      redirectedToPricing: true,
-      gatedFeatureLabel: featureLabel
-    };
-  }
-
+  const progId = options?.selectedProgramId ?? getSelectedCustomProgramId();
+  const featureLabel = getGatedFeatureName(view, progId) || "Premium Membership";
   return {
-    allowed: true,
-    targetView: view,
+    allowed: false,
+    targetView: "pricing",
     redirectedToAuth: false,
-    redirectedToPricing: false,
-    gatedFeatureLabel: null
+    redirectedToPricing: true,
+    gatedFeatureLabel: featureLabel
   };
 }
 
@@ -312,8 +310,8 @@ export function doesUserNeedOnboarding(
   return getOnboardingState(user, profileLoaded).needsOnboarding;
 }
 
-export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "free-workout" {
-  return hasPaidAccess(user) ? "nutrition" : "free-workout";
+export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "pricing" {
+  return hasPaidAccess(user) ? "nutrition" : "pricing";
 }
 
 /**

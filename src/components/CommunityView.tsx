@@ -65,8 +65,10 @@ import {
   togglePostLike,
   unfollowCommunityUser,
   updateCommunityProfile,
-  uploadCommunityMedia,
+  uploadCommunityMediaWithPath,
 } from "../services/communityService";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import PremiumPaywall from "./PremiumPaywall";
 import {
   blockCommunityUser,
   fetchBlockedUsers,
@@ -118,6 +120,7 @@ function formatTimeAgo(isoString: string): string {
 
 export default function CommunityView() {
   const { user, customChallenges, setView } = useApp();
+  const isPaidMember = hasPaidAccess(user);
 
   // Feed State
   const [activeTab, setActiveTab] = useState<"discover" | "following" | "moderation">("discover");
@@ -201,13 +204,17 @@ export default function CommunityView() {
   // Lifecycle & Initial Data Fetching
   // --------------------------------------------------------------------------
   useEffect(() => {
+    if (!isPaidMember) {
+      setLoadingPosts(false);
+      return;
+    }
     loadFeed();
     if (user?.uid) {
       fetchFollowingIds(user.uid).then(setFollowingIds).catch(() => {});
       fetchBlockedUsers(user.uid).then(setBlockedUsers).catch(() => {});
       loadNotifications();
     }
-  }, [user?.uid, activeTab, selectedCategory]);
+  }, [user?.uid, activeTab, selectedCategory, isPaidMember]);
 
   const loadFeed = async () => {
     setLoadingPosts(true);
@@ -379,12 +386,14 @@ export default function CommunityView() {
     let uploadedImageUrl: string | undefined = undefined;
     let uploadedVideoUrl: string | undefined = undefined;
     let uploadedAudioUrl: string | undefined = undefined;
+    const uploadedPaths: string[] = [];
+    const uploadedMediaItems: Array<{ url: string; type: "image" | "video" }> = [];
     let audioSec: number | undefined = undefined;
 
     try {
-      // 1. Upload media if present
+      // 1. Upload media to Firebase Storage and retain both URL and storagePath
       if (mediaType === "image" && mediaFile) {
-        uploadedImageUrl = await uploadCommunityMedia(
+        const res = await uploadCommunityMediaWithPath(
           mediaFile,
           user.uid,
           tempPostId,
@@ -394,8 +403,11 @@ export default function CommunityView() {
             setUploadStatusText(st);
           }
         );
+        uploadedImageUrl = res.url;
+        uploadedMediaItems.push({ url: res.url, type: "image" });
+        if (res.path) uploadedPaths.push(res.path);
       } else if (mediaType === "video" && mediaFile) {
-        uploadedVideoUrl = await uploadCommunityMedia(
+        const res = await uploadCommunityMediaWithPath(
           mediaFile,
           user.uid,
           tempPostId,
@@ -405,8 +417,11 @@ export default function CommunityView() {
             setUploadStatusText(st);
           }
         );
+        uploadedVideoUrl = res.url;
+        uploadedMediaItems.push({ url: res.url, type: "video" });
+        if (res.path) uploadedPaths.push(res.path);
       } else if (mediaType === "audio" && audioResult) {
-        uploadedAudioUrl = await uploadCommunityMedia(
+        const res = await uploadCommunityMediaWithPath(
           audioResult.blob,
           user.uid,
           tempPostId,
@@ -416,6 +431,8 @@ export default function CommunityView() {
             setUploadStatusText(st);
           }
         );
+        uploadedAudioUrl = res.url;
+        if (res.path) uploadedPaths.push(res.path);
         audioSec = audioResult.durationSec;
       }
 
@@ -425,6 +442,7 @@ export default function CommunityView() {
       const matchedChallenge = customChallenges.find((c) => c.id === selectedChallengeId);
 
       const created = await createCommunityPost({
+        id: tempPostId,
         userId: user.uid,
         userDisplayName: user.displayName || user.username || "Athlete",
         ...(user.username ? { userUsername: user.username } : {}),
@@ -435,6 +453,13 @@ export default function CommunityView() {
         mediaType,
         ...(uploadedImageUrl ? { imageUrl: uploadedImageUrl } : {}),
         ...(uploadedVideoUrl ? { videoUrl: uploadedVideoUrl } : {}),
+        ...(uploadedMediaItems.length > 0
+          ? {
+              mediaUrls: uploadedMediaItems.map((m) => m.url),
+              mediaItems: uploadedMediaItems,
+            }
+          : {}),
+        ...(uploadedPaths.length > 0 ? { mediaPaths: uploadedPaths } : {}),
         ...(uploadedAudioUrl ? { audioUrl: uploadedAudioUrl } : {}),
         ...(typeof audioSec === "number" ? { audioDurationSec: audioSec } : {}),
         ...(selectedChallengeId ? { challengeId: selectedChallengeId } : {}),
@@ -827,6 +852,30 @@ export default function CommunityView() {
   // --------------------------------------------------------------------------
   // Render
   // --------------------------------------------------------------------------
+  if (!isPaidMember) {
+    return (
+      <div className="min-h-screen bg-[#080808] text-white px-4 py-8 max-w-2xl mx-auto">
+        <PremiumPaywall
+          title="Unlock Athlete Community & Posting"
+          subtitle="Subscribe from ₦6,999/month to access the community feed, upload photos and videos, like, comment, and connect. Cardio Center remains free for everyone."
+          badge="Premium Members Only"
+          benefits={[
+            "Post workout photos, videos & voice notes permanently",
+            "Discover & follow athletes across all challenges",
+            "Like, comment & report moderation tools",
+            "Full access to workouts, challenges & Groq AI daily meal plans"
+          ]}
+          onSubscribe={() => redirectToUpgradePricing("Community Feed & Posting", setView)}
+          onMaybeLater={() => setView("cardio")}
+          secondaryAction={{
+            label: "Open Free Cardio Center",
+            onClick: () => setView("cardio")
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#080808] text-white pb-28 pt-2">
       {/* Toast Notification */}

@@ -21,6 +21,7 @@ import type { DocumentSnapshot } from "firebase/firestore";
 import { useApp, isEmailAdmin } from "../../context/AppContext";
 import {
   addPostComment,
+  checkUserLikedPost,
   deleteCommunityPost,
   deletePostComment,
   fetchCommunityFeed,
@@ -36,6 +37,8 @@ import {
   togglePostLike,
   unfollowCommunityUser,
 } from "../../services/communityService";
+import { hasPaidAccess, redirectToUpgradePricing } from "../../utils/accessControl";
+import PremiumPaywall from "../PremiumPaywall";
 import {
   blockCommunityUser,
   ReportReason,
@@ -68,6 +71,7 @@ type FeedTab = "discover" | "following" | "bookmarks";
 export function SocialFeedView({ setView }: SocialFeedViewProps) {
   const { user, customChallenges } = useApp();
   const isAdmin = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
+  const isPaidMember = hasPaidAccess(user);
 
   const [feedTab, setFeedTab] = useState<FeedTab>("discover");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -154,15 +158,23 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         }
 
         if (user?.uid && res.posts.length > 0) {
+          const likedChecks = await Promise.all(
+            res.posts.map(async (p) => {
+              if (p.id.startsWith("cardio_") || p.id.startsWith("sample_")) return null;
+              if (Array.isArray(p.likes) && p.likes.includes(user.uid)) return p.id;
+              const isLiked = await checkUserLikedPost(p.id, user.uid);
+              return isLiked ? p.id : null;
+            })
+          );
           setLikedPostIds((prev) => {
-            const next = new Set(prev);
-            for (const p of res.posts) {
-              if (Array.isArray(p.likes) && p.likes.includes(user.uid)) {
-                next.add(p.id);
-              }
+            const next = append ? new Set(prev) : new Set<string>();
+            for (const id of likedChecks) {
+              if (id) next.add(id);
             }
             return next;
           });
+        } else if (!append) {
+          setLikedPostIds(new Set());
         }
       } catch (err: any) {
         setFeedError(err?.message || "Could not load the community feed right now.");
@@ -175,12 +187,16 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     [feedTab, user?.uid, selectedCategory, searchQuery, lastVisibleDoc]
   );
 
-  // Initial load + filter/tab changes
+  // Initial load + filter/tab changes (premium/admin only)
   useEffect(() => {
+    if (!isPaidMember) {
+      setLoadingFeed(false);
+      return;
+    }
     setLastVisibleDoc(null);
     void loadFeed({ append: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feedTab, selectedCategory, user?.uid]);
+  }, [feedTab, selectedCategory, user?.uid, isPaidMember]);
 
   // Load bookmarks + following graph
   useEffect(() => {
@@ -264,6 +280,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   const stories = useMemo(() => groupPostsIntoStories(posts, user?.uid, 12), [posts, user?.uid]);
 
   const openComposer = (initialMode: "photo" | "video" | "audio" | "text" = "text", postToEdit?: CommunityPost) => {
+    if (!isPaidMember) {
+      redirectToUpgradePricing("Community Feed & Posting", setView);
+      return;
+    }
     window.dispatchEvent(
       new CustomEvent(OPEN_POST_COMPOSER_EVENT, {
         detail: { initialMode, postToEdit },
@@ -655,6 +675,30 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   };
 
   const userInitial = (user?.displayName || user?.username || "A").charAt(0).toUpperCase();
+
+  if (!isPaidMember) {
+    return (
+      <div className="min-h-screen w-full max-w-2xl mx-auto px-4 py-6">
+        <PremiumPaywall
+          title="Unlock Community Feed & Posting"
+          subtitle="Subscribe from ₦6,999/month to view the athlete feed, post photos and videos, like, comment, and connect. Cardio Center remains free for everyone."
+          badge="Premium Members Only"
+          benefits={[
+            "Share workout photos, videos & voice notes permanently",
+            "Discover & follow verified athletes and coaches",
+            "Like, comment, repost & bookmark community updates",
+            "Full access to workouts, challenges & Groq AI daily meal plans"
+          ]}
+          onSubscribe={() => redirectToUpgradePricing("Community Feed & Posting", setView)}
+          onMaybeLater={() => setView("cardio")}
+          secondaryAction={{
+            label: "Open Free Cardio Center",
+            onClick: () => setView("cardio")
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

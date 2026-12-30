@@ -1710,27 +1710,26 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
 
   const isPaidMember = hasPaidAccess(user);
 
-  const isFreeNutritionView = subTab === "guide" || subTab === "macros";
-  if (!isPaidMember && !isFreeNutritionView) {
+  if (!isPaidMember) {
     return (
       <PremiumPaywall
         title="Unlock Premium Nutrition Hub"
-        subtitle="Free members can read our Nutrition Guide and Macros guide. Upgrade to Elite Premium (from ₦9,999/month) for personalized targets, food diary, charts, and 24/7 AI nutrition coaching."
-        badge="Elite Nutrition & Coaching"
+        subtitle="Upgrade to Premium (from ₦6,999/month) for personalized targets, Groq AI daily meal plans, food diary, charts, and nutrition coaching. Cardio Center remains free for everyone."
+        badge="Premium Nutrition Hub"
         benefits={[
           "Personal calorie and macro targets from your profile",
-          "AI meal plans built from foods in your country and your budget",
+          "Groq AI daily meal plans built around your goals and budget",
           "Photo food diary & detailed nutrition charts",
           "Sugar limit & cut-sugar habit tracker",
           "Healthy meals, recipes & barcode scanner",
-          "24/7 AI nutrition & fitness coach"
+          "Full access to workouts, challenges & community feed"
         ]}
         disclaimer="Educational guidance, not medical advice."
         onSubscribe={() => redirectToUpgradePricing("Premium Nutrition Hub", setView)}
-        onMaybeLater={() => triggerAppBack()}
+        onMaybeLater={() => setView("cardio")}
         secondaryAction={{
-          label: "Open Free Nutrition Guide",
-          onClick: () => navigateNutritionTab("guide")
+          label: "Open Free Cardio Center",
+          onClick: () => setView("cardio")
         }}
       />
     );

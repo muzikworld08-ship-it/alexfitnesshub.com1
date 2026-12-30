@@ -1,58 +1,35 @@
 import React, { useState } from "react";
 import { Utensils } from "lucide-react";
 
-const FOOD_PHOTO_RULES: Array<{ keywords: string[]; url: string }> = [
-  {
-    keywords: ["jollof", "rice", "plantain", "yam", "beans", "chicken", "suya", "beef", "fish", "tilapia", "egg", "oats", "salad", "bowl"],
-    url: "/images/nutrition-meal-calibrator.png"
-  },
-  {
-    keywords: ["smoothie", "shake", "yogurt", "parfait", "fruit", "banana", "mango", "watermelon", "apple"],
-    url: "/images/nutrition-meal-calibrator.png"
-  }
-];
-
-const DEFAULT_FOOD_PHOTO = "/images/nutrition-meal-calibrator.png";
-
 /**
- * Resolves a matching food photograph URL for any meal name, ingredient, or recipe title.
- * Always prioritizes a user-captured photoDataUrl when available.
+ * Resolves a meal photograph URL only when a real photo URL is provided.
+ * Returns empty string when unphotographed so cards render a clean blank placeholder.
  */
-export function resolveFoodPhotoUrl(foodName?: string | null, existingPhoto?: string | null): string {
+export function resolveFoodPhotoUrl(_foodName?: string | null, existingPhoto?: string | null): string {
   if (existingPhoto && existingPhoto.trim().length > 0) {
     return existingPhoto.trim();
   }
-  const normalized = String(foodName || "").toLowerCase();
-  if (!normalized) return DEFAULT_FOOD_PHOTO;
-
-  for (const rule of FOOD_PHOTO_RULES) {
-    if (rule.keywords.some((kw) => normalized.includes(kw))) {
-      return rule.url;
-    }
-  }
-  return DEFAULT_FOOD_PHOTO;
+  return "";
 }
 
 export interface FoodPhotoThumbProps {
   name: string;
   photoUrl?: string | null;
   className?: string;
-  /** When false (used in Diary), never substitutes a stock photo when photoUrl is empty. */
+  /** Kept for compatibility; never substitutes a stock or challenge poster image. */
   allowStockFallback?: boolean;
 }
 
 /**
- * Crisp food photo thumbnail with automatic fallback to a clean styled icon if offline or unphotographed.
+ * Crisp food photo thumbnail showing only real uploaded photos or a clean icon placeholder.
  */
 export const FoodPhotoThumb: React.FC<FoodPhotoThumbProps> = ({
   name,
   photoUrl,
-  className = "w-16 h-14 sm:w-20 sm:h-16 rounded-xl",
-  allowStockFallback = true
+  className = "w-16 h-14 sm:w-20 sm:h-16 rounded-xl"
 }) => {
   const [failed, setFailed] = useState(false);
-  const cleanUserPhoto = photoUrl && photoUrl.trim().length > 0 ? photoUrl.trim() : "";
-  const resolved = allowStockFallback ? resolveFoodPhotoUrl(name, cleanUserPhoto) : cleanUserPhoto;
+  const resolved = resolveFoodPhotoUrl(name, photoUrl);
 
   if (failed || !resolved) {
     return (

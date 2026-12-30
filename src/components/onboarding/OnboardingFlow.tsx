@@ -45,7 +45,7 @@ import StepCreateAccount from "./steps/StepCreateAccount";
 interface OnboardingFlowProps {
   onExitToHome: () => void;
   onLoginClick: () => void;
-  onFinishOnboarding: (destination: "training-hub" | "free-workout" | "progress-tracker" | "nutrition") => void;
+  onFinishOnboarding: (destination: "training-hub" | "free-workout" | "progress-tracker" | "nutrition" | "cardio" | "pricing") => void;
 }
 
 const slideVariants = {
@@ -213,8 +213,7 @@ export default function OnboardingFlow({
       setIsSaving(false);
 
       if (res.alreadyCompleted) {
-        // Existing completed account: never overwrite profile, enter Training Hub directly
-        onFinishOnboarding("training-hub");
+        onFinishOnboarding(hasPaidAccess(user) ? "training-hub" : "pricing");
         return;
       }
 
@@ -345,7 +344,7 @@ export default function OnboardingFlow({
     if (user?.uid) {
       await markOnboardingPricingSeen(user.uid);
     }
-    onFinishOnboarding("training-hub");
+    onFinishOnboarding("cardio");
   }, [user?.uid, onFinishOnboarding]);
 
   // Render dedicated post-signup pricing screen

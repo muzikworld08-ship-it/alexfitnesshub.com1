@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp, checkIsUserPremium, isEmailAdmin } from "../../context/AppContext";
+import { hasPaidAccess } from "../../utils/accessControl";
 import {
   createCommunityPost,
   deleteStorageMediaPath,
@@ -145,16 +146,20 @@ export function SocialPostComposerModal({
     }
   };
 
-  // Register global opener event
+  // Register global opener event (premium/admin only)
   useEffect(() => {
     const onOpen = (ev: Event) => {
+      if (!hasPaidAccess(user)) {
+        setErrorMsg("Community posting is a Premium feature. Please subscribe to share posts.");
+        return;
+      }
       const detail = (ev as CustomEvent<OpenPostComposerDetail>).detail;
       setEventEditPost(detail?.postToEdit || null);
       setEventOpen(true);
     };
     window.addEventListener(OPEN_POST_COMPOSER_EVENT, onOpen as EventListener);
     return () => window.removeEventListener(OPEN_POST_COMPOSER_EVENT, onOpen as EventListener);
-  }, []);
+  }, [user]);
 
   // Android/hardware back button support
   useEffect(() => {
@@ -486,6 +491,10 @@ export function SocialPostComposerModal({
     e.preventDefault();
     if (!user?.uid) {
       setErrorMsg("Please sign in to publish a post.");
+      return;
+    }
+    if (!hasPaidAccess(user)) {
+      setErrorMsg("An active Premium subscription is required to publish photos or videos.");
       return;
     }
 

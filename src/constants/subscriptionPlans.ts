@@ -4,7 +4,7 @@ export type SubscriptionDurationMonths = (typeof SUBSCRIPTION_PLAN_DURATIONS)[nu
 
 export type SubscriptionPricingMap = Record<SubscriptionDurationMonths, number>;
 
-export const BASE_MONTHLY_PRICE_NGN = 9999;
+export const BASE_MONTHLY_PRICE_NGN = 6999;
 
 export const SUBSCRIPTION_DISCOUNT_PCT: Record<SubscriptionDurationMonths, number> = {
   1: 0,

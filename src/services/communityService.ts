@@ -850,6 +850,7 @@ export async function repostCommunityPost(
     category: originalPost.category,
     ...(originalPost.imageUrl ? { imageUrl: originalPost.imageUrl } : {}),
     ...(originalPost.mediaUrls && originalPost.mediaUrls.length > 0 ? { mediaUrls: originalPost.mediaUrls } : {}),
+    ...(originalPost.mediaItems && originalPost.mediaItems.length > 0 ? { mediaItems: originalPost.mediaItems } : {}),
     ...(originalPost.videoUrl ? { videoUrl: originalPost.videoUrl } : {}),
     ...(originalPost.audioUrl ? { audioUrl: originalPost.audioUrl } : {}),
     ...(originalPost.cardioMeta ? { cardioMeta: originalPost.cardioMeta } : {}),
@@ -996,7 +997,7 @@ export async function togglePostLike(
         const nextCount = Math.max(0, currentCount - 1);
         tx.delete(likeDocRef);
         tx.update(postDocRef, {
-          likeCount: increment(-1),
+          likeCount: nextCount,
           updatedAt: nowIso,
         });
         return { isLiked: false, newCount: nextCount };
@@ -1013,7 +1014,7 @@ export async function togglePostLike(
           })
         );
         tx.update(postDocRef, {
-          likeCount: increment(1),
+          likeCount: nextCount,
           updatedAt: nowIso,
         });
         return { isLiked: true, newCount: nextCount };

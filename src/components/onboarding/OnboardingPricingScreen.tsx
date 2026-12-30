@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, Lock, X } from "lucide-react";
+import { AlertCircle, Check, Lock } from "lucide-react";
 import Logo from "../Logo";
 import { useApp } from "../../context/AppContext";
 import { getFirebaseIdToken } from "../../lib/firebase";
@@ -143,7 +143,7 @@ export default function OnboardingPricingScreen({
     } catch (err) {
       setError(
         (err as { message?: string })?.message ||
-          "Could not start checkout. Please try again or continue with the free version."
+          "Could not start checkout. Please try again or open the free Cardio Center."
       );
       setSubmitting(false);
     }
@@ -161,15 +161,7 @@ export default function OnboardingPricingScreen({
       >
         <div className="w-11" aria-hidden="true" />
         <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
-        <button
-          id="onboarding-pricing-skip-icon"
-          type="button"
-          onClick={onContinueFree}
-          aria-label="Skip and continue with free version"
-          className="w-11 h-11 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--fg-muted)] hover:text-[var(--fg)] flex items-center justify-center cursor-pointer active:scale-95 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        <div className="w-11" aria-hidden="true" />
       </header>
 
       {/* Main Content */}
@@ -342,7 +334,7 @@ export default function OnboardingPricingScreen({
             onClick={onContinueFree}
             className="w-full min-h-[44px] px-4 rounded-xl text-sm font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline underline-offset-4 cursor-pointer transition"
           >
-            Continue with free version
+            Open free Cardio Center only
           </button>
         </div>
       </footer>

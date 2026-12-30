@@ -10242,13 +10242,18 @@ Return JSON with calories (kcal), protein (g), carbs (g), fat (g), fiber (g), su
   }
 });
 
-// 1.95. AI NUTRITION DAILY PLANNER (FAT LOSS, GAIN MUSCLES, BUILD MUSCLES + WATER PROTOCOL)
+// 1.95. AI NUTRITION DAILY PLANNER (GROQ — FAT LOSS, GAIN MUSCLES, BUILD MUSCLES + WATER PROTOCOL)
 app.post("/api/gemini/nutrition-planner", requirePremium, async (req, res) => {
   const { goal, todayLoggedMeals = [], remainingTargets = null, isWorkoutDay = true, workoutTitle = "" } = req.body; // "loss fat" | "gain muscles" | "build muscles"
   const timeCtx = resolveServerTimeContext(req);
 
   try {
-    const ai = getGeminiClient();
+    if (!isGroqConfigured()) {
+      return res.status(503).json({
+        success: false,
+        error: "Groq AI Nutrition Planner is not configured on the server. Please configure GROQ_API_KEY."
+      });
+    }
 
     const systemInstruction = `${buildAiTimeSystemInstruction(timeCtx)}
 
@@ -10276,44 +10281,43 @@ You MUST strictly cover these four dimensions:
 3. NATURAL MEAL GUIDANCE: Explain why avoiding processed foods and focusing purely on natural whole meals is crucial for body composition and cellular health.
 4. LEMON WATER & CUCUMBER HYDRATION PROTOCOL: Explain how to take warm water with lemon, cucumber slices & a pinch of salt first thing in the morning plus 2 liters of water across the day.`;
 
-    if (!ai) {
-      return res.status(503).json({
+    const groqRes = await callGroqAiChat({
+      systemInstruction,
+      userMessage: prompt,
+      maxTokens: 2500,
+      temperature: 0.45,
+      timeoutMs: 25000,
+      maxRetries: 2
+    });
+
+    if (!groqRes.ok) {
+      const statusCode = groqRes.status === 503 ? 503 : 502;
+      return res.status(statusCode).json({
         success: false,
-        error: "AI Nutrition Planner is not configured on the server. Please configure GEMINI_API_KEY."
+        error: groqRes.error || "Could not generate your daily meal plan with Groq right now. Please tap Retry."
       });
     }
 
-    const interaction = await Promise.race([
-      ai.interactions.create({
-        model: "gemini-helium",
-        input: prompt,
-        system_instruction: systemInstruction,
-        store: false
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("AI nutrition planner timed out after 15s")), 15000)
-      )
-    ]);
-
-    const planText = (interaction.output_text || "").trim();
+    const planText = (groqRes.reply || "").trim();
     if (!planText) {
       return res.status(502).json({
         success: false,
-        error: "AI Nutrition Planner returned an empty response. Please tap Retry."
+        error: "Groq AI Nutrition Planner returned an empty response. Please tap Retry."
       });
     }
 
     return res.json({
       success: true,
-      method: "gemini-helium",
+      provider: "groq",
+      method: groqRes.model || getGroqModel(),
       text: planText
     });
 
   } catch (error: any) {
-    logDetailedError("ai_provider_error", error, { goal });
+    logDetailedError("ai_provider_error", error, { goal, provider: "groq" });
     return res.status(502).json({
       success: false,
-      error: "Could not generate your AI nutrition plan right now. Please tap Retry."
+      error: error?.message || "Could not generate your daily meal plan with Groq right now. Please tap Retry."
     });
   }
 });
@@ -10327,13 +10331,13 @@ function roundServerNGN(amount: number): number {
 }
 
 const DEFAULT_SERVER_SUB_PRICING_NGN: Record<ServerSubDuration, number> = {
-  1: 9999,
-  2: 19998,
-  3: 29997,
-  4: 39996,
-  5: 49995,
-  6: 56994.3, // 5% discount off ₦59,994
-  12: 107989.2 // 10% discount off ₦119,988
+  1: 6999,
+  2: 13998,
+  3: 20997,
+  4: 27996,
+  5: 34995,
+  6: 39894.3, // 5% discount off ₦41,994
+  12: 75589.2 // 10% discount off ₦83,988
 };
 
 let cachedSubscriptionPricingNGN: Record<ServerSubDuration, number> = {

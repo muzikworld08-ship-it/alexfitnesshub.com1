@@ -97,7 +97,11 @@ function formatVoiceDuration(sec?: number): string {
 }
 
 function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) || url.startsWith("data:video/");
+  return (
+    /\.(mp4|webm|mov|m4v|3gp|ogg|ogv|mpeg)(\?|$)/i.test(url) ||
+    /\/videos(%2F|\/)/i.test(url) ||
+    url.startsWith("data:video/")
+  );
 }
 
 export const SocialPostCard = React.memo(function SocialPostCard({

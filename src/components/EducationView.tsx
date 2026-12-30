@@ -1401,8 +1401,8 @@ export default function EducationView({ setView }: EducationViewProps) {
                             Premium
                           </span>
                         ) : (
-                          <span className="px-2 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs">
-                            Free Access
+                          <span className="px-2 py-1 rounded-md text-[9px] font-mono font-black uppercase tracking-wider bg-neutral-700 text-white shadow-xs">
+                            Members Only
                           </span>
                         )}
                       </div>

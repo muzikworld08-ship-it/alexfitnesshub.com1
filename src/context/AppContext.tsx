@@ -4545,7 +4545,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
         const transaction: PaystackTransaction = {
           id: reference,
           reference,
-          amount: verifyRes.data?.amount ? (verifyRes.data.amount / 100) : (activePlan === "yearly" ? 215989 : 19999),
+          amount: verifyRes.data?.amount ? (verifyRes.data.amount / 100) : (activePlan === "yearly" ? 75589.2 : 6999),
           plan: activePlan,
           status: "success",
           paidAt: new Date().toISOString()

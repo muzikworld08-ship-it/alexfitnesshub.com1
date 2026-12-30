@@ -258,6 +258,10 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
 
   const handleClose = () => {
     localStorage.removeItem("fit_upgrade_reason");
+    if (user && !isPremium) {
+      setView("cardio");
+      return;
+    }
     triggerAppBack();
   };
 
@@ -548,10 +552,10 @@ export default function PricingView({ setView, onOpenAuth }: PricingViewProps) {
             id="pricing-free-btn"
             type="button"
             disabled={submittingPlan !== null}
-            onClick={handleClose}
+            onClick={() => (user && !isPremium ? setView("cardio") : handleClose())}
             className="w-full min-h-[44px] px-4 rounded-xl text-sm font-bold text-[var(--fg-muted)] hover:text-[var(--fg)] underline underline-offset-4 cursor-pointer transition"
           >
-            Continue with free version
+            {user && !isPremium ? "Open free Cardio Center only" : "Back to app"}
           </button>
         </div>
       </footer>
