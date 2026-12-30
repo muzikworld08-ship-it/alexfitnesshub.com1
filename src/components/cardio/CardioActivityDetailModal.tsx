@@ -174,7 +174,7 @@ export default function CardioActivityDetailModal({
               showSplitsPins
             />
             {loadingRoute && (
-              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[10px] font-mono flex items-center gap-1.5">
+              <div className="absolute bottom-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[10px] font-mono flex items-center gap-1.5">
                 <Loader2 className="w-3 h-3 animate-spin" />
                 <span>Loading high-res route...</span>
               </div>

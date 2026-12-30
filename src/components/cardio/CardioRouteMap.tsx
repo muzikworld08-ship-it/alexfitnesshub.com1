@@ -1,5 +1,5 @@
 /// <reference types="@types/google.maps" />
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   APIProvider,
   AdvancedMarker,
@@ -8,10 +8,12 @@ import {
   useMapsLibrary,
 } from "@vis.gl/react-google-maps";
 import { Compass, Layers, LocateFixed, Minus, Plus } from "lucide-react";
+import { resolveApiUrl } from "../../platform/apiClient";
 import { haversineDistanceMeters } from "../../utils/cardioAnalytics";
 
 interface CardioRouteMapProps {
   points: Array<{ lat: number; lng: number; heading?: number | null; accuracy?: number | null }>;
+  previewCenter?: { lat: number; lng: number } | null;
   liveTracking?: boolean;
   accuracyM?: number | null;
   heightClassName?: string;
@@ -20,26 +22,42 @@ interface CardioRouteMapProps {
   className?: string;
   showControls?: boolean;
   showAttribution?: boolean;
+  hideTopLeftOverlay?: boolean;
   recenterSignal?: number;
   headingUp?: boolean;
   tileUrlTemplate?: string;
   mapboxToken?: string;
   onToggleHeadingUp?: () => void;
   onToggleDarkTileStyle?: () => void;
+  onZoomChange?: (zoom: number) => void;
 }
 
 type ValidPoint = { lat: number; lng: number; heading?: number | null; accuracy?: number | null };
 
+interface MapErrorState {
+  code: string;
+  message: string;
+  isQuota?: boolean;
+}
+
 const GMP_ATTRIBUTION_IDS = ["gmp_mcp_codeassist_v1_aistudio"];
 
-function getGoogleMapsApiKey(): string {
-  return typeof import.meta !== "undefined"
-    ? String((import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || "").trim()
-    : "";
+function getBuildGoogleMapsApiKey(): string {
+  const fromVite =
+    typeof import.meta !== "undefined"
+      ? String((import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || "").trim()
+      : "";
+  if (fromVite) return fromVite;
+  if (typeof window !== "undefined") {
+    const fromWin = String((window as any).__AFH_PUBLIC_CONFIG__?.googleMapsApiKey || "").trim();
+    if (fromWin) return fromWin;
+  }
+  return "";
 }
 
 interface GoogleMapOverlaysProps {
   validPoints: ValidPoint[];
+  previewCenter: { lat: number; lng: number } | null;
   liveTracking: boolean;
   accuracyM: number | null;
   headingUp: boolean;
@@ -51,6 +69,7 @@ interface GoogleMapOverlaysProps {
 
 function GoogleRouteOverlays({
   validPoints,
+  previewCenter,
   liveTracking,
   accuracyM,
   headingUp,
@@ -79,6 +98,10 @@ function GoogleRouteOverlays({
   // Track zoom changes & detect manual user pan/drag so camera isn't fought during live tracking
   useEffect(() => {
     if (!map) return;
+    const initialZoom = map.getZoom();
+    if (typeof initialZoom === "number" && Number.isFinite(initialZoom)) {
+      onZoomChangeRef.current(Math.round(initialZoom));
+    }
     const zoomListener = map.addListener("zoom_changed", () => {
       const z = map.getZoom();
       if (typeof z === "number" && Number.isFinite(z)) {
@@ -154,12 +177,14 @@ function GoogleRouteOverlays({
     glowPolylineRef.current.setPath(path.length >= 2 ? path : []);
     routePolylineRef.current.setPath(path.length >= 2 ? path : []);
 
-    const lastPt = validPoints[validPoints.length - 1];
+    const lastPt = validPoints[validPoints.length - 1] || previewCenter;
     const effectiveAccM =
       typeof accuracyM === "number" && Number.isFinite(accuracyM) && accuracyM > 0
         ? accuracyM
-        : typeof lastPt?.accuracy === "number" && Number.isFinite(lastPt.accuracy) && lastPt.accuracy > 0
-          ? lastPt.accuracy
+        : typeof (lastPt as ValidPoint | null)?.accuracy === "number" &&
+            Number.isFinite((lastPt as ValidPoint).accuracy) &&
+            Number((lastPt as ValidPoint).accuracy) > 0
+          ? Number((lastPt as ValidPoint).accuracy)
           : 0;
 
     if (liveTracking && lastPt && effectiveAccM > 0) {
@@ -180,7 +205,7 @@ function GoogleRouteOverlays({
     } else if (accuracyCircleRef.current) {
       accuracyCircleRef.current.setMap(null);
     }
-  }, [map, mapsLib, path, validPoints, liveTracking, accuracyM]);
+  }, [map, mapsLib, path, validPoints, previewCenter, liveTracking, accuracyM]);
 
   // Clean up imperative overlays only on unmount
   useEffect(() => {
@@ -194,27 +219,30 @@ function GoogleRouteOverlays({
     };
   }, []);
 
-  // Fit bounds on initial route load, explicit recenter, or follow latest live point
+  // Fit bounds on initial route load, explicit recenter, or follow latest live point / preview fix
   const firstPt = validPoints[0];
   const lastPt = validPoints[validPoints.length - 1];
+  const activeTarget = lastPt || previewCenter;
   const fitSignature = firstPt && lastPt
     ? `${validPoints.length}:${firstPt.lat.toFixed(5)},${firstPt.lng.toFixed(5)}:${lastPt.lat.toFixed(5)},${lastPt.lng.toFixed(5)}:${recenterKey}`
-    : "";
+    : activeTarget
+      ? `preview:${activeTarget.lat.toFixed(5)},${activeTarget.lng.toFixed(5)}:${recenterKey}`
+      : "";
 
   useEffect(() => {
-    if (!map || !coreLib || !firstPt || !lastPt || !fitSignature) return;
+    if (!map || !coreLib || !activeTarget || !fitSignature) return;
     if (userInteractedRef.current && liveTracking) return;
     if (lastFitKeyRef.current === fitSignature) return;
     lastFitKeyRef.current = fitSignature;
 
-    if (validPoints.length === 1) {
-      map.panTo({ lat: firstPt.lat, lng: firstPt.lng });
-      map.setZoom(17);
+    if (!firstPt || validPoints.length <= 1) {
+      map.panTo({ lat: activeTarget.lat, lng: activeTarget.lng });
+      map.setZoom(validPoints.length === 1 ? 17 : 15);
       return;
     }
 
     if (liveTracking && userInteractedRef.current === false) {
-      map.panTo({ lat: lastPt.lat, lng: lastPt.lng });
+      map.panTo({ lat: activeTarget.lat, lng: activeTarget.lng });
       if ((map.getZoom() ?? 0) < 15) {
         map.setZoom(17);
       }
@@ -226,13 +254,14 @@ function GoogleRouteOverlays({
       bounds.extend({ lat: pt.lat, lng: pt.lng });
     }
     map.fitBounds(bounds, { top: 44, right: 56, bottom: 44, left: 44 });
-  }, [map, coreLib, firstPt, lastPt, validPoints, liveTracking, fitSignature]);
+  }, [map, coreLib, firstPt, activeTarget, validPoints, liveTracking, fitSignature]);
 
   return null;
 }
 
 export default function CardioRouteMap({
   points,
+  previewCenter = null,
   liveTracking = false,
   accuracyM = null,
   heightClassName = "h-72 sm:h-96",
@@ -241,25 +270,65 @@ export default function CardioRouteMap({
   className = "",
   showControls = true,
   showAttribution = true,
+  hideTopLeftOverlay = false,
   recenterSignal,
   headingUp: controlledHeadingUp,
   onToggleHeadingUp,
   onToggleDarkTileStyle,
+  onZoomChange,
 }: CardioRouteMapProps) {
-  const googleMapsApiKey = getGoogleMapsApiKey();
+  const [googleMapsApiKey, setGoogleMapsApiKey] = useState<string>(() => getBuildGoogleMapsApiKey());
+  const [configFetched, setConfigFetched] = useState<boolean>(() => Boolean(getBuildGoogleMapsApiKey()));
   const [internalHeadingUp, setInternalHeadingUp] = useState(false);
   const [internalDarkStyle, setInternalDarkStyle] = useState(darkTileStyle);
   const [deviceCompassDeg, setDeviceCompassDeg] = useState<number | null>(null);
-  const [currentZoom, setCurrentZoom] = useState(17);
+  const [currentZoom, setCurrentZoom] = useState(16);
   const [recenterKey, setRecenterKey] = useState(0);
   const [zoomCommand, setZoomCommand] = useState<{ delta: number; seq: number } | null>(null);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [mapError, setMapError] = useState<MapErrorState | null>(() =>
+    typeof window !== "undefined" && (window as any).__AFH_LAST_GMP_ERROR__
+      ? ((window as any).__AFH_LAST_GMP_ERROR__ as MapErrorState)
+      : null
+  );
 
   const headingUp = controlledHeadingUp ?? internalHeadingUp;
   const useDarkTiles = onToggleDarkTileStyle ? darkTileStyle : internalDarkStyle;
+
+  const fetchRuntimeMapsConfig = useCallback(async () => {
+    const builtKey = getBuildGoogleMapsApiKey();
+    if (builtKey) {
+      setGoogleMapsApiKey(builtKey);
+      setConfigFetched(true);
+      return;
+    }
+    try {
+      const resp = await fetch(resolveApiUrl("/api/public-config"), { cache: "no-store" });
+      if (resp.ok) {
+        const data = (await resp.json()) as { googleMapsApiKey?: string };
+        const key = String(data?.googleMapsApiKey || "").trim();
+        if (typeof window !== "undefined") {
+          (window as any).__AFH_PUBLIC_CONFIG__ = {
+            ...((window as any).__AFH_PUBLIC_CONFIG__ || {}),
+            googleMapsApiKey: key,
+          };
+        }
+        if (key) setGoogleMapsApiKey(key);
+      }
+    } catch {
+      // Offline or API unavailable; handled in UI banner
+    } finally {
+      setConfigFetched(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!googleMapsApiKey) {
+      void fetchRuntimeMapsConfig();
+    }
+  }, [googleMapsApiKey, fetchRuntimeMapsConfig]);
 
   useEffect(() => {
     setInternalDarkStyle(darkTileStyle);
@@ -274,14 +343,29 @@ export default function CardioRouteMap({
     if (typeof window === "undefined") return;
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
-    const handleQuota = () => setQuotaExceeded(true);
+    const handleQuota = () =>
+      setMapError((prev) =>
+        prev || {
+          code: "OverQuotaMapError",
+          message: "Map quota limit reached — GPS route still tracking",
+          isQuota: true,
+        }
+      );
+    const handleMapError = (ev: Event) => {
+      const detail = (ev as CustomEvent<MapErrorState>).detail;
+      if (detail?.message) {
+        setMapError(detail);
+      }
+    };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("gmp-quota-exceeded", handleQuota);
+    window.addEventListener("gmp-map-error", handleMapError as EventListener);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("gmp-quota-exceeded", handleQuota);
+      window.removeEventListener("gmp-map-error", handleMapError as EventListener);
     };
   }, []);
 
@@ -320,12 +404,30 @@ export default function CardioRouteMap({
     [points]
   );
 
+  const validPreviewCenter = useMemo(() => {
+    if (
+      previewCenter &&
+      typeof previewCenter.lat === "number" &&
+      typeof previewCenter.lng === "number" &&
+      Number.isFinite(previewCenter.lat) &&
+      Number.isFinite(previewCenter.lng) &&
+      Math.abs(previewCenter.lat) <= 90 &&
+      Math.abs(previewCenter.lng) <= 180
+    ) {
+      return { lat: previewCenter.lat, lng: previewCenter.lng };
+    }
+    return null;
+  }, [previewCenter]);
+
   const hasRoute = validPoints.length > 0;
+  const hasCenter = hasRoute || Boolean(validPreviewCenter);
   const startPoint = validPoints[0] || null;
   const endPoint = validPoints[validPoints.length - 1] || null;
 
   const initialCenter = useMemo(() => {
-    if (!startPoint) return { lat: 0, lng: 0 };
+    if (!startPoint) {
+      return validPreviewCenter || { lat: 0, lng: 0 };
+    }
     if (liveTracking && endPoint) return { lat: endPoint.lat, lng: endPoint.lng };
     let minLat = Infinity;
     let maxLat = -Infinity;
@@ -338,7 +440,7 @@ export default function CardioRouteMap({
       if (p.lng > maxLng) maxLng = p.lng;
     }
     return { lat: (minLat + maxLat) / 2, lng: (minLng + maxLng) / 2 };
-  }, [startPoint, endPoint, liveTracking, validPoints]);
+  }, [startPoint, endPoint, liveTracking, validPoints, validPreviewCenter]);
 
   const kmPins = useMemo(() => {
     if (!showSplitsPins || validPoints.length < 3) return [];
@@ -378,7 +480,24 @@ export default function CardioRouteMap({
         ? endPoint.heading
         : null;
 
-  const canRenderGoogleMap = hasRoute && Boolean(googleMapsApiKey) && isOnline && !quotaExceeded;
+  const handleZoomUpdate = useCallback(
+    (z: number) => {
+      setCurrentZoom(z);
+      onZoomChange?.(z);
+    },
+    [onZoomChange]
+  );
+
+  const missingKeyError = !googleMapsApiKey && configFetched;
+  const canRenderGoogleMap = hasCenter && Boolean(googleMapsApiKey) && isOnline && !mapError;
+
+  const mapErrorBannerText = !isOnline
+    ? "Offline — GPS route still tracking"
+    : mapError?.message
+      ? mapError.message
+      : missingKeyError
+        ? "Google Maps key missing in production build (VITE_GOOGLE_MAPS_API_KEY) — GPS route still tracking"
+        : null;
 
   const handleToggleLayer = () => {
     if (onToggleDarkTileStyle) {
@@ -394,6 +513,14 @@ export default function CardioRouteMap({
     } else {
       setInternalHeadingUp((h) => !h);
     }
+  };
+
+  const handleRetryMap = () => {
+    if (typeof window !== "undefined") {
+      delete (window as any).__AFH_LAST_GMP_ERROR__;
+    }
+    setMapError(null);
+    void fetchRuntimeMapsConfig();
   };
 
   return (
@@ -412,7 +539,15 @@ export default function CardioRouteMap({
 
       {canRenderGoogleMap && (
         <div className="absolute inset-0 w-full h-full">
-          <APIProvider apiKey={googleMapsApiKey}>
+          <APIProvider
+            apiKey={googleMapsApiKey}
+            onError={(err) =>
+              setMapError({
+                code: "ScriptLoadError",
+                message: `Google Maps failed to load (${err instanceof Error ? err.message : "check network, billing, or key restrictions"}).`,
+              })
+            }
+          >
             <GoogleMap
               className="w-full h-full"
               defaultCenter={initialCenter}
@@ -426,13 +561,14 @@ export default function CardioRouteMap({
             >
               <GoogleRouteOverlays
                 validPoints={validPoints}
+                previewCenter={validPreviewCenter}
                 liveTracking={liveTracking}
                 accuracyM={accuracyM}
                 headingUp={headingUp}
                 latestHeading={latestHeading}
                 recenterKey={recenterKey}
                 zoomCommand={zoomCommand}
-                onZoomChange={setCurrentZoom}
+                onZoomChange={handleZoomUpdate}
               />
 
               {/* KM Split Pins */}
@@ -458,10 +594,13 @@ export default function CardioRouteMap({
                 </AdvancedMarker>
               )}
 
-              {/* Current / Finish Marker */}
-              {endPoint && (
+              {/* Current / Preview / Finish Marker */}
+              {(endPoint || validPreviewCenter) && (
                 <AdvancedMarker
-                  position={{ lat: endPoint.lat, lng: endPoint.lng }}
+                  position={{
+                    lat: (endPoint || validPreviewCenter)!.lat,
+                    lng: (endPoint || validPreviewCenter)!.lng,
+                  }}
                   title={liveTracking ? "Current Position" : "Finish"}
                 >
                   <div className="relative flex items-center justify-center w-8 h-8">
@@ -487,47 +626,50 @@ export default function CardioRouteMap({
         </div>
       )}
 
-      {/* Live North Compass Indicator */}
-      {hasRoute && (
-        <div
-          aria-label="Compass north indicator"
-          className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/75 border border-[var(--border)] dark:border-white/15 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none"
-          style={{
-            transform: `rotate(${-(headingUp && latestHeading ? latestHeading : deviceCompassDeg || 0)}deg)`,
-          }}
-        >
-          <span className="text-[9px] font-black leading-none text-[#E10600]">N</span>
-          <span className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-b-[5px] border-b-[#E10600] -mt-[1px]" />
+      {/* Non-overlapping Top-Left Compass + Orientation Badge for standalone maps */}
+      {!hideTopLeftOverlay && showAttribution && hasCenter && (
+        <div className="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none max-w-[calc(100%-6rem)]">
+          <div
+            aria-label="Compass north indicator"
+            className="w-9 h-9 shrink-0 rounded-full bg-black/75 border border-[var(--border)] dark:border-white/15 backdrop-blur-md flex flex-col items-center justify-center"
+            style={{
+              transform: `rotate(${-(headingUp && latestHeading ? latestHeading : deviceCompassDeg || 0)}deg)`,
+            }}
+          >
+            <span className="text-[9px] font-black leading-none text-[#E10600]">N</span>
+            <span className="w-0 h-0 border-l-[3px] border-l-transparent border-r-[3px] border-r-transparent border-b-[5px] border-b-[#E10600] -mt-[1px]" />
+          </div>
+          <div className="px-2.5 py-1 rounded-lg bg-black/75 border border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-200 backdrop-blur-md truncate">
+            {headingUp ? "Heading-Up" : "North-Up"} · Z{currentZoom}
+          </div>
         </div>
       )}
 
-      {/* Offline / Missing Key / Quota Fallback Banner */}
-      {hasRoute && !canRenderGoogleMap && (
-        <div className="absolute top-3 left-14 right-14 z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/90 border border-amber-500/60 text-white text-[11px] backdrop-blur-md shadow-lg">
-          <div className="flex items-center gap-1.5 truncate">
+      {/* Real Google Maps Error / Missing Key / Offline Banner (visible even before route lock!) */}
+      {mapErrorBannerText && (
+        <div
+          className={`absolute z-20 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/90 border border-amber-500/60 text-white text-[11px] backdrop-blur-md shadow-lg ${
+            hideTopLeftOverlay
+              ? "top-[calc(env(safe-area-inset-top,0px)+64px)] left-3 right-16"
+              : "top-14 left-3 right-14"
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
-            <span className="truncate font-semibold">
-              {!isOnline
-                ? "Offline — GPS route still tracking"
-                : quotaExceeded
-                  ? "Map temporarily unavailable — GPS route still tracking"
-                  : "Google Maps unavailable — configure API key"}
-            </span>
+            <span className="font-semibold leading-snug break-words">{mapErrorBannerText}</span>
           </div>
-          {quotaExceeded && (
-            <button
-              type="button"
-              onClick={() => setQuotaExceeded(false)}
-              className="px-2.5 py-1 rounded-lg bg-[#E10600] hover:bg-[#B80500] text-white font-bold shrink-0 cursor-pointer text-[10px] uppercase tracking-wider"
-            >
-              Retry
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleRetryMap}
+            className="px-2.5 py-1 rounded-lg bg-[#E10600] hover:bg-[#B80500] text-white font-bold shrink-0 cursor-pointer text-[10px] uppercase tracking-wider"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {/* Map Empty / Acquiring State (never shows default city) */}
-      {!hasRoute && (
+      {!hasCenter && !hideTopLeftOverlay && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center pointer-events-none">
           <div className="px-4 py-2.5 rounded-xl bg-black/75 border border-white/15 backdrop-blur-md">
             <p className="text-xs font-mono font-bold uppercase text-white">
@@ -543,7 +685,7 @@ export default function CardioRouteMap({
       )}
 
       {/* Map Controls */}
-      {showControls && hasRoute && (
+      {showControls && hasCenter && (
         <div className="absolute top-3 right-3 z-10 flex flex-col gap-1.5">
           <button
             type="button"
@@ -583,7 +725,7 @@ export default function CardioRouteMap({
             type="button"
             onClick={handleToggleCompass}
             aria-label="Toggle map orientation"
-            title={headingUp ? "Heading-Up Active" : "North-Up Active"}
+            title={headingUp ? "Heading-Up Active (tap for North-Up)" : "North-Up Active (tap for Heading-Up)"}
             className={`w-10 h-10 rounded-xl border flex items-center justify-center backdrop-blur-md cursor-pointer ${
               headingUp
                 ? "bg-[#E10600] text-white border-[#E10600]"
@@ -599,15 +741,6 @@ export default function CardioRouteMap({
               }
             />
           </button>
-        </div>
-      )}
-
-      {/* Orientation badge (positioned top-left next to compass so Google attribution at bottom stays unobstructed) */}
-      {showAttribution && hasRoute && (
-        <div className="absolute top-3 left-14 z-10 pointer-events-none">
-          <div className="px-2 py-1 rounded-lg bg-black/75 border border-white/10 text-[10px] font-mono font-bold uppercase text-neutral-200 backdrop-blur-md">
-            {headingUp ? "Heading-Up" : "North-Up"} · Z{currentZoom}
-          </div>
         </div>
       )}
     </div>

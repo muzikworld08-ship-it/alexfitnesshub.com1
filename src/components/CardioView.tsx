@@ -893,7 +893,11 @@ export default function CardioView({ setView }: CardioViewProps) {
               </div>
               <p className="text-xs text-[var(--fg-muted)]">
                 {getActivityConfig(resumableActiveDraft.activityType).label} ·{" "}
-                {resumableActiveDraft.distanceKm.toFixed(2)} km logged.
+                {resumableActiveDraft.distanceKm.toFixed(2)} km ·{" "}
+                {formatDurationClock(Math.floor((resumableActiveDraft.accumulatedMovingMs || 0) / 1000))}
+                {resumableActiveDraft.points.length > 0
+                  ? ` · ${resumableActiveDraft.points.length} GPS pts`
+                  : ""}
               </p>
             </div>
             <div className="flex items-center gap-2">

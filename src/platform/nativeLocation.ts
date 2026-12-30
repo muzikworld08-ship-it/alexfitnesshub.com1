@@ -118,9 +118,13 @@ export type LocationPermissionState =
   | "unavailable"
   | "timeout";
 
+export type LocationPrecision = "precise" | "coarse" | "unknown";
+
 export interface LocationPermissionResult {
   granted: boolean;
   state: LocationPermissionState;
+  precision?: LocationPrecision;
+  isCoarseOnly?: boolean;
   unavailable?: boolean;
   timedOut?: boolean;
   errorCode?: 1 | 2 | 3;
@@ -186,23 +190,35 @@ export function subscribeLocationPermissionChange(
 
 export async function checkLocationPermissionStatus(): Promise<{
   state: LocationPermissionState;
+  precision?: LocationPrecision;
+  isCoarseOnly?: boolean;
   isIframeBlocked?: boolean;
   message?: string;
 }> {
   if (isCapacitorNative()) {
     try {
       const current = await Geolocation.checkPermissions();
-      if (current.location === "granted" || current.coarseLocation === "granted") {
-        return { state: "granted" };
+      if (current.location === "granted") {
+        return { state: "granted", precision: "precise" };
+      }
+      if (current.coarseLocation === "granted") {
+        return {
+          state: "granted",
+          precision: "coarse",
+          isCoarseOnly: true,
+          message:
+            "Only Approximate Location is allowed on Android. Enable Precise Location in App Settings → Permissions → Location → Use precise location ON."
+        };
       }
       if (current.location === "denied" && current.coarseLocation === "denied") {
         return {
           state: "denied",
+          precision: "unknown",
           message:
-            "Location permission is disabled. Allow location access in your phone settings to map outdoor routes."
+            "Location permission is disabled. Allow Precise Location access in your phone settings to map outdoor routes."
         };
       }
-      return { state: "prompt" };
+      return { state: "prompt", precision: "unknown" };
     } catch (err: any) {
       return {
         state: "unavailable",
@@ -232,14 +248,14 @@ export async function checkLocationPermissionStatus(): Promise<{
       const permStatus = await navigator.permissions.query({
         name: "geolocation" as PermissionName
       });
-      if (permStatus.state === "granted") return { state: "granted" };
+      if (permStatus.state === "granted") return { state: "granted", precision: "unknown" };
       if (permStatus.state === "denied") {
         return {
           state: "denied",
           isIframeBlocked: inIframe,
           message: inIframe
             ? "Location access appears blocked inside this embedded preview. Open the app in a new browser tab or enable Location for this site."
-            : "Location permission is blocked in your browser. Enable Location for this site and tap Try again."
+            : "Location permission is blocked in your browser. Enable Precise Location for this site and tap Try again."
         };
       }
       return { state: "prompt" };
@@ -253,10 +269,10 @@ export async function checkLocationPermissionStatus(): Promise<{
 
 function getCurrentPositionOnce(
   options: PositionOptions
-): Promise<{ ok: true } | { ok: false; code: number; message: string }> {
+): Promise<{ ok: true; accuracy: number | null } | { ok: false; code: number; message: string }> {
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
-      () => resolve({ ok: true }),
+      (pos) => resolve({ ok: true, accuracy: pos.coords?.accuracy ?? null }),
       (err) => resolve({ ok: false, code: err.code, message: err.message }),
       options
     );
@@ -267,26 +283,32 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
   if (isCapacitorNative()) {
     try {
       const current = await Geolocation.checkPermissions();
-      if (
-        current.location === "granted" ||
-        current.coarseLocation === "granted"
-      ) {
-        return { granted: true, state: "granted" };
+      if (current.location === "granted") {
+        return { granted: true, state: "granted", precision: "precise" };
       }
       const req = await Geolocation.requestPermissions({
         permissions: ["location", "coarseLocation"]
       });
-      const ok =
-        req.location === "granted" || req.coarseLocation === "granted";
-      return ok
-        ? { granted: true, state: "granted" }
-        : {
-            granted: false,
-            state: "denied",
-            errorCode: 1,
-            message:
-              "Location access was denied. Enable Always / While Using Location in device settings to map your route."
-          };
+      if (req.location === "granted") {
+        return { granted: true, state: "granted", precision: "precise" };
+      }
+      if (req.coarseLocation === "granted") {
+        return {
+          granted: true,
+          state: "granted",
+          precision: "coarse",
+          isCoarseOnly: true,
+          message:
+            "Only Approximate Location was granted (±2000m). Turn on Use precise location in App Settings for accurate outdoor route tracking."
+        };
+      }
+      return {
+        granted: false,
+        state: "denied",
+        errorCode: 1,
+        message:
+          "Location access was denied. Enable While Using + Precise Location in device settings to map your route."
+      };
     } catch (err: any) {
       return {
         granted: false,
@@ -308,24 +330,31 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
     };
   }
 
+  if (typeof window !== "undefined" && window.isSecureContext === false) {
+    return {
+      granted: false,
+      state: "unavailable",
+      unavailable: true,
+      errorCode: 2,
+      message: "GPS requires a secure HTTPS connection. Open ALEXFITNESSHUB over https:// to track outdoor routes."
+    };
+  }
+
   const inIframe = isEmbeddedIframe();
-  const posOptions: PositionOptions = {
+  const attempt = await getCurrentPositionOnce({
     enableHighAccuracy: true,
     timeout: 20000,
     maximumAge: 0
-  };
-
-  let attempt = await getCurrentPositionOnce(posOptions);
-  if (attempt.ok === false) {
-    attempt = await getCurrentPositionOnce({
-      enableHighAccuracy: false,
-      timeout: 15000,
-      maximumAge: 60000
-    });
-  }
+  });
 
   if (attempt.ok === true) {
-    return { granted: true, state: "granted" };
+    const isCoarseOnly = typeof attempt.accuracy === "number" && attempt.accuracy > 200;
+    return {
+      granted: true,
+      state: "granted",
+      precision: isCoarseOnly ? "coarse" : "precise",
+      isCoarseOnly
+    };
   }
 
   if (attempt.code === 1) {
@@ -336,7 +365,7 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
       isIframeBlocked: inIframe,
       message: inIframe
         ? "Location permission was blocked inside the embedded frame. Open ALEXFITNESSHUB in a new tab or allow Location for this site."
-        : "Location permission blocked. Allow location access in your browser settings or log an indoor workout."
+        : "Location permission blocked. Allow Precise Location access in your browser settings or log an indoor workout."
     };
   }
 
@@ -357,7 +386,7 @@ export async function requestLocationPermission(): Promise<LocationPermissionRes
     timedOut: true,
     errorCode: 3,
     message:
-      "GPS signal timed out after retrying (20s). Step toward clear sky or a window and tap Try again, or log an indoor workout."
+      "Precise GPS fix timed out (20s). Step under open sky or turn on Precise Location in Settings, then tap Try again."
   };
 }
 
@@ -388,6 +417,7 @@ export interface GpsDiagnosticSnapshot {
   isIframe?: boolean;
   consecutiveErrors?: number;
   signalState?: GpsSignalStatus;
+  precision?: LocationPrecision;
 }
 
 function isValidGpsFix(
@@ -404,19 +434,24 @@ function isValidGpsFix(
 }
 
 /**
- * Starts real GPS tracking using Capacitor BackgroundGeolocation on iOS/Android
+ * Starts real GPS tracking using Capacitor BackgroundGeolocation + Geolocation on iOS/Android
  * (persistent foreground notification + background survival) or Web Geolocation + WakeLock.
  */
 export async function startRealtimeGpsTracking(callbacks: {
   onPoint: (point: GpsRoutePoint) => void;
   onStatus: (status: GpsSignalStatus, detail?: string) => void;
+  onHeartbeat?: (fix: { accuracy: number | null; timestamp: number }) => void;
   onDiagnostic?: (snapshot: GpsDiagnosticSnapshot) => void;
 }): Promise<GpsTrackingHandle> {
   let stopped = false;
   let nativeWatcherId: string | null = null;
+  let nativeGeoWatchId: string | null = null;
   let webWatchId: number | null = null;
   let wakeLockSentinel: any = null;
   let lastCoordKey: string | null = null;
+  let lastEmittedAcc: number | null = null;
+  let lastPointEmitMs = 0;
+  let hasDeliveredHighAccuracyFix = false;
   let retryTimerId: number | null = null;
   let hasReceivedFirstFix = false;
   let consecutiveErrors = 0;
@@ -435,7 +470,8 @@ export async function startRealtimeGpsTracking(callbacks: {
     isSecureContext: secureCtx,
     isIframe: inIframe,
     consecutiveErrors: 0,
-    signalState: "initializing"
+    signalState: "initializing",
+    precision: "unknown"
   };
   const emitDiag = () => callbacks.onDiagnostic?.({ ...diag });
 
@@ -458,7 +494,6 @@ export async function startRealtimeGpsTracking(callbacks: {
     }
 
     // Reject stale cached fixes older than GPS_STALE_FIX_MAX_AGE_MS (30s).
-    // Allow the initial fix through with a generous window to tolerate Android clock skew / warm-up delivery.
     const maxAgeMs = hasReceivedFirstFix ? GPS_STALE_FIX_MAX_AGE_MS : Math.max(GPS_STALE_FIX_MAX_AGE_MS, 60000);
     if (now - raw.timestamp > maxAgeMs) {
       diag.droppedStaleCount += 1;
@@ -468,21 +503,37 @@ export async function startRealtimeGpsTracking(callbacks: {
 
     // Normalize future-skewed timestamps from device clocks to local now
     const safeTimestamp = raw.timestamp > now + 5000 ? now : raw.timestamp;
-
-    // Ignore exact duplicate consecutive coordinates, while keeping signal alive
+    const acc = typeof raw.accuracy === "number" ? raw.accuracy : 99;
     const coordKey = `${raw.lat.toFixed(7)},${raw.lng.toFixed(7)}`;
+    const accuracyImprovedSignificantly =
+      lastEmittedAcc === null ||
+      (acc <= GPS_LOCK_ACCURACY_M && lastEmittedAcc > GPS_LOCK_ACCURACY_M) ||
+      lastEmittedAcc - acc >= 10;
+
+    // Ignore exact duplicate stationary coordinates once high-accuracy lock is established,
+    // while keeping heartbeat alive AND allowing lock acquisition / accuracy upgrades through.
     if (coordKey === lastCoordKey) {
-      diag.droppedDuplicateCount += 1;
-      diag.lastFixTimeMs = now;
-      consecutiveErrors = 0;
-      diag.consecutiveErrors = 0;
-      if (typeof raw.accuracy === "number") diag.accuracyM = raw.accuracy;
-      emitDiag();
-      return;
+      const shouldPulseDuringAcquisition = !hasDeliveredHighAccuracyFix && now - lastPointEmitMs >= 1500;
+      if (!accuracyImprovedSignificantly && !shouldPulseDuringAcquisition) {
+        diag.droppedDuplicateCount += 1;
+        diag.lastFixTimeMs = now;
+        consecutiveErrors = 0;
+        diag.consecutiveErrors = 0;
+        if (typeof raw.accuracy === "number") diag.accuracyM = raw.accuracy;
+        emitDiag();
+        callbacks.onHeartbeat?.({ accuracy: raw.accuracy ?? null, timestamp: safeTimestamp });
+        return;
+      }
     }
+
     lastCoordKey = coordKey;
+    lastEmittedAcc = acc;
+    lastPointEmitMs = now;
     hasReceivedFirstFix = true;
     consecutiveErrors = 0;
+    if (acc <= GPS_LOCK_ACCURACY_M) {
+      hasDeliveredHighAccuracyFix = true;
+    }
 
     diag.lastFixTimeMs = now;
     diag.lat = raw.lat;
@@ -491,8 +542,8 @@ export async function startRealtimeGpsTracking(callbacks: {
     diag.lastErrorCode = null;
     diag.lastErrorMessage = null;
     diag.consecutiveErrors = 0;
+    diag.precision = acc > 200 ? "coarse" : "precise";
 
-    const acc = typeof raw.accuracy === "number" ? raw.accuracy : 99;
     const nextSignal: GpsSignalStatus =
       acc <= GPS_LOCK_ACCURACY_M
         ? raw.isNativeBackground
@@ -504,7 +555,11 @@ export async function startRealtimeGpsTracking(callbacks: {
 
     callbacks.onStatus(
       nextSignal,
-      nextSignal === "weak" ? `Weak GPS accuracy (±${Math.round(acc)}m)` : `GPS connected (±${Math.round(acc)}m)`
+      acc > 200
+        ? `Approximate location only (±${Math.round(acc)}m) — enable Precise Location`
+        : nextSignal === "weak"
+          ? `Weak GPS accuracy (±${Math.round(acc)}m)`
+          : `GPS connected (±${Math.round(acc)}m)`
     );
     callbacks.onPoint({
       lat: raw.lat,
@@ -579,10 +634,9 @@ export async function startRealtimeGpsTracking(callbacks: {
           emitDiag();
           callbacks.onStatus(
             "denied",
-            "Location permission blocked. Enable location in browser settings or log indoor workout."
+            "Location permission blocked. Enable Precise Location in browser settings or log indoor workout."
           );
         } else if (err.code === err.POSITION_UNAVAILABLE) {
-          // Don't permanently fail on a single transient POSITION_UNAVAILABLE spike during active session
           const status: GpsSignalStatus = hasReceivedFirstFix && consecutiveErrors < 3 ? "disconnected" : "unavailable";
           diag.signalState = status;
           emitDiag();
@@ -593,7 +647,6 @@ export async function startRealtimeGpsTracking(callbacks: {
               : "Device location (GPS) is turned off or unavailable."
           );
         } else {
-          // Temporary timeout: keep watchPosition alive during warm-up; only re-arm after 3+ consecutive timeouts
           diag.signalState = "timeout";
           emitDiag();
           callbacks.onStatus(
@@ -614,13 +667,35 @@ export async function startRealtimeGpsTracking(callbacks: {
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 2000,
+        maximumAge: 0,
         timeout: 25000
       }
     );
   };
 
   if (isCapacitorNative()) {
+    // Also run Capacitor high-accuracy foreground watch so stationary devices waiting for lock get immediate ACCESS_FINE_LOCATION updates
+    try {
+      nativeGeoWatchId = await Geolocation.watchPosition(
+        { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 },
+        (pos, err) => {
+          if (stopped || err || !pos?.coords) return;
+          processIncomingFix({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            alt: pos.coords.altitude ?? null,
+            accuracy: pos.coords.accuracy ?? null,
+            speed: pos.coords.speed ?? null,
+            heading: pos.coords.heading ?? null,
+            timestamp: pos.timestamp || Date.now(),
+            isNativeBackground: false
+          });
+        }
+      );
+    } catch {
+      // Fallback safely to BackgroundGeolocation below
+    }
+
     try {
       nativeWatcherId = await BackgroundGeolocation.addWatcher(
         {
@@ -628,7 +703,7 @@ export async function startRealtimeGpsTracking(callbacks: {
           backgroundMessage: "Tracking your cardio route & pace in the background.",
           requestPermissions: true,
           stale: false,
-          distanceFilter: 3
+          distanceFilter: 0
         },
         (location, error) => {
           if (stopped) return;
@@ -639,7 +714,7 @@ export async function startRealtimeGpsTracking(callbacks: {
             if (error.code === "NOT_AUTHORIZED") {
               callbacks.onStatus(
                 "denied",
-                "Background location denied. Open device settings to allow Always Location."
+                "Background location denied. Open device settings to allow Always / Precise Location."
               );
             } else {
               callbacks.onStatus("weak", error.message || "Reacquiring GPS fix...");
@@ -660,10 +735,12 @@ export async function startRealtimeGpsTracking(callbacks: {
         }
       );
     } catch (err: any) {
-      diag.lastErrorCode = "NATIVE_INIT_FAIL";
-      diag.lastErrorMessage = err?.message || "Native background GPS failed.";
-      emitDiag();
-      callbacks.onStatus("unavailable", err?.message || "Native background GPS failed.");
+      if (!nativeGeoWatchId) {
+        diag.lastErrorCode = "NATIVE_INIT_FAIL";
+        diag.lastErrorMessage = err?.message || "Native background GPS failed.";
+        emitDiag();
+        callbacks.onStatus("unavailable", err?.message || "Native background GPS failed.");
+      }
     }
   } else if (typeof navigator !== "undefined" && "geolocation" in navigator) {
     attachWebWatch();
@@ -695,6 +772,12 @@ export async function startRealtimeGpsTracking(callbacks: {
           await BackgroundGeolocation.removeWatcher({ id: nativeWatcherId });
         } catch {}
         nativeWatcherId = null;
+      }
+      if (nativeGeoWatchId) {
+        try {
+          await Geolocation.clearWatch({ id: nativeGeoWatchId });
+        } catch {}
+        nativeGeoWatchId = null;
       }
       if (webWatchId !== null && typeof navigator !== "undefined" && "geolocation" in navigator) {
         navigator.geolocation.clearWatch(webWatchId);

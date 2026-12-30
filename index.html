@@ -36,6 +36,14 @@
           if (!msg) return false;
           if (isThirdPartyWidgetNoise(msg)) return true;
           var lower = extractText(msg).toLowerCase();
+          if (
+            lower.includes("google maps") ||
+            lower.includes("maps.googleapis.com") ||
+            lower.includes("maperror") ||
+            lower.includes("overquota")
+          ) {
+            return false;
+          }
           var matched = (
             lower.includes("resource_exhausted") ||
             lower.includes("resource-exhausted") ||

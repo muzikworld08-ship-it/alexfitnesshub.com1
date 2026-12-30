@@ -56,13 +56,10 @@ export function invalidateProgramCatalogCache(): void {
 function pickPreferredMediaUrl(
   candidate: unknown,
   fallback: string,
-  allowEphemeralRaw: boolean
+  _allowEphemeralRaw: boolean = true
 ): string {
   const clean = typeof candidate === "string" ? candidate.trim() : "";
   if (!clean) return fallback;
-  if (!allowEphemeralRaw && isEphemeralServerAssetUrl(clean)) {
-    return fallback;
-  }
   return clean;
 }
 
@@ -139,13 +136,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
       }
 
       let cancelled = false;
-      const allowedAudiences = getAllowedAudiencesForGender(userGender);
-      const programsQuery = isAdminUser
-        ? query(collection(db, "programs"), limit(60))
-        : query(collection(db, "programs"), where("audience", "in", allowedAudiences), limit(60));
-      const challengesQuery = isAdminUser
-        ? query(collection(db, "challenges"), limit(60))
-        : query(collection(db, "challenges"), where("audience", "in", allowedAudiences), limit(60));
+      const programsQuery = query(collection(db, "programs"), limit(80));
+      const challengesQuery = query(collection(db, "challenges"), limit(80));
 
       Promise.all([
         getDocs(programsQuery),
@@ -262,8 +254,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
         });
         const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
         const fallbackHero = getProgramFallbackArtwork(existing, "hero");
-        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, existing.thumbnailUrl || fallbackThumb, includeUnpublished);
-        const nextHero = pickPreferredMediaUrl(data.heroImageUrl, existing.heroImageUrl || fallbackHero, includeUnpublished);
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl || data.imageUrl, existing.thumbnailUrl || fallbackThumb, true);
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.imageUrl || data.thumbnailUrl, existing.heroImageUrl || fallbackHero, true);
         mergedMap.set(normalizedKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -399,14 +391,14 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
         const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
         const fallbackHero = getProgramFallbackArtwork(existing, "hero");
         const nextThumb = pickPreferredMediaUrl(
-          data.thumbnailUrl,
+          data.thumbnailUrl || data.imageUrl,
           existing.thumbnailUrl || fallbackThumb,
-          includeUnpublished
+          true
         );
         const nextHero = pickPreferredMediaUrl(
-          data.heroImageUrl,
+          data.heroImageUrl || data.imageUrl || data.thumbnailUrl,
           existing.heroImageUrl || fallbackHero,
-          includeUnpublished
+          true
         );
         mergedMap.set(targetKey, {
           ...existing,

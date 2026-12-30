@@ -62,6 +62,7 @@ import {
   GpsTrackingHandle,
   isEmbeddedIframe,
   LocationPermissionState,
+  LocationPrecision,
   openNativeLocationSettings,
   requestLocationPermission,
   saveActiveCardioDraft,
@@ -152,8 +153,10 @@ export default function LiveCardioTrackerModal({
   );
   const [lockWaitSeconds, setLockWaitSeconds] = useState<number>(0);
   const [bestLockAccuracyM, setBestLockAccuracyM] = useState<number | null>(null);
+  const [previewCenter, setPreviewCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [permCheckTrigger, setPermCheckTrigger] = useState<number>(0);
   const [permStateLabel, setPermStateLabel] = useState<LocationPermissionState>("prompt");
+  const [permPrecision, setPermPrecision] = useState<LocationPrecision>("unknown");
   const [reconnectedUntilMs, setReconnectedUntilMs] = useState<number>(0);
   const [diagOpen, setDiagOpen] = useState<boolean>(false);
   const [diagSnapshot, setDiagSnapshot] = useState<GpsDiagnosticSnapshot>({
@@ -181,6 +184,7 @@ export default function LiveCardioTrackerModal({
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [darkTileStyle, setDarkTileStyle] = useState<boolean>(true);
   const [headingUp, setHeadingUp] = useState<boolean>(false);
+  const [mapZoom, setMapZoom] = useState<number>(16);
   const [recenterSignal, setRecenterSignal] = useState<number>(0);
 
   const [keepRecordingOpen, setKeepRecordingOpen] = useState<boolean>(false);
@@ -390,6 +394,7 @@ export default function LiveCardioTrackerModal({
         const permStatus = await checkLocationPermissionStatus();
         if (!active) return;
         setPermStateLabel(permStatus.state);
+        if (permStatus.precision) setPermPrecision(permStatus.precision);
         if (permStatus.state === "denied") {
           setGpsStatus("denied");
           setGpsDetail(permStatus.message || "Location permission blocked.");
@@ -406,6 +411,9 @@ export default function LiveCardioTrackerModal({
           setGatePhase("need_prompt");
           return;
         }
+        if (permStatus.isCoarseOnly && permStatus.message) {
+          setGpsDetail(permStatus.message);
+        }
       }
 
       setGatePhase(initialDraft ? "recording" : "acquiring_lock");
@@ -416,6 +424,18 @@ export default function LiveCardioTrackerModal({
         onDiagnostic: (snap) => {
           if (!active) return;
           setDiagSnapshot(snap);
+        },
+        onHeartbeat: (fix) => {
+          if (!active) return;
+          lastValidFixMsRef.current = Date.now();
+          if (typeof fix.accuracy === "number") {
+            const roundedAcc = Math.round(fix.accuracy);
+            setBestLockAccuracyM((prev) => (prev === null ? roundedAcc : Math.min(prev, roundedAcc)));
+            if (gatePhaseRef.current === "acquiring_lock" && lockWaitSecondsRef.current >= 15) {
+              setGpsStatus(roundedAcc <= GPS_LOCK_ACCURACY_M ? "locked" : "weak");
+              startRecordingFromLock();
+            }
+          }
         },
         onStatus: (status, detail) => {
           if (!active) return;
@@ -449,7 +469,14 @@ export default function LiveCardioTrackerModal({
           }
 
           const acc = typeof incoming.accuracy === "number" ? incoming.accuracy : 99;
+          if (acc <= 200) {
+            setPermPrecision("precise");
+          } else {
+            setPermPrecision((prev) => (prev === "precise" ? prev : "coarse"));
+          }
+
           if (gatePhaseRef.current === "acquiring_lock") {
+            setPreviewCenter({ lat: incoming.lat, lng: incoming.lng });
             setBestLockAccuracyM((prev) =>
               prev === null ? Math.round(acc) : Math.min(prev, Math.round(acc))
             );
@@ -563,7 +590,8 @@ export default function LiveCardioTrackerModal({
     };
   }, [actType, config.usesGps, initialDraft, permCheckTrigger, startRecordingFromLock]);
 
-  // Continuous local draft persistence once recording has started
+  // Continuous local draft persistence once recording has started (survives refresh, tab hide, and app restart)
+  const latestDraftRef = useRef<CardioActivityDraft | null>(null);
   useEffect(() => {
     if (gatePhase !== "recording") return;
     const resolvedContext = workoutContext || initialDraft?.workoutContext;
@@ -584,15 +612,26 @@ export default function LiveCardioTrackerModal({
       heartRateSamples: hrSamples,
       ...(resolvedContext ? { workoutContext: resolvedContext } : {})
     };
+    latestDraftRef.current = draft;
     saveActiveCardioDraft(uid, draft);
+    const flushDraftNow = () => {
+      if (!latestDraftRef.current) return;
+      saveActiveCardioDraft(uid, {
+        ...latestDraftRef.current,
+        accumulatedMovingMs: movingMsRef.current,
+        lastTickMs: Date.now()
+      });
+    };
     const onVisChange = () => {
-      if (document.hidden) {
-        saveActiveCardioDraft(uid, { ...draft, lastTickMs: Date.now() });
-      }
+      if (document.hidden) flushDraftNow();
     };
     document.addEventListener("visibilitychange", onVisChange);
+    window.addEventListener("pagehide", flushDraftNow);
+    window.addEventListener("beforeunload", flushDraftNow);
     return () => {
       document.removeEventListener("visibilitychange", onVisChange);
+      window.removeEventListener("pagehide", flushDraftNow);
+      window.removeEventListener("beforeunload", flushDraftNow);
     };
   }, [
     gatePhase,
@@ -624,6 +663,7 @@ export default function LiveCardioTrackerModal({
     // Check permission state first so we never repeatedly re-prompt a permanently denied browser
     const current = await checkLocationPermissionStatus();
     setPermStateLabel(current.state);
+    if (current.precision) setPermPrecision(current.precision);
     if (current.state === "granted") {
       setPermCheckTrigger((n) => n + 1);
       return;
@@ -639,6 +679,7 @@ export default function LiveCardioTrackerModal({
 
     const res = await requestLocationPermission();
     setPermStateLabel(res.state);
+    if (res.precision) setPermPrecision(res.precision);
     if (res.granted) {
       setPermCheckTrigger((n) => n + 1);
     } else if (res.timedOut) {
@@ -850,6 +891,7 @@ export default function LiveCardioTrackerModal({
         <div className="absolute inset-0">
           <CardioRouteMap
             points={points}
+            previewCenter={previewCenter}
             liveTracking={gatePhase === "recording" && !isPaused && !autoPaused}
             accuracyM={
               points.length > 0 && typeof points[points.length - 1]?.accuracy === "number"
@@ -862,14 +904,16 @@ export default function LiveCardioTrackerModal({
             onToggleDarkTileStyle={() => setDarkTileStyle((v) => !v)}
             headingUp={headingUp}
             onToggleHeadingUp={() => setHeadingUp((h) => !h)}
+            onZoomChange={setMapZoom}
             recenterSignal={recenterSignal}
             showControls={false}
-            showAttribution={true}
+            showAttribution={false}
+            hideTopLeftOverlay={true}
             className="rounded-none border-0"
           />
           {gatePhase === "recording" && !isCapacitorNative() && (
-            <div className="fixed top-[calc(env(safe-area-inset-top,0px)+60px)] inset-x-4 z-[124] flex justify-center pointer-events-none">
-              <div className="px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/40 backdrop-blur-md text-[11px] font-semibold text-amber-200 shadow-lg">
+            <div className="fixed top-[calc(env(safe-area-inset-top,0px)+60px)] inset-x-14 sm:inset-x-4 z-[124] flex justify-center pointer-events-none">
+              <div className="px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/40 backdrop-blur-md text-[11px] font-semibold text-amber-200 shadow-lg text-center">
                 Keep the screen on while recording
               </div>
             </div>
@@ -956,15 +1000,18 @@ export default function LiveCardioTrackerModal({
             <button
               type="button"
               onClick={() => setHeadingUp((h) => !h)}
-              aria-label="Toggle map orientation"
-              title={headingUp ? "Heading-Up Active" : "North-Up Active"}
-              className={`w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer ${
+              aria-label={headingUp ? "Switch to North-Up map orientation" : "Switch to Heading-Up map orientation"}
+              title={headingUp ? "Heading-Up Active (tap for North-Up)" : "North-Up Active (tap for Heading-Up)"}
+              className={`w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
                 headingUp
                   ? "bg-[#E10600] text-white border-[#E10600]"
                   : "bg-black/85 hover:bg-black text-white border-[var(--border)] dark:border-white/15"
               }`}
             >
-              <Compass className="w-4 h-4" />
+              <Compass
+                className="w-4 h-4 transition-transform duration-200"
+                style={headingUp ? { transform: "rotate(-45deg)" } : undefined}
+              />
             </button>
           )}
         </div>
@@ -972,7 +1019,7 @@ export default function LiveCardioTrackerModal({
 
       {/* Right Floating Map Controls: Layers + Recenter */}
       {config.usesGps && (
-        <div className="fixed right-3 top-20 z-20 flex flex-col gap-2">
+        <div className="fixed right-3 top-[calc(env(safe-area-inset-top,0px)+64px)] z-20 flex flex-col gap-2">
           <button
             type="button"
             onClick={() => setDarkTileStyle((v) => !v)}
@@ -994,14 +1041,17 @@ export default function LiveCardioTrackerModal({
         </div>
       )}
 
-      {/* Map Attribution Above Bottom Panel */}
+      {/* Non-overlapping Compass Orientation & Zoom Pill Above Bottom Panel */}
       {config.usesGps && (
         <div
-          className={`fixed left-3 z-20 px-2 py-0.5 rounded-md bg-black/75 border border-[var(--border)] dark:border-white/10 text-[9px] text-neutral-300 pointer-events-none transition-all ${
+          className={`fixed left-3 z-20 px-2.5 py-1 rounded-lg bg-black/80 border border-white/15 text-[10px] font-mono font-bold uppercase text-neutral-100 pointer-events-none flex items-center gap-1.5 backdrop-blur-md shadow-md transition-all ${
             statsExpanded ? "bottom-[318px]" : "bottom-[228px]"
           }`}
         >
-          © OpenStreetMap contributors
+          <span className="text-[#E10600] font-black">{headingUp ? "HDG" : "N↑"}</span>
+          <span>
+            {headingUp ? "Heading-up" : "North-up"} · Z{mapZoom}
+          </span>
         </div>
       )}
 
@@ -1388,36 +1438,69 @@ export default function LiveCardioTrackerModal({
       )}
 
       {gatePhase === "acquiring_lock" && (
-        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+64px)] inset-x-4 z-[125] flex justify-center pointer-events-none">
+        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+112px)] inset-x-14 sm:inset-x-4 z-[125] flex justify-center pointer-events-none">
           <div className="w-full max-w-sm rounded-2xl bg-[#111116]/95 border border-[var(--border)] dark:border-white/15 p-4 backdrop-blur-xl shadow-2xl space-y-2.5 pointer-events-auto">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-                {bestLockAccuracyM !== null &&
-                bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
-                lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC
-                  ? "GPS SIGNAL WEAK"
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0" />
+                {permPrecision === "coarse" ||
+                (bestLockAccuracyM !== null && bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M)
+                  ? "APPROXIMATE LOCATION"
                   : "ACQUIRING GPS"}
               </span>
-              <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-400 shrink-0">
                 {bestLockAccuracyM !== null ? `±${bestLockAccuracyM}m · ${lockWaitSeconds}s` : `${lockWaitSeconds}s`}
               </span>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300">
-              {bestLockAccuracyM !== null &&
-              bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
-              lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC
-                ? `Approximate location detected (±${bestLockAccuracyM}m). Enable Precise Location in Settings or step under open sky.`
+            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 leading-relaxed">
+              {permPrecision === "coarse" ||
+              (bestLockAccuracyM !== null && bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M)
+                ? `Only approximate location is active${bestLockAccuracyM !== null ? ` (±${bestLockAccuracyM}m)` : ""}. Precise GPS is needed to trace your route cleanly.`
                 : `Waiting for satellite accuracy ≤ ${GPS_LOCK_ACCURACY_M}m before starting your timer at 00:00.`}
             </p>
-            {lockWaitSeconds >= GPS_LOCK_TIMEOUT_SEC && (
+            {(permPrecision === "coarse" ||
+              (bestLockAccuracyM !== null &&
+                bestLockAccuracyM > GPS_APPROX_WARN_ACCURACY_M &&
+                lockWaitSeconds >= GPS_APPROX_WARN_DELAY_SEC)) && (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-[10px] text-amber-100 space-y-1 leading-relaxed">
+                <div className="font-bold uppercase tracking-wider text-amber-300">
+                  How to turn on Precise Location
+                </div>
+                {isCapacitorNative() ? (
+                  <div>
+                    Open Device Settings → Apps → ALEXFITNESSHUB → Permissions → Location → toggle{" "}
+                    <strong>Use precise location</strong> ON, then tap Retry.
+                  </div>
+                ) : isIOSDevice() ? (
+                  <div>
+                    iPhone Settings → Privacy &amp; Security → Location Services → Safari Websites →
+                    turn <strong>Precise Location</strong> ON, then reload or tap Retry.
+                  </div>
+                ) : (
+                  <div>
+                    Tap the <strong>🔒 / 🎛️</strong> icon in the address bar → Permissions → Location →
+                    turn <strong>Use precise location</strong> ON, then tap Retry.
+                  </div>
+                )}
+              </div>
+            )}
+            {(lockWaitSeconds >= GPS_LOCK_TIMEOUT_SEC || permPrecision === "coarse") && (
               <div className="flex flex-col gap-2 pt-1">
+                {isCapacitorNative() && permPrecision === "coarse" && (
+                  <button
+                    type="button"
+                    onClick={() => void openNativeLocationSettings()}
+                    className="w-full min-h-[38px] rounded-full bg-amber-400 text-black text-xs font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Open App Settings (Enable Precise)
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPermCheckTrigger((n) => n + 1)}
                   className="w-full min-h-[40px] rounded-full bg-white text-black text-xs font-black uppercase tracking-wider cursor-pointer"
                 >
-                  Retry
+                  Retry Precise GPS
                 </button>
                 {bestLockAccuracyM !== null && bestLockAccuracyM <= GPS_START_ANYWAY_MAX_ACCURACY_M && (
                   <button

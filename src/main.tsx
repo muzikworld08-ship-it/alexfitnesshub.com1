@@ -11,17 +11,53 @@ if (isCapacitorNative()) {
   void import('./platform/nativeBridge').then((m) => m.initializeNativeBridge());
 }
 
-// Google Maps Platform Demo Key runtime quota & auth failure listener
+// Google Maps Platform runtime error & quota listener (surfaces real Maps error causes in UI)
 if (typeof window !== 'undefined') {
+  const emitMapError = (code: string, message: string, isQuota = false) => {
+    (window as any).__AFH_LAST_GMP_ERROR__ = { code, message, isQuota };
+    window.dispatchEvent(new CustomEvent('gmp-map-error', { detail: { code, message, isQuota } }));
+    if (isQuota) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+  };
+
   (window as any).gm_authFailure = () => {
+    const existing = (window as any).__AFH_LAST_GMP_ERROR__;
+    if (existing && !existing.isQuota) {
+      // Preserve more specific console diagnostic if Google already logged RefererNotAllowedMapError / BillingNotEnabledMapError
+      emitMapError(existing.code, existing.message, false);
+      return;
+    }
+    const host = typeof window !== 'undefined' ? window.location.origin : 'this domain';
+    emitMapError(
+      'gm_authFailure',
+      `Google Maps rejected this API key for ${host}. Check key HTTP referrer restrictions, billing, and Maps JavaScript API activation.`,
+      false
+    );
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   };
+
   const origConsoleError = console.error;
   console.error = (...args: unknown[]) => {
     origConsoleError.apply(console, args);
     const msg = args.map((a) => String(a)).join(' ');
-    if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
-      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    if (msg.includes('RefererNotAllowedMapError')) {
+      const host = typeof window !== 'undefined' ? window.location.origin : 'this domain';
+      emitMapError('RefererNotAllowedMapError', `Maps key referrer restriction blocked ${host}/* (RefererNotAllowedMapError). Add ${host}/* to Google Cloud API key allowed referrers.`);
+    } else if (msg.includes('BillingNotEnabledMapError')) {
+      emitMapError('BillingNotEnabledMapError', 'Google Maps billing is not enabled on the Google Cloud project (BillingNotEnabledMapError).');
+    } else if (msg.includes('ApiNotActivatedMapError')) {
+      emitMapError('ApiNotActivatedMapError', 'Maps JavaScript API is not enabled on this Google Cloud project (ApiNotActivatedMapError).');
+    } else if (msg.includes('InvalidKeyMapError')) {
+      emitMapError('InvalidKeyMapError', 'Invalid Google Maps API key (InvalidKeyMapError). Check VITE_GOOGLE_MAPS_API_KEY.');
+    } else if (msg.includes('ApiProjectMapError')) {
+      emitMapError('ApiProjectMapError', 'Google Maps project configuration error (ApiProjectMapError).');
+    } else if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
+      emitMapError('OverQuotaMapError', 'Google Maps API quota exceeded (OverQuotaMapError).', true);
+    } else if (msg.includes('Google Maps JavaScript API error:')) {
+      const codeMatch = msg.match(/Google Maps JavaScript API error:\s*([A-Za-z0-9_]+)/);
+      const code = codeMatch?.[1] || 'MapsApiError';
+      emitMapError(code, `Google Maps error (${code}). Check API key restrictions and billing.`);
     }
   };
 }

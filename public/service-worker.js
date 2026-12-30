@@ -215,7 +215,9 @@ function shouldBypassCache(request, url) {
     host.includes("cloudfunctions.net") ||
     host.includes("paystack.co") ||
     host.includes("paystack.com") ||
-    host.includes("tawk.to")
+    host.includes("tawk.to") ||
+    host.includes("maps.googleapis.com") ||
+    host.includes("maps.gstatic.com")
   ) {
     return true;
   }

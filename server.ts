@@ -299,6 +299,15 @@ app.use("/api", apiLimiter);
 const SERVER_STARTED_AT = new Date().toISOString();
 let bootHydrationSource: "cloud" | "disk" = "disk";
 
+// Non-secret public client runtime config fallback (e.g. when external Render/Docker deploys inject env vars at runtime)
+app.get("/api/public-config", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  const googleMapsApiKey = String(
+    process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || ""
+  ).trim();
+  res.status(200).json({ googleMapsApiKey });
+});
+
 // Health & Deployment Version check endpoints for deployment platforms (Render, Cloud Run, etc.)
 app.get(["/health", "/api/health", "/api/version"], async (req, res) => {
   let buildId = "unknown";
