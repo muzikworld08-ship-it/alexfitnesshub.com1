@@ -677,8 +677,8 @@ export default function OnboardingFlow({
                     <p className="text-sm font-bold text-[var(--fg)]">
                       Could not finish saving
                     </p>
-                    <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
-                      {saveError}
+                    <p className="text-xs text-[var(--fg-muted)] leading-relaxed break-words">
+                      {" "}{saveError}
                     </p>
                     {user?.uid && (
                       <button

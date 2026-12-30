@@ -1,6 +1,7 @@
 import React from "react";
 import type { LucideIcon } from "lucide-react";
 import { triggerHaptic } from "../platform/nativeBridge";
+import { prefetchRoute } from "../utils/routePrefetch";
 
 export interface UnifiedNavItem {
   id: string;
@@ -64,6 +65,9 @@ export default function UnifiedBottomNav({
             <button
               key={item.id}
               type="button"
+              onPointerDown={() => prefetchRoute(item.route || item.id)}
+              onTouchStart={() => prefetchRoute(item.route || item.id)}
+              onMouseEnter={() => prefetchRoute(item.route || item.id)}
               onClick={() => {
                 void triggerHaptic("light");
                 onNavigate(item);

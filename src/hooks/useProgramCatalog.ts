@@ -28,14 +28,68 @@ function parseEnvironment(raw: unknown): ProgramEnvironment | undefined {
 }
 
 const CATALOG_CACHE_TTL_MS = 3 * 60 * 1000;
+const CATALOG_STORAGE_KEY = "afh_catalog_snapshot_v1";
+const CATALOG_STORAGE_MAX_AGE_MS = 10 * 60 * 1000;
+
 let cachedProgramsDocs: Record<string, any> | null = null;
 let cachedChallengesDocs: Record<string, any> | null = null;
 let catalogCacheFetchedAt = 0;
 let catalogCacheScopeKey = "";
 const catalogCacheInvalidationListeners = new Set<() => void>();
 
+function readCatalogStorageSnapshot(): {
+  programs: Record<string, any>;
+  challenges: Record<string, any>;
+  fetchedAt: number;
+} | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CATALOG_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const fetchedAt = Number(parsed.fetchedAt || 0);
+    if (!fetchedAt || Date.now() - fetchedAt > CATALOG_STORAGE_MAX_AGE_MS) return null;
+    return {
+      programs: parsed.programs && typeof parsed.programs === "object" ? parsed.programs : {},
+      challenges: parsed.challenges && typeof parsed.challenges === "object" ? parsed.challenges : {},
+      fetchedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCatalogStorageSnapshot(
+  programs: Record<string, any>,
+  challenges: Record<string, any>
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      CATALOG_STORAGE_KEY,
+      JSON.stringify({ programs, challenges, fetchedAt: Date.now() })
+    );
+  } catch {}
+}
+
+function clearCatalogStorageSnapshot(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(CATALOG_STORAGE_KEY);
+  } catch {}
+}
+
+// Hydrate in-memory cache from localStorage immediately on module load
+const initialSnapshot = readCatalogStorageSnapshot();
+if (initialSnapshot) {
+  cachedProgramsDocs = initialSnapshot.programs;
+  cachedChallengesDocs = initialSnapshot.challenges;
+  catalogCacheFetchedAt = initialSnapshot.fetchedAt;
+}
+
 /**
- * Clears the in-memory program catalog cache and triggers every mounted
+ * Clears the in-memory & localStorage program catalog cache and triggers every mounted
  * `useProgramCatalog` hook (public Training Hub, Workouts tab, Home, etc.)
  * to fetch fresh cover images, published flags, and program metadata immediately.
  */
@@ -44,6 +98,7 @@ export function invalidateProgramCatalogCache(): void {
   cachedChallengesDocs = null;
   catalogCacheFetchedAt = 0;
   catalogCacheScopeKey = "";
+  clearCatalogStorageSnapshot();
   catalogCacheInvalidationListeners.forEach((listener) => {
     try {
       listener();
@@ -102,6 +157,7 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
     cachedChallengesDocs = null;
     catalogCacheFetchedAt = 0;
     catalogCacheScopeKey = "";
+    clearCatalogStorageSnapshot();
     setError(null);
     setLoading(Boolean(db));
     setReloadNonce((n) => n + 1);
@@ -144,7 +200,10 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
 
       Promise.all([
         getDocs(programsQuery),
-        getDocs(challengesQuery).catch(() => null),
+        getDocs(challengesQuery).catch((err) => {
+          console.warn("[useProgramCatalog] challenges fetch warning:", err?.message || err);
+          return null;
+        }),
       ])
         .then(([progSnap, chalSnap]) => {
           if (cancelled) return;
@@ -159,11 +218,12 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
             });
           }
           cachedProgramsDocs = nextPrograms;
-          cachedChallengesDocs = nextChallenges;
+          cachedChallengesDocs = chalSnap ? nextChallenges : (cachedChallengesDocs || {});
           catalogCacheFetchedAt = Date.now();
           catalogCacheScopeKey = scopeKey;
+          writeCatalogStorageSnapshot(nextPrograms, cachedChallengesDocs);
           setProgramsDocs(nextPrograms);
-          setChallengesDocs(nextChallenges);
+          setChallengesDocs(cachedChallengesDocs);
           setError(null);
           setLoading(false);
         })

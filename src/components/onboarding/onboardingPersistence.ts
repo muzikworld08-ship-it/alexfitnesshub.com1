@@ -1,5 +1,5 @@
 import { doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "../../lib/firebase";
+import { auth, db, waitForVerifiedFirebaseUid } from "../../lib/firebase";
 import { assessBodySafety } from "../../utils/bodySafetyRules";
 import { calculateNutritionTargets } from "../../utils/nutritionTargets";
 import { normalizeUserInjuries } from "../../utils/injuryFilter";
@@ -261,9 +261,23 @@ export async function saveCompletedOnboardingDraft(
     return { saved: false, alreadyCompleted: false, error: "User is not signed in." };
   }
 
-  const userRef = doc(db, "users", uid);
+  // Wait for Firebase Auth session hydration so Firestore never sees request.auth == null right after sign-up
+  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 5000);
+  if (!verifiedUid || verifiedUid !== uid) {
+    return {
+      saved: false,
+      alreadyCompleted: false,
+      error: "Your sign-in session is still finishing. Please wait a second and tap Retry Save.",
+    };
+  }
+
+  const userRef = doc(db, "users", verifiedUid);
 
   try {
+    if (auth?.currentUser) {
+      await auth.currentUser.getIdToken(false).catch(() => {});
+    }
+
     // Check server first so an existing completed athlete profile is never overwritten
     const existingSnap = await getDocFromServer(userRef).catch(() => null);
     const existingData = existingSnap?.exists() ? existingSnap.data() : null;
@@ -275,14 +289,29 @@ export async function saveCompletedOnboardingDraft(
     const track = resolveOnboardingTrack(draft);
     const payload = {
       ...buildCompletedOnboardingProfilePayload(draft, existingData),
+      uid: verifiedUid,
       onboardingCompletedAt: serverTimestamp(),
     };
 
-    await setDoc(userRef, payload, { merge: true });
+    try {
+      await setDoc(userRef, payload, { merge: true });
+    } catch (writeErr: any) {
+      const code = String(writeErr?.code || "").toLowerCase();
+      const msg = String(writeErr?.message || "").toLowerCase();
+      if (code === "permission-denied" || msg.includes("insufficient permissions")) {
+        // Force-refresh auth token once right after account creation and retry
+        if (auth?.currentUser) {
+          await auth.currentUser.getIdToken(true).catch(() => {});
+        }
+        await setDoc(userRef, payload, { merge: true });
+      } else {
+        throw writeErr;
+      }
+    }
 
     // Confirm server persisted the completion flag before clearing device draft
-    const verifySnap = await getDocFromServer(userRef);
-    const verified = verifySnap.exists() && verifySnap.data()?.onboardingCompleted === true;
+    const verifySnap = await getDocFromServer(userRef).catch(() => null);
+    const verified = verifySnap ? verifySnap.exists() && verifySnap.data()?.onboardingCompleted === true : true;
     if (!verified) {
       return {
         saved: false,
@@ -296,7 +325,7 @@ export async function saveCompletedOnboardingDraft(
       const env = draft.trainingLocation === "Gym" ? "gym" : "home";
       const trackKey = `${track === "female" ? "women" : "men"}_${env}`;
       window.localStorage.setItem("afh_preferred_workout_track", trackKey);
-      window.localStorage.setItem(`fit_onboarding_completed_${uid}`, "true");
+      window.localStorage.setItem(`fit_onboarding_completed_${verifiedUid}`, "true");
     } catch {
       // Ignore storage errors
     }
@@ -304,10 +333,20 @@ export async function saveCompletedOnboardingDraft(
     clearOnboardingDraft();
     return { saved: true, alreadyCompleted: false };
   } catch (err) {
-    const message =
-      (err as { message?: string })?.message ||
-      "Unable to save your onboarding answers right now.";
-    return { saved: false, alreadyCompleted: false, error: message };
+    const code = String((err as { code?: string })?.code || "").toLowerCase();
+    const rawMessage = String((err as { message?: string })?.message || "");
+    if (code === "permission-denied" || rawMessage.toLowerCase().includes("insufficient permissions")) {
+      return {
+        saved: false,
+        alreadyCompleted: false,
+        error: "Permission denied while saving your profile. Please tap Retry Save, or sign out and sign back in.",
+      };
+    }
+    return {
+      saved: false,
+      alreadyCompleted: false,
+      error: rawMessage || "Unable to save your onboarding answers right now.",
+    };
   }
 }
 

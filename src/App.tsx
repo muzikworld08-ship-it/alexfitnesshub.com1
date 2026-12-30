@@ -41,6 +41,7 @@ import {
 } from "./utils/backNavigation";
 import { getPrimaryTabIndex, useNavPreview } from "./utils/navPreview";
 import { useTabSwipeNavigation } from "./hooks/useTabSwipeNavigation";
+import { prefetchCoreRoutes } from "./utils/routePrefetch";
 
 // Lazy-load secondary overlays & store modals so they don't bloat the initial entry bundle
 const DailyNotificationController = lazyWithRetry(() => import("./components/DailyNotificationController"), "DailyNotificationController");
@@ -284,25 +285,20 @@ function FitnessAppContent() {
     if (typeof window === "undefined") return;
     import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
 
-    const prefetchCoreRoutes = () => {
-      void import("./components/CardioView");
-      void import("./components/PricingView");
-      void import("./components/ProfileView");
-      void import("./components/CommunityView");
-      void import("./components/WorkoutsModuleView");
-      void import("./components/NutritionView");
+    const runPrefetch = () => {
+      prefetchCoreRoutes();
     };
 
     const ric = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
     if (typeof ric === "function") {
-      const id = ric(prefetchCoreRoutes, { timeout: 2500 });
+      const id = ric(runPrefetch, { timeout: 2000 });
       return () => {
         try {
           (window as any).cancelIdleCallback?.(id);
         } catch {}
       };
     }
-    const t = window.setTimeout(prefetchCoreRoutes, 1200);
+    const t = window.setTimeout(runPrefetch, 900);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -608,7 +604,14 @@ function FitnessAppContent() {
 
     const stack = viewStackRef.current;
     if (stack[stack.length - 1] !== currentView) {
-      setNavDirection(1);
+      const prevView = stack[stack.length - 1];
+      const prevTabIdx = prevView ? getPrimaryTabIndex(prevView) : -1;
+      const nextTabIdx = getPrimaryTabIndex(currentView);
+      if (prevTabIdx !== -1 && nextTabIdx !== -1 && prevTabIdx !== nextTabIdx) {
+        setNavDirection(nextTabIdx > prevTabIdx ? 1 : -1);
+      } else {
+        setNavDirection(1);
+      }
       stack.push(currentView);
       if (stack.length > 50) stack.shift();
       const nextIdx = stack.length - 1;

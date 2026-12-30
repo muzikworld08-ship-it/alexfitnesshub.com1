@@ -14,7 +14,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
   view,
   direction,
   reducedMotion = false,
-  slideTabs = false,
+  slideTabs = true,
   children
 }) => {
   const meta = getViewMeta(view);
@@ -30,9 +30,9 @@ export const AppScreen: React.FC<AppScreenProps> = ({
       : kind === "tab"
         ? slideTabs
           ? {
-              enter: (dir: number) => ({ x: dir >= 0 ? "22%" : "-22%", opacity: 0.4 }),
+              enter: (dir: number) => ({ x: dir >= 0 ? "18%" : "-18%", opacity: 0.72 }),
               center: { x: 0, opacity: 1 },
-              exit: (dir: number) => ({ x: dir >= 0 ? "-14%" : "14%", opacity: 0 })
+              exit: (dir: number) => ({ x: dir >= 0 ? "-14%" : "14%", opacity: 0.08 })
             }
           : {
               enter: { opacity: 0 },
@@ -41,17 +41,17 @@ export const AppScreen: React.FC<AppScreenProps> = ({
             }
         : kind === "sheet"
           ? {
-              enter: { y: "100%", opacity: 0.7 },
+              enter: { y: "100%", opacity: 0.85 },
               center: { y: 0, opacity: 1 },
               exit: { y: "100%", opacity: 0 }
             }
           : {
-              enter: (dir: number) => ({ x: dir >= 0 ? "100%" : "-28%", opacity: 0.5 }),
+              enter: (dir: number) => ({ x: dir >= 0 ? "100%" : "-22%", opacity: 0.85 }),
               center: { x: 0, opacity: 1 },
-              exit: (dir: number) => ({ x: dir >= 0 ? "-28%" : "100%", opacity: 0 })
+              exit: (dir: number) => ({ x: dir >= 0 ? "-22%" : "100%", opacity: 0.08 })
             };
 
-  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.22 : 0.1) : 0.24;
+  const duration = reducedMotion ? 0.01 : kind === "tab" ? (slideTabs ? 0.18 : 0.08) : 0.21;
 
   return (
     <motion.div
@@ -68,7 +68,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
       data-screen-view={view}
       data-screen-kind={kind}
       data-screen-title={meta.title}
-      className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
+      className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip transform-gpu will-change-transform"
     >
       {children}
     </motion.div>

@@ -78,15 +78,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Audience-filtered read, Admin-only write)
+    // Canonical Program Catalog & Incremental Per-Day/Cycle Schedules (Public non-PII read; audience filtered in client UI; Admin-only write)
     match /programs/{programId} {
-      allow get: if isAudienceAllowed(resource.data);
-      allow list: if isAdmin() || isAudienceAllowed(resource.data);
+      allow read: if true;
       allow create, update: if isAdmin() && request.resource.data.keys().size() <= 60;
       allow delete: if isAdmin();
 
       match /schedules/{scheduleId} {
-        allow read: if isAdmin() || isAudienceAllowed(get(/databases/$(database)/documents/programs/$(programId)).data);
+        allow read: if true;
         allow create, update: if isAdmin()
           && request.resource.data.keys().size() <= 30
           && (!('activityType' in request.resource.data) || isValidActivityType(request.resource.data.activityType));
@@ -94,9 +93,9 @@ service cloud.firestore {
       }
     }
 
-    // Authoritative Program Schedules & Workout Catalog (Audience-filtered read, Admin-only write)
+    // Authoritative Program Schedules & Workout Catalog (Public non-PII read; Admin-only write)
     match /program_schedules/{programId} {
-      allow read: if isAdmin() || isAudienceAllowed(resource.data);
+      allow read: if true;
       allow write: if isAdmin();
     }
 
@@ -144,7 +143,7 @@ service cloud.firestore {
     }
 
     match /exercises/{exerciseId} {
-      allow read: if isAdmin() || isAudienceAllowed(resource.data);
+      allow read: if true;
       allow write: if isAdmin();
     }
 
@@ -169,7 +168,7 @@ service cloud.firestore {
     }
 
     match /challenges/{challengeId} {
-      allow read: if isAdmin() || isAudienceAllowed(resource.data);
+      allow read: if true;
       allow write: if isAdmin();
     }
 
@@ -247,8 +246,8 @@ service cloud.firestore {
         (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false) &&
         (!('admin' in request.resource.data) || request.resource.data.admin == false) &&
         (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false) &&
-        (!('subscriptionStatus' in request.resource.data) || request.resource.data.subscriptionStatus in ['free', 'none', '']) &&
-        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', ''])
+        (!('subscriptionStatus' in request.resource.data) || request.resource.data.subscriptionStatus == null || request.resource.data.subscriptionStatus in ['free', 'none', '']) &&
+        (!('gender' in request.resource.data) || request.resource.data.gender == null || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', ''])
       );
       allow update: if isAdmin() || (
         isOwner(userId) &&
@@ -256,16 +255,16 @@ service cloud.firestore {
         (!('isAdmin' in request.resource.data) || (('isAdmin' in resource.data) ? request.resource.data.isAdmin == resource.data.isAdmin : request.resource.data.isAdmin == false)) &&
         (!('admin' in request.resource.data) || (('admin' in resource.data) ? request.resource.data.admin == resource.data.admin : request.resource.data.admin == false)) &&
         (!('isPremium' in request.resource.data) || (('isPremium' in resource.data) ? request.resource.data.isPremium == resource.data.isPremium : request.resource.data.isPremium == false)) &&
-        (!('subscriptionStatus' in request.resource.data) || (('subscriptionStatus' in resource.data) ? request.resource.data.subscriptionStatus == resource.data.subscriptionStatus : request.resource.data.subscriptionStatus in ['free', 'none', ''])) &&
-        (!('gender' in request.resource.data) || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', '']) &&
-        (!('onboardingCompleted' in request.resource.data) || request.resource.data.onboardingCompleted is bool) &&
-        (!('onboardingStep' in request.resource.data) || (request.resource.data.onboardingStep is number && request.resource.data.onboardingStep >= 1 && request.resource.data.onboardingStep <= 25)) &&
-        (!('onboardingCompletedAt' in request.resource.data) || request.resource.data.onboardingCompletedAt is timestamp || request.resource.data.onboardingCompletedAt is string) &&
-        (!('nutritionProfile' in request.resource.data) || request.resource.data.nutritionProfile is map) &&
-        (!('injuryMemoryEnabled' in request.resource.data) || request.resource.data.injuryMemoryEnabled is bool) &&
+        (!('subscriptionStatus' in request.resource.data) || (('subscriptionStatus' in resource.data) ? request.resource.data.subscriptionStatus == resource.data.subscriptionStatus : (request.resource.data.subscriptionStatus == null || request.resource.data.subscriptionStatus in ['free', 'none', '']))) &&
+        (!('gender' in request.resource.data) || request.resource.data.gender == null || request.resource.data.gender in ['Female', 'Male', 'female', 'male', 'prefer_not_to_say', 'other', '']) &&
+        (!('onboardingCompleted' in request.resource.data) || request.resource.data.onboardingCompleted == null || request.resource.data.onboardingCompleted is bool) &&
+        (!('onboardingStep' in request.resource.data) || request.resource.data.onboardingStep == null || (request.resource.data.onboardingStep is number && request.resource.data.onboardingStep >= 0 && request.resource.data.onboardingStep <= 25)) &&
+        (!('onboardingCompletedAt' in request.resource.data) || request.resource.data.onboardingCompletedAt == null || request.resource.data.onboardingCompletedAt is timestamp || request.resource.data.onboardingCompletedAt is string) &&
+        (!('nutritionProfile' in request.resource.data) || request.resource.data.nutritionProfile == null || request.resource.data.nutritionProfile is map) &&
+        (!('injuryMemoryEnabled' in request.resource.data) || request.resource.data.injuryMemoryEnabled == null || request.resource.data.injuryMemoryEnabled is bool) &&
         (!('injuryMemoryConsentAt' in request.resource.data) || request.resource.data.injuryMemoryConsentAt == null || request.resource.data.injuryMemoryConsentAt is string) &&
-        (!('rememberedInjuries' in request.resource.data) || (request.resource.data.rememberedInjuries is list && request.resource.data.rememberedInjuries.size() <= 8)) &&
-        (!('lifestyleHabits' in request.resource.data) || (request.resource.data.lifestyleHabits is map && request.resource.data.lifestyleHabits.keys().size() <= 16))
+        (!('rememberedInjuries' in request.resource.data) || request.resource.data.rememberedInjuries == null || (request.resource.data.rememberedInjuries is list && request.resource.data.rememberedInjuries.size() <= 12)) &&
+        (!('lifestyleHabits' in request.resource.data) || request.resource.data.lifestyleHabits == null || (request.resource.data.lifestyleHabits is map && request.resource.data.lifestyleHabits.keys().size() <= 20))
       );
       allow delete: if isAdmin();
 

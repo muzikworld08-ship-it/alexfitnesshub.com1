@@ -2466,7 +2466,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 // Brand new user confirmed absent: create strictly via transaction so we never overwrite an existing doc
                 const pendingName = localStorage.getItem("fit_pending_name");
                 localStorage.removeItem("fit_pending_name");
-                const isAdmin = isEmailAdmin(firebaseUser.email || undefined);
+                const isAdmin = isEmailAdmin(firebaseUser.email || undefined) && firebaseUser.emailVerified === true;
 
                 const newProfile: UserProfile = {
                   uid: firebaseUser.uid,
@@ -2476,11 +2476,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   role: isAdmin ? "admin" : "user",
                   subscriptionStatus: isAdmin ? "premium" : "free",
                   subscriptionTier: isAdmin ? "yearly" : "none",
-                  accountType: isAdmin ? "Admin Athlete" : "Free Trial",
-                  badge: isAdmin ? "Admin Athlete" : "Free Trial",
-                  isFreeTrial: isAdmin ? false : true,
-                  freeTrialStatus: isAdmin ? "none" : "active",
-                  freeTrialDaysRemaining: isAdmin ? 0 : 7,
+                  isPremium: isAdmin,
+                  accountType: isAdmin ? "Admin Athlete" : "Free Athlete",
+                  badge: isAdmin ? "Admin Athlete" : "Free Athlete",
+                  isFreeTrial: false,
+                  freeTrialStatus: isAdmin ? "none" : "expired",
+                  freeTrialDaysRemaining: 0,
                   onboardingCompleted: false,
                   createdAt: new Date().toISOString(),
                 };

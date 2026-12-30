@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { isImageCached, markImageCached } from "../utils/imageCache";
 
 export interface ProgramThumbnailImageProps {
   src?: string;
@@ -24,7 +25,9 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   const cleanFallback = fallbackSrc?.trim() || "";
   const resolvedInitial = cleanSrc || cleanFallback;
   const [currentSrc, setCurrentSrc] = useState<string>(resolvedInitial);
-  const [loaded, setLoaded] = useState<boolean>(false);
+  const [loaded, setLoaded] = useState<boolean>(() =>
+    resolvedInitial ? isImageCached(resolvedInitial) : false
+  );
   const [failed, setFailed] = useState<boolean>(!resolvedInitial);
 
   useEffect(() => {
@@ -32,7 +35,11 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
     setCurrentSrc(next);
     setFailed(!next);
     const el = imgRef.current;
-    if (next && el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === next) {
+    if (
+      next &&
+      (isImageCached(next) ||
+        (el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === next))
+    ) {
       setLoaded(true);
     } else {
       setLoaded(false);
@@ -41,16 +48,26 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
 
   useEffect(() => {
     if (!currentSrc) return;
+    if (isImageCached(currentSrc)) {
+      setLoaded(true);
+      return;
+    }
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
+      markImageCached(currentSrc);
       setLoaded(true);
     }
   }, [currentSrc]);
 
+  const handleLoad = () => {
+    if (currentSrc) markImageCached(currentSrc);
+    setLoaded(true);
+  };
+
   const handleError = () => {
     if (cleanFallback && currentSrc !== cleanFallback) {
       setCurrentSrc(cleanFallback);
-      setLoaded(false);
+      setLoaded(isImageCached(cleanFallback));
     } else {
       setFailed(true);
       setLoaded(true);
@@ -80,9 +97,9 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
           loading="eager"
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
+          onLoad={handleLoad}
           onError={handleError}
-          className={`w-full h-full object-cover object-center transition-opacity duration-200 ${
+          className={`w-full h-full object-cover object-center transition-opacity duration-150 ${
             loaded ? "opacity-100" : "opacity-0"
           }`}
         />

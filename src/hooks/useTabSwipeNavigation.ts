@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { hasOpenOverlay } from "../utils/backNavigation";
 import { getPrimaryTabIndex, PRIMARY_MEMBER_TABS } from "../utils/navPreview";
+import { prefetchRoute } from "../utils/routePrefetch";
 import { isCameraActive, isWorkoutFocusActive } from "../utils/workoutFocusSignal";
 
 const OPT_OUT_SELECTOR = [
@@ -41,8 +42,8 @@ interface UseTabSwipeNavigationOptions {
 }
 
 /**
- * Enables horizontal left/right swipe switching between the 6 primary bottom-bar tabs
- * only when the new navigation preview is active, while skipping interactive charts,
+ * Enables smooth horizontal left/right swipe switching between primary bottom-bar tabs,
+ * with adjacent-tab prefetching and subtle tactile drag feedback, while skipping charts,
  * maps, carousels, rulers, sheets, inputs, and elements marked with `data-no-tab-swipe`.
  */
 export function useTabSwipeNavigation({
@@ -52,7 +53,7 @@ export function useTabSwipeNavigation({
   onNavigateTab,
 }: UseTabSwipeNavigationOptions): RefObject<HTMLElement | null> {
   const containerRef = useRef<HTMLElement | null>(null);
-  const startRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const startRef = useRef<{ x: number; y: number; time: number; lockedAxis?: "x" | "y" } | null>(null);
 
   useEffect(() => {
     const node = containerRef.current;
@@ -61,8 +62,15 @@ export function useTabSwipeNavigation({
     const currentIdx = PRIMARY_MEMBER_TABS.indexOf(
       currentView as (typeof PRIMARY_MEMBER_TABS)[number]
     );
-    // Only allow swipe directly on the 6 top-level tab screens (not nested push/detail pages).
     if (currentIdx === -1) return;
+
+    const resetDragTransform = () => {
+      node.style.transition = "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
+      node.style.transform = "";
+      window.setTimeout(() => {
+        if (node) node.style.transition = "";
+      }, 170);
+    };
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
@@ -88,6 +96,12 @@ export function useTabSwipeNavigation({
         startRef.current = null;
         return;
       }
+      const activeIdx = getPrimaryTabIndex(currentView);
+      if (activeIdx > 0) prefetchRoute(PRIMARY_MEMBER_TABS[activeIdx - 1]);
+      if (activeIdx >= 0 && activeIdx < PRIMARY_MEMBER_TABS.length - 1) {
+        prefetchRoute(PRIMARY_MEMBER_TABS[activeIdx + 1]);
+      }
+      node.style.transition = "";
       startRef.current = {
         x: touch.clientX,
         y: touch.clientY,
@@ -95,9 +109,32 @@ export function useTabSwipeNavigation({
       };
     };
 
+    const onTouchMove = (e: TouchEvent) => {
+      const start = startRef.current;
+      if (!start || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+
+      if (!start.lockedAxis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        start.lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.25 ? "x" : "y";
+      }
+
+      if (start.lockedAxis !== "x") return;
+
+      const activeIdx = getPrimaryTabIndex(currentView);
+      const canGoLeft = activeIdx > 0;
+      const canGoRight = activeIdx >= 0 && activeIdx < PRIMARY_MEMBER_TABS.length - 1;
+      const allowed = (dx > 0 && canGoLeft) || (dx < 0 && canGoRight);
+      const damped = Math.max(-28, Math.min(28, dx * (allowed ? 0.22 : 0.08)));
+      node.style.transform = `translate3d(${damped}px, 0, 0)`;
+    };
+
     const onTouchEnd = (e: TouchEvent) => {
       const start = startRef.current;
       startRef.current = null;
+      if (node.style.transform) resetDragTransform();
       if (!start || e.changedTouches.length !== 1) return;
       if (hasOpenOverlay() || isWorkoutFocusActive() || isCameraActive()) return;
 
@@ -106,10 +143,9 @@ export function useTabSwipeNavigation({
       const dy = touch.clientY - start.y;
       const dt = Date.now() - start.time;
 
-      // Require a clear, deliberate horizontal swipe
-      if (dt > 600) return;
-      if (Math.abs(dx) < 68) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dt > 650) return;
+      if (Math.abs(dx) < 56) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.35) return;
 
       const activeIdx = getPrimaryTabIndex(currentView);
       if (activeIdx === -1) return;
@@ -123,13 +159,18 @@ export function useTabSwipeNavigation({
 
     const onTouchCancel = () => {
       startRef.current = null;
+      if (node.style.transform) resetDragTransform();
     };
 
     node.addEventListener("touchstart", onTouchStart, { passive: true });
+    node.addEventListener("touchmove", onTouchMove, { passive: true });
     node.addEventListener("touchend", onTouchEnd, { passive: true });
     node.addEventListener("touchcancel", onTouchCancel, { passive: true });
     return () => {
+      node.style.transform = "";
+      node.style.transition = "";
       node.removeEventListener("touchstart", onTouchStart);
+      node.removeEventListener("touchmove", onTouchMove);
       node.removeEventListener("touchend", onTouchEnd);
       node.removeEventListener("touchcancel", onTouchCancel);
     };

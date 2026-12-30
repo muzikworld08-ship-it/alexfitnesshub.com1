@@ -64,6 +64,7 @@ export const ProgramHeroBanner: React.FC<ProgramHeroBannerProps> = ({
             alt={title}
             loading="eager"
             decoding="async"
+            fetchPriority="high"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center"
             onError={() => {
