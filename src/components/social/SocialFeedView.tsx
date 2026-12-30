@@ -21,7 +21,7 @@ import type { DocumentSnapshot } from "firebase/firestore";
 import { useApp, isEmailAdmin } from "../../context/AppContext";
 import {
   addPostComment,
-  checkUserLikedPost,
+  batchCheckUserLikedPosts,
   deleteCommunityPost,
   deletePostComment,
   fetchCommunityFeed,
@@ -32,6 +32,7 @@ import {
   followCommunityUser,
   groupPostsIntoStories,
   incrementPostShareCount,
+  loadCachedCommunityFeed,
   repostCommunityPost,
   togglePostBookmark,
   togglePostLike,
@@ -78,12 +79,16 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearchBar, setShowSearchBar] = useState(false);
 
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
-  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [posts, setPosts] = useState<CommunityPost[]>(() =>
+    hasPaidAccess(user) ? loadCachedCommunityFeed(15) : []
+  );
+  const [loadingFeed, setLoadingFeed] = useState(() =>
+    hasPaidAccess(user) ? loadCachedCommunityFeed(15).length === 0 : false
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [lastVisibleDoc, setLastVisibleDoc] = useState<DocumentSnapshot | null>(null);
+  const lastVisibleDocRef = useRef<DocumentSnapshot | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
 
   // Interactive User State
@@ -131,7 +136,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
       } else if (silent) {
         setRefreshing(true);
       } else {
-        setLoadingFeed(true);
+        setLoadingFeed((prev) => prev || posts.length === 0);
       }
       setFeedError(null);
 
@@ -142,10 +147,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
           category: selectedCategory,
           searchQuery: searchQuery.trim(),
           limitCount: 15,
-          startAfterDoc: append ? lastVisibleDoc : null,
+          startAfterDoc: append ? lastVisibleDocRef.current : null,
         });
 
-        setLastVisibleDoc(res.lastVisibleDoc);
+        lastVisibleDocRef.current = res.lastVisibleDoc;
         setHasMore(res.hasMore);
 
         if (append) {
@@ -158,19 +163,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         }
 
         if (user?.uid && res.posts.length > 0) {
-          const likedChecks = await Promise.all(
-            res.posts.map(async (p) => {
-              if (p.id.startsWith("cardio_") || p.id.startsWith("sample_")) return null;
-              if (Array.isArray(p.likes) && p.likes.includes(user.uid)) return p.id;
-              const isLiked = await checkUserLikedPost(p.id, user.uid);
-              return isLiked ? p.id : null;
-            })
-          );
+          const batchLiked = await batchCheckUserLikedPosts(res.posts, user.uid);
           setLikedPostIds((prev) => {
             const next = append ? new Set(prev) : new Set<string>();
-            for (const id of likedChecks) {
-              if (id) next.add(id);
-            }
+            for (const id of batchLiked) next.add(id);
             return next;
           });
         } else if (!append) {
@@ -184,7 +180,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         setLoadingMore(false);
       }
     },
-    [feedTab, user?.uid, selectedCategory, searchQuery, lastVisibleDoc]
+    [feedTab, user?.uid, selectedCategory, searchQuery]
   );
 
   // Initial load + filter/tab changes (premium/admin only)
@@ -193,8 +189,8 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
       setLoadingFeed(false);
       return;
     }
-    setLastVisibleDoc(null);
-    void loadFeed({ append: false });
+    lastVisibleDocRef.current = null;
+    void loadFeed({ append: false, silent: posts.length > 0 && feedTab === "discover" && selectedCategory === "All" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedTab, selectedCategory, user?.uid, isPaidMember]);
 
@@ -247,7 +243,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
       }
     };
     const onPullRefresh = () => {
-      setLastVisibleDoc(null);
+      lastVisibleDocRef.current = null;
       void loadFeed({ append: false, silent: true });
     };
 
@@ -850,7 +846,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
             <button
               type="button"
               onClick={() => {
-                setLastVisibleDoc(null);
+                lastVisibleDocRef.current = null;
                 void loadFeed({ append: false, silent: true });
               }}
               aria-label="Refresh feed"
@@ -866,7 +862,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setLastVisibleDoc(null);
+              lastVisibleDocRef.current = null;
               void loadFeed({ append: false });
             }}
             className="flex items-center gap-2"
@@ -885,7 +881,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
-                    setLastVisibleDoc(null);
+                    lastVisibleDocRef.current = null;
                     window.setTimeout(() => void loadFeed({ append: false }), 10);
                   }}
                   aria-label="Clear search"

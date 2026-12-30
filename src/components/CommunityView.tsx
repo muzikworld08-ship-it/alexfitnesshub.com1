@@ -49,8 +49,8 @@ import {
 } from "../types";
 import {
   addPostComment,
+  batchCheckUserLikedPosts,
   checkIsFollowing,
-  checkUserLikedPost,
   createCommunityPost,
   deleteCommunityPost,
   deletePostComment,
@@ -67,6 +67,11 @@ import {
   updateCommunityProfile,
   uploadCommunityMediaWithPath,
 } from "../services/communityService";
+import {
+  blobToNamedFile,
+  generateVideoPoster,
+  optimizeFeedImage,
+} from "../utils/mediaOptimizer";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
 import PremiumPaywall from "./PremiumPaywall";
 import {
@@ -228,19 +233,9 @@ export default function CommunityView() {
       });
       setPosts(res.posts);
 
-      // Pre-check liked states for current user
+      // Pre-check liked states using TTL-cached batched lookup (avoids N+1 Firestore spikes)
       if (user?.uid) {
-        const likedSet = new Set<string>();
-        await Promise.all(
-          res.posts.map(async (p) => {
-            if (p.likes && p.likes.includes(user.uid)) {
-              likedSet.add(p.id);
-            } else {
-              const isLiked = await checkUserLikedPost(p.id, user.uid);
-              if (isLiked) likedSet.add(p.id);
-            }
-          })
-        );
+        const likedSet = await batchCheckUserLikedPosts(res.posts, user.uid);
         setLikedPostIds(likedSet);
       }
     } catch (err: any) {
@@ -387,14 +382,17 @@ export default function CommunityView() {
     let uploadedVideoUrl: string | undefined = undefined;
     let uploadedAudioUrl: string | undefined = undefined;
     const uploadedPaths: string[] = [];
-    const uploadedMediaItems: Array<{ url: string; type: "image" | "video" }> = [];
+    const uploadedMediaItems: Array<{ url: string; type: "image" | "video"; thumbUrl?: string; posterUrl?: string }> = [];
     let audioSec: number | undefined = undefined;
 
     try {
-      // 1. Upload media to Firebase Storage and retain both URL and storagePath
+      // 1. Compress/optimize media, generate thumbnails/posters, and upload permanently to Firebase Storage
       if (mediaType === "image" && mediaFile) {
+        setUploadStatusText("Optimizing photo...");
+        const optimized = await optimizeFeedImage(mediaFile);
+        const mainFile = blobToNamedFile(optimized.mainBlob, mediaFile.name, optimized.mainExt, optimized.mainMime);
         const res = await uploadCommunityMediaWithPath(
-          mediaFile,
+          mainFile,
           user.uid,
           tempPostId,
           "image",
@@ -404,8 +402,24 @@ export default function CommunityView() {
           }
         );
         uploadedImageUrl = res.url;
-        uploadedMediaItems.push({ url: res.url, type: "image" });
         if (res.path) uploadedPaths.push(res.path);
+
+        let thumbUrl: string | undefined;
+        if (optimized.thumbBlob) {
+          try {
+            const thumbFile = blobToNamedFile(optimized.thumbBlob, `${mediaFile.name}_thumb`, optimized.thumbExt, optimized.thumbMime);
+            const thumbRes = await uploadCommunityMediaWithPath(thumbFile, user.uid, tempPostId, "image");
+            thumbUrl = thumbRes.url;
+            if (thumbRes.path) uploadedPaths.push(thumbRes.path);
+          } catch {
+            // Non-fatal
+          }
+        }
+        uploadedMediaItems.push({
+          url: res.url,
+          type: "image",
+          ...(thumbUrl ? { thumbUrl } : {}),
+        });
       } else if (mediaType === "video" && mediaFile) {
         const res = await uploadCommunityMediaWithPath(
           mediaFile,
@@ -418,8 +432,25 @@ export default function CommunityView() {
           }
         );
         uploadedVideoUrl = res.url;
-        uploadedMediaItems.push({ url: res.url, type: "video" });
         if (res.path) uploadedPaths.push(res.path);
+
+        let posterUrl: string | undefined;
+        try {
+          const poster = await generateVideoPoster(mediaFile);
+          if (poster?.posterBlob) {
+            const posterFile = blobToNamedFile(poster.posterBlob, `${mediaFile.name}_poster`, poster.posterExt, poster.posterMime);
+            const posterRes = await uploadCommunityMediaWithPath(posterFile, user.uid, tempPostId, "image");
+            posterUrl = posterRes.url;
+            if (posterRes.path) uploadedPaths.push(posterRes.path);
+          }
+        } catch {
+          // Non-fatal
+        }
+        uploadedMediaItems.push({
+          url: res.url,
+          type: "video",
+          ...(posterUrl ? { posterUrl } : {}),
+        });
       } else if (mediaType === "audio" && audioResult) {
         const res = await uploadCommunityMediaWithPath(
           audioResult.blob,
@@ -1270,12 +1301,13 @@ export default function CommunityView() {
                     )}
 
                     {/* Post Media: Image */}
-                    {post.imageUrl && (
+                    {(post.imageUrl || post.mediaItems?.[0]?.type === "image") && (
                       <div className="w-full bg-black border-y border-white/5 overflow-hidden max-h-[560px] flex items-center justify-center">
                         <img
-                          src={post.imageUrl}
+                          src={post.mediaItems?.find((m) => m.type === "image")?.thumbUrl || post.imageUrl}
                           alt="Athlete community photo"
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-auto max-h-[560px] object-contain"
                         />
                       </div>
@@ -1286,9 +1318,10 @@ export default function CommunityView() {
                       <div className="w-full bg-black border-y border-white/5 overflow-hidden max-h-[560px]">
                         <video
                           src={post.videoUrl}
+                          poster={post.mediaItems?.find((m) => m.type === "video")?.posterUrl || undefined}
                           controls
                           playsInline
-                          preload="metadata"
+                          preload={post.mediaItems?.find((m) => m.type === "video")?.posterUrl ? "none" : "metadata"}
                           className="w-full h-auto max-h-[560px] object-contain mx-auto"
                         />
                       </div>

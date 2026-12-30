@@ -72,6 +72,23 @@ const LOCAL_POSTS_CACHE_KEY = "afh_community_posts_cache_v2";
 const LOCAL_FOLLOWING_CACHE_KEY = "afh_community_following_v2_";
 const LOCAL_NOTIFS_CACHE_KEY = "afh_community_notifications_v2_";
 const LOCAL_BOOKMARKS_CACHE_KEY = "afh_community_bookmarks_v1_";
+const LIKED_STATUS_CACHE = new Map<string, { value: boolean; expiresAt: number }>();
+const LIKED_CACHE_TTL_MS = 60_000;
+
+export function loadCachedCommunityFeed(limitCount = 15): CommunityPost[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_POSTS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((p) => p && typeof p.id === "string" && p.status !== "hidden")
+      .slice(0, limitCount) as CommunityPost[];
+  } catch {
+    return [];
+  }
+}
 
 export interface CommunityStoryGroup {
   userId: string;
@@ -315,41 +332,48 @@ export async function uploadCommunityMediaWithPath(
       code.includes("storage/unauthenticated") ||
       String(error?.message || "").toLowerCase().includes("permission");
 
-    // Attempt authenticated alternate user-scoped path (`users/{uid}/community/...`) first
-    // in case live Firebase Storage rules allow `/users/{uid}/...` before `posts/{uid}/...` is deployed
-    if (isPermissionIssue && currentUser && mediaType !== "audio") {
-      try {
-        await currentUser.getIdToken(true).catch(() => {});
-        onProgress?.(20, `Uploading ${mediaType} via secure user space...`);
-        const altPath = `users/${safeUid}/community/${safePostId}/${folder}/${fileName}`;
-        const altRef = ref(activeStorage, altPath);
-        const altTask = uploadBytesResumable(altRef, fileOrBlob, {
-          contentType: mimeType,
-          cacheControl: "public,max-age=31536000",
-        });
-        const altResult = await new Promise<{ url: string; path: string }>((resolve, reject) => {
-          altTask.on(
-            "state_changed",
-            (snapshot) => {
-              const total = snapshot.totalBytes || 1;
-              const pct = Math.min(99, Math.round((snapshot.bytesTransferred / total) * 100));
-              onProgress?.(pct, `Uploading ${mediaType} (${pct}%)...`);
-            },
-            (err) => reject(err),
-            async () => {
-              try {
-                const downloadUrl = await getDownloadURL(altTask.snapshot.ref);
-                onProgress?.(100, "Upload complete!");
-                resolve({ url: downloadUrl, path: altPath });
-              } catch (uErr) {
-                reject(uErr);
+    // Attempt shared signed-in-readable fallback (`community/{uid}/...` or `community_media/{uid}/...`)
+    // NEVER fall back to owner-only `users/{uid}/...` paths for public feed posts.
+    if (isPermissionIssue && currentUser) {
+      for (const altPath of [
+        `community/${safeUid}/${safePostId}/${folder}/${fileName}`,
+        `community_media/${safeUid}/${safePostId}/${folder}/${fileName}`,
+      ]) {
+        try {
+          await currentUser.getIdToken(true).catch(() => {});
+          onProgress?.(20, `Uploading ${mediaType} via shared community storage...`);
+          const altRef = ref(activeStorage, altPath);
+          const altTask = uploadBytesResumable(altRef, fileOrBlob, {
+            contentType: mimeType,
+            cacheControl: "public,max-age=31536000",
+          });
+          const altResult = await new Promise<{ url: string; path: string }>((resolve, reject) => {
+            altTask.on(
+              "state_changed",
+              (snapshot) => {
+                const total = snapshot.totalBytes || 1;
+                const pct = Math.min(99, Math.round((snapshot.bytesTransferred / total) * 100));
+                onProgress?.(pct, `Uploading ${mediaType} (${pct}%)...`);
+              },
+              (err) => reject(err),
+              async () => {
+                try {
+                  const downloadUrl = await getDownloadURL(altTask.snapshot.ref);
+                  if (!/^https:\/\/firebasestorage\.googleapis\.com\//i.test(downloadUrl)) {
+                    throw new Error("Invalid non-Firebase download URL returned.");
+                  }
+                  onProgress?.(100, "Upload complete!");
+                  resolve({ url: downloadUrl, path: altPath });
+                } catch (uErr) {
+                  reject(uErr);
+                }
               }
-            }
-          );
-        });
-        return altResult;
-      } catch (altErr: any) {
-        console.warn(`[CommunityMedia] Alternate user-scoped Storage path failed:`, altErr?.code || altErr?.message);
+            );
+          });
+          return altResult;
+        } catch (altErr: any) {
+          console.warn(`[CommunityMedia] Alternate Storage path ${altPath} failed:`, altErr?.code || altErr?.message);
+        }
       }
     }
 
@@ -640,7 +664,13 @@ export async function fetchCommunityFeed(params: {
 
     if (params.feedType === "discover" && !params.startAfterDoc && !params.searchQuery && typeof window !== "undefined") {
       try {
-        window.localStorage.setItem(LOCAL_POSTS_CACHE_KEY, JSON.stringify(finalPosts));
+        // Persist a compact copy without bulky embedded comments/arrays for fast hydration
+        const compactCache = finalPosts.map((p) => ({
+          ...p,
+          comments: [],
+          likes: [],
+        }));
+        window.localStorage.setItem(LOCAL_POSTS_CACHE_KEY, JSON.stringify(compactCache));
       } catch {}
     }
 
@@ -711,7 +741,7 @@ export async function updateCommunityPost(
     imageUrl?: string;
     mediaUrls?: string[];
     mediaPaths?: string[];
-    mediaItems?: Array<{ url: string; type: "image" | "video" }>;
+    mediaItems?: Array<{ url: string; type: "image" | "video"; thumbUrl?: string; posterUrl?: string }>;
     videoUrl?: string;
     audioUrl?: string;
     audioDurationSec?: number;
@@ -1021,6 +1051,10 @@ export async function togglePostLike(
       }
     });
 
+    LIKED_STATUS_CACHE.set(`${safeUid}:${safePostId}`, {
+      value: result.isLiked,
+      expiresAt: Date.now() + LIKED_CACHE_TTL_MS,
+    });
     recordFirestoreRead(`community_posts/${safePostId}/likes`, 1);
     recordFirestoreWrite(`community_posts/${safePostId}/likes`, 1);
     recordFirestoreWrite("community_posts", 1);
@@ -1050,12 +1084,58 @@ export async function checkUserLikedPost(postId: string, userId: string): Promis
   if (!db || isMockFirebase || !userId) return false;
   const safePostId = sanitizeId(postId);
   const safeUid = sanitizeId(userId);
+  const cacheKey = `${safeUid}:${safePostId}`;
+  const cached = LIKED_STATUS_CACHE.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
   try {
     const snap = await getDoc(doc(db, "community_posts", safePostId, "likes", safeUid));
-    return snap.exists();
+    const liked = snap.exists();
+    LIKED_STATUS_CACHE.set(cacheKey, { value: liked, expiresAt: Date.now() + LIKED_CACHE_TTL_MS });
+    return liked;
   } catch {
     return false;
   }
+}
+
+export async function batchCheckUserLikedPosts(posts: CommunityPost[], userId: string): Promise<Set<string>> {
+  const likedSet = new Set<string>();
+  if (!db || isMockFirebase || !userId || posts.length === 0) return likedSet;
+  const safeUid = sanitizeId(userId);
+  const toCheck: CommunityPost[] = [];
+  const now = Date.now();
+
+  for (const p of posts) {
+    if (!p?.id || p.id.startsWith("cardio_") || p.id.startsWith("sample_")) continue;
+    if (Array.isArray(p.likes) && p.likes.includes(userId)) {
+      likedSet.add(p.id);
+      LIKED_STATUS_CACHE.set(`${safeUid}:${sanitizeId(p.id)}`, { value: true, expiresAt: now + LIKED_CACHE_TTL_MS });
+      continue;
+    }
+    const cached = LIKED_STATUS_CACHE.get(`${safeUid}:${sanitizeId(p.id)}`);
+    if (cached && cached.expiresAt > now) {
+      if (cached.value) likedSet.add(p.id);
+      continue;
+    }
+    toCheck.push(p);
+  }
+
+  // Throttle concurrency to batches of 6 so scrolling never spikes Firestore connections
+  const batchSize = 6;
+  for (let i = 0; i < toCheck.length; i += batchSize) {
+    const slice = toCheck.slice(i, i + batchSize);
+    const results = await Promise.all(
+      slice.map(async (p) => ({
+        id: p.id,
+        liked: await checkUserLikedPost(p.id, userId),
+      }))
+    );
+    for (const r of results) {
+      if (r.liked) likedSet.add(r.id);
+    }
+  }
+  return likedSet;
 }
 
 // ============================================================================

@@ -807,6 +807,38 @@ function setMediaHashMapping(sha256: string, url: string): void {
   cachedMediaHashIndex = idx;
   scheduleAsyncJsonWrite(MEDIA_HASH_INDEX_PATH, idx);
 }
+function removeMediaHashByPath(objectPath: string): void {
+  const clean = String(objectPath || "").replace(/^\/+/, "").trim();
+  if (!clean) return;
+  const encoded = encodeURIComponent(clean);
+  const idx = getMediaHashIndex();
+  let changed = false;
+  for (const [k, url] of Object.entries(idx)) {
+    if (typeof url === "string" && (url.includes(`/o/${encoded}?`) || url.includes(`/o/${clean}?`))) {
+      delete idx[k];
+      changed = true;
+    }
+  }
+  if (changed) {
+    cachedMediaHashIndex = idx;
+    scheduleAsyncJsonWrite(MEDIA_HASH_INDEX_PATH, idx);
+  }
+}
+async function verifyFirebaseStorageUrlAlive(url: string): Promise<boolean> {
+  if (!url || !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(url)) return false;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(url, { method: "HEAD", signal: controller.signal });
+    clearTimeout(timer);
+    if (res.ok || res.status === 206) return true;
+    if (res.status === 404 || res.status === 410) return false;
+    // Some buckets require Range/GET or return 403 without auth token on HEAD; treat non-404 carefully
+    return res.status !== 404 && res.status !== 410 && res.status < 500;
+  } catch {
+    return false;
+  }
+}
 
 let cachedOverridesMap: Record<string, any> | null = null;
 let cachedDeletedExercises: string[] | null = null;
@@ -5722,11 +5754,21 @@ async function uploadFileToFirebaseStorageServer(
   userUid?: string
 ): Promise<{ url: string | null; storagePath?: string; status?: number; error?: string }> {
   const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
+  const isPostUpload = String(targetFolder || "").startsWith("posts/");
   const existingUrl = getMediaHashIndex()[sha256];
-  if (existingUrl && /^https:\/\/firebasestorage\.googleapis\.com\//i.test(existingUrl)) {
-    const matchPath = existingUrl.match(/\/o\/([^?]+)/);
-    const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
-    return { url: existingUrl, storagePath: decodedPath, status: 200 };
+  if (
+    !isPostUpload &&
+    existingUrl &&
+    /^https:\/\/firebasestorage\.googleapis\.com\//i.test(existingUrl)
+  ) {
+    const alive = await verifyFirebaseStorageUrlAlive(existingUrl);
+    if (alive) {
+      const matchPath = existingUrl.match(/\/o\/([^?]+)/);
+      const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
+      return { url: existingUrl, storagePath: decodedPath, status: 200 };
+    }
+    const staleMatch = existingUrl.match(/\/o\/([^?]+)/);
+    if (staleMatch) removeMediaHashByPath(decodeURIComponent(staleMatch[1]));
   }
 
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
@@ -5759,30 +5801,41 @@ async function uploadFileToFirebaseStorageServer(
   };
 
   try {
-    let attempt = saToken
-      ? await tryRestUpload(primaryObjectPath, saToken, "Bearer")
-      : await tryRestUpload(primaryObjectPath, userToken || "", "Firebase");
+    let usedAuthToken = saToken || userToken || "";
+    let usedAuthScheme: "Bearer" | "Firebase" = saToken ? "Bearer" : "Firebase";
+    let attempt = await tryRestUpload(primaryObjectPath, usedAuthToken, usedAuthScheme);
 
     if (!attempt.res.ok && saToken && (attempt.res.status === 401 || attempt.res.status === 403)) {
       markMetadataRestPermissionDenied(attempt.res.status);
       if (userToken) {
-        attempt = await tryRestUpload(primaryObjectPath, userToken, "Firebase");
+        usedAuthToken = userToken;
+        usedAuthScheme = "Firebase";
+        attempt = await tryRestUpload(primaryObjectPath, usedAuthToken, usedAuthScheme);
       }
     }
 
     if (!attempt.res.ok && userToken && userUid && (attempt.res.status === 401 || attempt.res.status === 403)) {
       const candidatePaths = Array.from(
-        new Set([
-          cleanFolder.startsWith(`users/${userUid}`)
-            ? primaryObjectPath
-            : `users/${userUid}/${cleanFolder}/${deterministicFilename}`,
-          `uploads/${userUid}/${deterministicFilename}`,
-          `users/${userUid}/${deterministicFilename}`,
-        ])
+        new Set(
+          isPostUpload
+            ? [
+                `community/${userUid}/${cleanFolder.replace(/^posts\/[^/]+\/?/, "")}/${deterministicFilename}`,
+                `community_media/${userUid}/${deterministicFilename}`,
+              ]
+            : [
+                cleanFolder.startsWith(`users/${userUid}`)
+                  ? primaryObjectPath
+                  : `users/${userUid}/${cleanFolder}/${deterministicFilename}`,
+                `uploads/${userUid}/${deterministicFilename}`,
+                `users/${userUid}/${deterministicFilename}`,
+              ]
+        )
       ).filter((candidate) => candidate !== attempt.objectPath);
 
+      usedAuthToken = userToken;
+      usedAuthScheme = "Firebase";
       for (const candidatePath of candidatePaths) {
-        const nextAttempt = await tryRestUpload(candidatePath, userToken, "Firebase");
+        const nextAttempt = await tryRestUpload(candidatePath, usedAuthToken, usedAuthScheme);
         attempt = nextAttempt;
         if (attempt.res.ok) break;
       }
@@ -5791,11 +5844,41 @@ async function uploadFileToFirebaseStorageServer(
     if (attempt.res.ok) {
       const data: any = await attempt.res.json();
       const rawTokens = String(data.downloadTokens || data.token || "").trim();
-      const downloadToken = rawTokens ? rawTokens.split(",")[0].trim() : "";
+      let downloadToken = rawTokens ? rawTokens.split(",")[0].trim() : "";
+
+      // Ensure a permanent download token exists so shared feed viewers never hit 403
+      if (!downloadToken && usedAuthToken) {
+        try {
+          const generatedToken = crypto.randomUUID();
+          const patchRes = await fetch(
+            `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}`,
+            {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `${usedAuthScheme} ${usedAuthToken}`,
+              },
+              body: JSON.stringify({
+                metadata: {
+                  firebaseStorageDownloadTokens: generatedToken,
+                },
+              }),
+            }
+          );
+          if (patchRes.ok) {
+            downloadToken = generatedToken;
+          }
+        } catch {
+          // Non-fatal: keep base download URL
+        }
+      }
+
       const publicUrl = downloadToken
         ? `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media&token=${downloadToken}`
         : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media`;
-      setMediaHashMapping(sha256, publicUrl);
+      if (!isPostUpload) {
+        setMediaHashMapping(sha256, publicUrl);
+      }
       console.log(`[Server Cloud Storage OK] Uploaded ${attempt.objectPath} -> ${publicUrl}`);
       return { url: publicUrl, storagePath: attempt.objectPath, status: 200 };
     } else {
@@ -5920,20 +6003,26 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const sha256 = (typeof bodySha256 === "string" && /^[a-f0-9]{64}$/i.test(bodySha256.trim()) && bodySha256.trim().toLowerCase()) ||
       crypto.createHash("sha256").update(buffer).digest("hex");
 
-    // Reuse existing deduplicated Firebase Storage HTTPS URL only
-    const duplicateHit = getMediaHashIndex()[sha256];
+    // Reuse existing deduplicated Firebase Storage HTTPS URL only for non-post assets and only if alive
+    const isPostFolderReq = String(req.body.folder || "").trim().toLowerCase() === "posts";
+    const duplicateHit = !isPostFolderReq ? getMediaHashIndex()[sha256] : "";
     if (duplicateHit && /^https:\/\/firebasestorage\.googleapis\.com\//i.test(duplicateHit)) {
+      const alive = await verifyFirebaseStorageUrlAlive(duplicateHit);
+      if (alive) {
+        const matchPath = duplicateHit.match(/\/o\/([^?]+)/);
+        const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
+        return res.json({
+          success: true,
+          url: duplicateHit,
+          path: decodedPath,
+          storagePath: decodedPath,
+          deduplicated: true,
+          sha256,
+          storage: "firebase"
+        });
+      }
       const matchPath = duplicateHit.match(/\/o\/([^?]+)/);
-      const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
-      return res.json({
-        success: true,
-        url: duplicateHit,
-        path: decodedPath,
-        storagePath: decodedPath,
-        deduplicated: true,
-        sha256,
-        storage: "firebase"
-      });
+      if (matchPath) removeMediaHashByPath(decodeURIComponent(matchPath[1]));
     }
 
     let ext = "png";
@@ -6014,7 +6103,9 @@ app.post("/api/media/upload", async (req: any, res: any) => {
 
     const finalUrl = cloudUpload.url;
     const finalPath = cloudUpload.storagePath || `${resolvedFolder}/${fullFilename}`;
-    setMediaHashMapping(sha256, finalUrl);
+    if (requestedFolder !== "posts") {
+      setMediaHashMapping(sha256, finalUrl);
+    }
 
     let firestoreSaved = false;
     if (safeExerciseId && isUploaderAdmin) {
@@ -6090,6 +6181,8 @@ app.delete("/api/media/object", async (req: any, res: any) => {
     const uid = decodedUser.uid;
     const ownerAllowedPrefixes = [
       `posts/${uid}/`,
+      `community/${uid}/`,
+      `community_media/${uid}/`,
       `users/${uid}/`,
       `avatars/${uid}/`,
       `progress_photos/${uid}/`,
@@ -6108,6 +6201,7 @@ app.delete("/api/media/object", async (req: any, res: any) => {
       });
     }
 
+    removeMediaHashByPath(rawPath);
     return res.json({ success: true, deleted: true, path: rawPath, status: delRes.status });
   } catch (err: any) {
     console.error("Error in DELETE /api/media/object:", err);

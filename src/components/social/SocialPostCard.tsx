@@ -132,8 +132,12 @@ export const SocialPostCard = React.memo(function SocialPostCard({
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
   const [heartBurst, setHeartBurst] = useState(false);
+  const [failedMediaUrls, setFailedMediaUrls] = useState<Set<string>>(() => new Set());
+  const [retryNonceMap, setRetryNonceMap] = useState<Record<string, number>>({});
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const mediaContainerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const lastTapRef = useRef<number>(0);
@@ -155,12 +159,14 @@ export const SocialPostCard = React.memo(function SocialPostCard({
     return () => document.removeEventListener("mousedown", onOutside);
   }, [menuOpen]);
 
-  // Build unified mixed media list (supports up to 8 reorderable photos/videos)
-  const mediaList = useMemo<Array<{ url: string; type: "image" | "video" }>>(() => {
+  // Build unified mixed media list (supports up to 8 reorderable photos/videos with optional thumbnails/posters)
+  const mediaList = useMemo<
+    Array<{ url: string; type: "image" | "video"; thumbUrl?: string; posterUrl?: string }>
+  >(() => {
     if (Array.isArray(post.mediaItems) && post.mediaItems.length > 0) {
       return post.mediaItems.filter((m) => m && m.url).slice(0, 8);
     }
-    const items: Array<{ url: string; type: "image" | "video" }> = [];
+    const items: Array<{ url: string; type: "image" | "video"; thumbUrl?: string; posterUrl?: string }> = [];
     if (Array.isArray(post.mediaUrls) && post.mediaUrls.length > 0) {
       post.mediaUrls.forEach((u) => {
         if (u) items.push({ url: u, type: isVideoUrl(u) ? "video" : "image" });
@@ -176,6 +182,43 @@ export const SocialPostCard = React.memo(function SocialPostCard({
 
   const safeSlideIdx = Math.min(activeSlideIdx, Math.max(0, mediaList.length - 1));
   const currentMedia = mediaList[safeSlideIdx];
+
+  // Auto-pause feed video when scrolled out of the viewport to save bandwidth & battery
+  useEffect(() => {
+    if (currentMedia?.type !== "video") return;
+    const container = mediaContainerRef.current;
+    const videoEl = videoRef.current;
+    if (!container || !videoEl || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting && !videoEl.paused) {
+          try {
+            videoEl.pause();
+          } catch {}
+        }
+      },
+      { threshold: 0.2 }
+    );
+    obs.observe(container);
+    return () => obs.disconnect();
+  }, [currentMedia?.type, currentMedia?.url]);
+
+  const markMediaFailed = (url: string) => {
+    setFailedMediaUrls((prev) => {
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const retryFailedMedia = (url: string) => {
+    setFailedMediaUrls((prev) => {
+      const next = new Set(prev);
+      next.delete(url);
+      return next;
+    });
+    setRetryNonceMap((prev) => ({ ...prev, [url]: (prev[url] || 0) + 1 }));
+  };
 
   // Resolve PRs (prefer manual user-entered PRs verbatim; fallback to verified strength/workout PRs)
   const prList = useMemo<Array<{ exerciseName: string; oneRmLabel: string }>>(() => {
@@ -346,7 +389,11 @@ export const SocialPostCard = React.memo(function SocialPostCard({
     : "";
 
   return (
-    <article className="w-full bg-[#1E1E20] text-white border-b border-white/10">
+    <article
+      id={`social-post-${post.id}`}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "0 540px" }}
+      className="w-full bg-[#1E1E20] text-white border-b border-white/10"
+    >
       {/* Repost Attribution */}
       {post.repostedFrom && (
         <div className="px-4 pt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-[#8E8E93]">
@@ -588,23 +635,46 @@ export const SocialPostCard = React.memo(function SocialPostCard({
       {/* 3. MEDIA CAROUSEL (~3:4) WITH SOFT TOP/BOTTOM GRADIENTS & OVERLAYS */}
       {mediaList.length > 0 && currentMedia && (
         <div
+          ref={mediaContainerRef}
           className="relative w-full aspect-[3/4] max-h-[620px] bg-[#0A0A0C] overflow-hidden select-none"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {currentMedia.type === "video" ? (
+          {failedMediaUrls.has(currentMedia.url) ? (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 bg-[#121216] text-center px-6">
+              <p className="text-xs font-bold text-white/85">
+                {currentMedia.type === "video" ? "Video unavailable" : "Image unavailable"}
+              </p>
+              <p className="text-[11px] text-[#8E8E93] max-w-xs">
+                This file could not be loaded right now. Check your connection or tap Retry.
+              </p>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  retryFailedMedia(currentMedia.url);
+                }}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : currentMedia.type === "video" ? (
             <video
-              key={currentMedia.url}
+              ref={videoRef}
+              key={`${currentMedia.url}_${retryNonceMap[currentMedia.url] || 0}`}
               src={currentMedia.url}
+              poster={currentMedia.posterUrl || undefined}
               controls
               playsInline
-              preload="metadata"
+              preload={currentMedia.posterUrl ? "none" : "metadata"}
+              onError={() => markMediaFailed(currentMedia.url)}
               className="w-full h-full object-cover"
             />
           ) : (
             <img
-              key={currentMedia.url}
-              src={currentMedia.url}
+              key={`${currentMedia.url}_${retryNonceMap[currentMedia.url] || 0}`}
+              src={currentMedia.thumbUrl || currentMedia.url}
               alt={post.title || post.userDisplayName}
               onClick={() => {
                 if (!previewMode && onOpenImageLightbox) {
@@ -614,8 +684,10 @@ export const SocialPostCard = React.memo(function SocialPostCard({
                   );
                 }
               }}
+              onError={() => markMediaFailed(currentMedia.url)}
               className="w-full h-full object-cover cursor-pointer"
               loading="lazy"
+              decoding="async"
             />
           )}
 

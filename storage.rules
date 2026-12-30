@@ -203,6 +203,13 @@ service firebase.storage {
       allow delete: if isOwner(userId) || isAdmin();
     }
 
+    // Legacy fallback community post media under users/{userId}/community/*: readable by signed-in feed viewers
+    match /users/{userId}/community/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() || (isOwner(userId) && isValidCommunityMediaPayload());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
     // Athlete-owned uploads: every signed-in user can upload/manage files in their own folder
     match /users/{userId}/{allPaths=**} {
       allow read: if isOwner(userId) || isAdmin();

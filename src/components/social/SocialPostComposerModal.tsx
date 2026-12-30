@@ -27,6 +27,11 @@ import {
   updateCommunityPost,
   uploadCommunityMediaWithPath,
 } from "../../services/communityService";
+import {
+  blobToNamedFile,
+  generateVideoPoster,
+  optimizeFeedImage,
+} from "../../utils/mediaOptimizer";
 import { AudioRecorderManager, AudioRecordingResult } from "../../utils/audioRecorder";
 import { registerOverlayBackHandler } from "../../utils/backNavigation";
 import {
@@ -59,6 +64,8 @@ interface MixedMediaItem {
   file?: File;
   url: string;
   type: "image" | "video";
+  thumbUrl?: string;
+  posterUrl?: string;
   storagePath?: string;
   isExisting?: boolean;
 }
@@ -132,12 +139,23 @@ export function SocialPostComposerModal({
 
   const mediaInputRef = useRef<HTMLInputElement | null>(null);
 
+  const revokeAllTempBlobs = (items: MixedMediaItem[]) => {
+    for (const it of items) {
+      if (!it.isExisting && it.url.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(it.url);
+        } catch {}
+      }
+    }
+  };
+
   const closeModal = () => {
     if (submitting) return;
     if (audioManagerRef.current && isRecording) {
       audioManagerRef.current.cancel();
       setIsRecording(false);
     }
+    revokeAllTempBlobs(mediaItems);
     if (controlledClose) {
       controlledClose();
     } else {
@@ -239,6 +257,8 @@ export function SocialPostComposerModal({
               id: `existing_${i}_${m.url.slice(-8)}`,
               url: m.url,
               type: m.type === "video" ? "video" : "image",
+              thumbUrl: m.thumbUrl,
+              posterUrl: m.posterUrl,
               storagePath: editingPost.mediaPaths?.[i],
               isExisting: true,
             });
@@ -247,7 +267,10 @@ export function SocialPostComposerModal({
       } else if (Array.isArray(editingPost.mediaUrls) && editingPost.mediaUrls.length > 0) {
         editingPost.mediaUrls.forEach((u, i) => {
           if (u) {
-            const isVid = /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u) || u.startsWith("data:video/");
+            const isVid =
+              /\.(mp4|webm|mov|m4v|3gp|ogg|ogv|mpeg)(\?|$)/i.test(u) ||
+              /\/videos(%2F|\/)/i.test(u) ||
+              u.startsWith("data:video/");
             restored.push({
               id: `existing_${i}`,
               url: u,
@@ -531,32 +554,102 @@ export function SocialPostComposerModal({
     try {
       const targetPostId = editingPost?.id || `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-      // Upload any newly selected media files while preserving exact user ordering
-      const uploadedItems: Array<{ url: string; type: "image" | "video" }> = [];
+      // Upload any newly selected media files with client-side compression + thumbnails/posters
+      const uploadedItems: Array<{ url: string; type: "image" | "video"; thumbUrl?: string; posterUrl?: string }> = [];
       const uploadedPaths: string[] = [];
       const newCount = mediaItems.filter((m) => Boolean(m.file)).length;
       let doneNew = 0;
 
       for (const item of mediaItems) {
         if (item.isExisting || !item.file) {
-          uploadedItems.push({ url: item.url, type: item.type });
+          uploadedItems.push({
+            url: item.url,
+            type: item.type,
+            ...(item.thumbUrl ? { thumbUrl: item.thumbUrl } : {}),
+            ...(item.posterUrl ? { posterUrl: item.posterUrl } : {}),
+          });
           if (item.storagePath) uploadedPaths.push(item.storagePath);
           continue;
         }
-        const res = await uploadCommunityMediaWithPath(
-          item.file,
-          user.uid,
-          targetPostId,
-          item.type,
-          (pct, status) => {
-            const overall = newCount > 0 ? Math.round(((doneNew + pct / 100) / newCount) * 80) : 50;
-            setUploadPct(overall);
-            setUploadStatus(status);
+
+        let fileToUpload: File | Blob = item.file;
+        let thumbUrl: string | undefined = item.thumbUrl;
+        let posterUrl: string | undefined = item.posterUrl;
+
+        if (item.type === "image") {
+          setUploadStatus("Optimizing photo...");
+          const optimized = await optimizeFeedImage(item.file);
+          fileToUpload = blobToNamedFile(optimized.mainBlob, item.file.name, optimized.mainExt, optimized.mainMime);
+
+          const res = await uploadCommunityMediaWithPath(
+            fileToUpload,
+            user.uid,
+            targetPostId,
+            "image",
+            (pct, status) => {
+              const overall = newCount > 0 ? Math.round(((doneNew + pct / 100) / newCount) * 80) : 50;
+              setUploadPct(overall);
+              setUploadStatus(status);
+            }
+          );
+          if (res.path) uploadedPaths.push(res.path);
+
+          if (optimized.thumbBlob) {
+            try {
+              const thumbFile = blobToNamedFile(
+                optimized.thumbBlob,
+                `${item.file.name}_thumb`,
+                optimized.thumbExt,
+                optimized.thumbMime
+              );
+              const thumbRes = await uploadCommunityMediaWithPath(thumbFile, user.uid, targetPostId, "image");
+              thumbUrl = thumbRes.url;
+              if (thumbRes.path) uploadedPaths.push(thumbRes.path);
+            } catch {
+              // Non-fatal: full optimized image still loads cleanly
+            }
           }
-        );
-        doneNew += 1;
-        uploadedItems.push({ url: res.url, type: item.type });
-        if (res.path) uploadedPaths.push(res.path);
+
+          doneNew += 1;
+          uploadedItems.push({
+            url: res.url,
+            type: "image",
+            ...(thumbUrl ? { thumbUrl } : {}),
+          });
+        } else {
+          // Video upload + lightweight poster frame thumbnail
+          const res = await uploadCommunityMediaWithPath(
+            item.file,
+            user.uid,
+            targetPostId,
+            "video",
+            (pct, status) => {
+              const overall = newCount > 0 ? Math.round(((doneNew + pct / 100) / newCount) * 80) : 50;
+              setUploadPct(overall);
+              setUploadStatus(status);
+            }
+          );
+          if (res.path) uploadedPaths.push(res.path);
+
+          try {
+            const poster = await generateVideoPoster(item.file);
+            if (poster?.posterBlob) {
+              const posterFile = blobToNamedFile(poster.posterBlob, `${item.file.name}_poster`, poster.posterExt, poster.posterMime);
+              const posterRes = await uploadCommunityMediaWithPath(posterFile, user.uid, targetPostId, "image");
+              posterUrl = posterRes.url;
+              if (posterRes.path) uploadedPaths.push(posterRes.path);
+            }
+          } catch {
+            // Non-fatal: video falls back to preload="metadata"
+          }
+
+          doneNew += 1;
+          uploadedItems.push({
+            url: res.url,
+            type: "video",
+            ...(posterUrl ? { posterUrl } : {}),
+          });
+        }
       }
 
       let audioUrl = existingAudioUrl || undefined;

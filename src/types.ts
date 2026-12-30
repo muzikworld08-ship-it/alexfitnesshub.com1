@@ -308,6 +308,8 @@ export interface CommunityPost {
   mediaItems?: Array<{
     url: string;
     type: "image" | "video";
+    thumbUrl?: string;
+    posterUrl?: string;
   }>;
   authorBadgeTitle?: string;
   authorBadgeVariant?: "silver" | "gold";

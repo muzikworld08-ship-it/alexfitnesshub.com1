@@ -267,16 +267,9 @@ function FitnessAppContent() {
   }, [isBootBlocking]);
 
   useEffect(() => {
-    const prev = prevMajorViewRef.current;
     prevMajorViewRef.current = currentView;
-    if (prev !== currentView && MAJOR_PROGRAM_VIEWS.has(currentView)) {
-      setIsRouteTransitionLoader(true);
-      const timer = window.setTimeout(() => {
-        setIsRouteTransitionLoader(false);
-      }, 150);
-      return () => window.clearTimeout(timer);
-    }
-  }, [currentView, MAJOR_PROGRAM_VIEWS]);
+    setIsRouteTransitionLoader(false);
+  }, [currentView]);
 
   const { pullDistance, isRefreshing } = usePullToRefresh({
     enabled: currentView !== "admin",
@@ -286,11 +279,31 @@ function FitnessAppContent() {
     },
   });
 
-  // Warm critical media cache after initial 2s boot window
+  // Warm critical media cache & prefetch core navigation chunks during idle time for instant tab switching
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
+    if (typeof window === "undefined") return;
+    import("./utils/imageCache").then((m) => m.preloadCriticalFitnessAssets());
+
+    const prefetchCoreRoutes = () => {
+      void import("./components/CardioView");
+      void import("./components/PricingView");
+      void import("./components/ProfileView");
+      void import("./components/CommunityView");
+      void import("./components/WorkoutsModuleView");
+      void import("./components/NutritionView");
+    };
+
+    const ric = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
+    if (typeof ric === "function") {
+      const id = ric(prefetchCoreRoutes, { timeout: 2500 });
+      return () => {
+        try {
+          (window as any).cancelIdleCallback?.(id);
+        } catch {}
+      };
     }
+    const t = window.setTimeout(prefetchCoreRoutes, 1200);
+    return () => window.clearTimeout(t);
   }, []);
 
   // Global offline-run auto-sync & restart recovery check
