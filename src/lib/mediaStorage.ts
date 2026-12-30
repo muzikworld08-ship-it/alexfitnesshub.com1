@@ -117,8 +117,14 @@ export async function uploadAdminMedia(
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success || !data.url) {
-    throw new Error(data.error || "Failed to upload media. Please try again.");
+  if (
+    !res.ok ||
+    !data.success ||
+    data.storage !== "firebase" ||
+    typeof data.url !== "string" ||
+    !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
+  ) {
+    throw new Error(data.error || "Failed to upload media to Firebase Storage. Please try again.");
   }
   if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
   return data.url;

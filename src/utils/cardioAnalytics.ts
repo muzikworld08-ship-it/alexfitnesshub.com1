@@ -1,7 +1,9 @@
 import {
   CardioActivityConfig,
+  CardioActivityDraft,
   CardioActivityRecord,
   CardioActivityType,
+  CardioCompletionDraft,
   CardioIntelligenceReport,
   CardioPaceProfile,
   CardioSplit,
@@ -318,7 +320,7 @@ export function formatCardioTimeRange(
 }
 
 /**
- * Filters low-accuracy fixes (> 30m), stationary jitter (< 3m unless speed > 1 m/s),
+ * Filters low-accuracy fixes (> 25m), stationary jitter (< 3m or low speed noise),
  * >30s GPS gap jumps, and unrealistic teleport spikes.
  */
 export function evaluateGpsStep(
@@ -333,7 +335,7 @@ export function evaluateGpsStep(
   isMoving: boolean;
   gapSkipped?: boolean;
 } {
-  const maxAccuracyM = options?.maxAccuracyM ?? 30;
+  const maxAccuracyM = options?.maxAccuracyM ?? GPS_LOCK_ACCURACY_M;
   if (
     !Number.isFinite(candidate.lat) ||
     !Number.isFinite(candidate.lng) ||
@@ -398,8 +400,12 @@ export function evaluateGpsStep(
       ? candidate.speed
       : derivedSpeedMs;
 
-  // Stationary jitter filter: ignore steps < 3m unless moving faster than 1 m/s
-  if (distM < 3 && chipSpeedMs <= 1.0 && derivedSpeedMs <= 1.0) {
+  // Stationary jitter filter: ignore steps < 3m unless moving faster than 1 m/s,
+  // and ignore small GPS wobble (< 5m) when both chip speed & derived speed indicate standing still
+  if (
+    (distM < 3 && chipSpeedMs <= 1.0 && derivedSpeedMs <= 1.0) ||
+    (distM < 5 && chipSpeedMs < 0.45 && derivedSpeedMs < 0.45)
+  ) {
     return { accepted: false, deltaMeters: 0, instantSpeedKmh: 0, isMoving: false };
   }
 
@@ -411,6 +417,80 @@ export function evaluateGpsStep(
     deltaMeters: distM,
     instantSpeedKmh: Number(chipSpeedKmh.toFixed(1)),
     isMoving: chipSpeedKmh >= movingThresholdKmh || distM >= 4
+  };
+}
+
+export function generateUniqueCardioRunId(prefix: string = "cardio"): string {
+  const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, "") || "cardio";
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "").slice(0, 12)
+      : `${Math.random().toString(36).slice(2, 8)}${Math.random().toString(36).slice(2, 8)}`;
+  return `${safePrefix}_${Date.now()}_${rand}`;
+}
+
+export function buildCompletionDraftFromActivityDraft(
+  draft: CardioActivityDraft
+): CardioCompletionDraft {
+  const userTimeZone = resolveDeviceTimeZone();
+  const points = Array.isArray(draft.points) ? draft.points : [];
+  const hrSamples = Array.isArray(draft.heartRateSamples) ? draft.heartRateSamples : [];
+  const hasHeartRate = hrSamples.length > 0;
+  const heartRateAvg = hasHeartRate
+    ? Math.round(hrSamples.reduce((a, b) => a + b, 0) / hrSamples.length)
+    : undefined;
+  const heartRateMax = hasHeartRate ? Math.max(...hrSamples) : undefined;
+
+  const isOutdoor = getActivityConfig(draft.activityType).usesGps;
+  const computed =
+    isOutdoor && points.length >= 2 ? computeRouteDistanceAndElevation(points) : null;
+  const distanceKm = Number(
+    (
+      (typeof draft.manualDistanceKm === "number" ? draft.manualDistanceKm : undefined) ??
+      (draft.distanceKm > 0 ? draft.distanceKm : computed?.distanceKm || 0)
+    ).toFixed(2)
+  );
+  const elevationGainM =
+    draft.elevationGainM > 0 ? draft.elevationGainM : computed?.elevationGainM || 0;
+  const maxSpeedKmh =
+    draft.maxSpeedKmh > 0 ? draft.maxSpeedKmh : computed?.maxSpeedKmh || 0;
+
+  const startMs = draft.startedAt || (points[0]?.timestamp ?? Date.now());
+  const lastPointMs =
+    points.length > 0 ? points[points.length - 1].timestamp : draft.lastTickMs || startMs;
+  const endMs = Math.max(startMs + 1000, draft.lastTickMs || lastPointMs);
+  const movingTimeSec = Math.max(
+    1,
+    Math.round((draft.accumulatedMovingMs || 0) / 1000) ||
+      Math.round((endMs - startMs) / 1000)
+  );
+  const elapsedTimeSec = Math.max(
+    movingTimeSec,
+    Math.round((endMs - startMs) / 1000)
+  );
+
+  const startTimeIso = new Date(startMs).toISOString();
+  const endTimeIso = new Date(endMs).toISOString();
+
+  return {
+    id: draft.id,
+    activityType: draft.activityType,
+    startTimeIso,
+    endTimeIso,
+    userTimeZone,
+    localStartTimeLabel: formatCardioLocalTimeWithZone(startTimeIso, userTimeZone),
+    localEndTimeLabel: formatCardioLocalTimeWithZone(endTimeIso, userTimeZone),
+    movingTimeSec,
+    elapsedTimeSec,
+    distanceKm,
+    elevationGainM,
+    maxSpeedKmh,
+    points,
+    heartRateAvg,
+    heartRateMax,
+    hasHeartRate,
+    isManualOrIndoor: !isOutdoor,
+    ...(draft.workoutContext ? { workoutContext: draft.workoutContext } : {})
   };
 }
 

@@ -23,6 +23,8 @@ export interface ProgramCatalogEntry {
   sortOrder: number;
   thumbnailUrl: string;
   heroImageUrl: string;
+  thumbnailStoragePath?: string;
+  heroImageStoragePath?: string;
   routeView: string;
   isCoreFlagship: boolean;
   catalogGroup?: "challenge" | "academy";
@@ -230,8 +232,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 1,
-    thumbnailUrl: "/assets/programs/immortal-90-day.jpg",
-    heroImageUrl: "/assets/programs/immortal-90-day.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "immortal-90",
     isCoreFlagship: true,
     catalogGroup: "challenge",
@@ -253,8 +255,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 2,
-    thumbnailUrl: "/assets/programs/home-workout-180-day.jpg",
-    heroImageUrl: "/assets/programs/home-workout-180-day.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "home-workout-challenge",
     isCoreFlagship: true,
     catalogGroup: "challenge",
@@ -276,8 +278,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 3,
-    thumbnailUrl: "/assets/programs/women-confidence.jpg",
-    heroImageUrl: "/assets/programs/women-confidence.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "women-confidence",
     isCoreFlagship: true,
     catalogGroup: "challenge",
@@ -299,8 +301,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 4,
-    thumbnailUrl: "/assets/programs/belly-fat-shred.jpg",
-    heroImageUrl: "/assets/programs/belly-fat-shred.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "belly-fat-shred",
     isCoreFlagship: true,
     catalogGroup: "challenge",
@@ -322,8 +324,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 5,
-    thumbnailUrl: "/assets/programs/hybrid-warrior-180.jpg",
-    heroImageUrl: "/assets/programs/hybrid-warrior-180.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "hybrid-warrior-180",
     isCoreFlagship: true,
     catalogGroup: "challenge",
@@ -367,8 +369,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 99,
-    thumbnailUrl: "/assets/programs/programs-academy.jpg",
-    heroImageUrl: "/assets/programs/programs-academy.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "lifestyle-academy",
     isCoreFlagship: true,
     catalogGroup: "academy",
@@ -390,8 +392,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: true,
     published: true,
     sortOrder: 98,
-    thumbnailUrl: "/assets/programs/programs-academy.jpg",
-    heroImageUrl: "/assets/programs/programs-academy.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "posture-vitality",
     isCoreFlagship: true,
     catalogGroup: "academy",
@@ -413,8 +415,8 @@ export const CORE_PROGRAM_CATALOG_UI: ProgramCatalogEntry[] = [
     isPremium: false,
     published: true,
     sortOrder: 100,
-    thumbnailUrl: "/assets/programs/home-workout-180-day.jpg",
-    heroImageUrl: "/assets/programs/home-workout-180-day.jpg",
+    thumbnailUrl: "",
+    heroImageUrl: "",
     routeView: "free-workout",
     isCoreFlagship: false,
     catalogGroup: "academy",
@@ -479,40 +481,12 @@ export function isEphemeralServerAssetUrl(url?: string | null): boolean {
 }
 
 /**
- * Returns a guaranteed static `/assets/programs/*.jpg` fallback URL for any challenge/program,
- * so cards and hero banners never render broken 404 boxes even if Firestore contains legacy paths.
+ * Hardcoded stock program artwork fallback has been removed so deleted or missing
+ * images render a clean blank placeholder rather than resurrecting old photos.
  */
 export function getProgramFallbackArtwork(
-  entryOrId?: Pick<ProgramCatalogEntry, "id" | "programId" | "title" | "category" | "environment" | "audience"> | string | null,
-  slot: "thumbnail" | "hero" = "thumbnail"
+  _entryOrId?: Pick<ProgramCatalogEntry, "id" | "programId" | "title" | "category" | "environment" | "audience"> | string | null,
+  _slot: "thumbnail" | "hero" = "thumbnail"
 ): string {
-  const rawId = typeof entryOrId === "string" ? entryOrId : (entryOrId?.id || entryOrId?.programId || "");
-  const normalized = normalizeProgramCatalogKey(rawId);
-  const coreMatch = CORE_PROGRAM_CATALOG_UI.find((p) => p.id === normalized || p.programId === normalized);
-  if (coreMatch) {
-    const candidate = slot === "hero" ? coreMatch.heroImageUrl : coreMatch.thumbnailUrl;
-    if (candidate) return candidate;
-  }
-
-  const text = typeof entryOrId === "string"
-    ? entryOrId.toLowerCase()
-    : `${rawId} ${entryOrId?.title || ""} ${entryOrId?.category || ""} ${entryOrId?.audience || ""}`.toLowerCase();
-
-  if (text.includes("women") || text.includes("female") || text.includes("hourglass")) {
-    return "/assets/programs/women-confidence.jpg";
-  }
-  if (text.includes("belly") || text.includes("weight_loss") || text.includes("weight loss") || text.includes("shred")) {
-    return "/assets/programs/belly-fat-shred.jpg";
-  }
-  if (text.includes("hybrid") || text.includes("warrior") || text.includes("combat")) {
-    return "/assets/programs/hybrid-warrior-180.jpg";
-  }
-  if (text.includes("posture") || text.includes("academy") || text.includes("mobility")) {
-    return "/assets/programs/programs-academy.jpg";
-  }
-  const env = typeof entryOrId === "object" && entryOrId ? entryOrId.environment : undefined;
-  if (env === "home" || text.includes("home")) {
-    return "/assets/programs/home-workout-180-day.jpg";
-  }
-  return "/assets/programs/immortal-90-day.jpg";
+  return "";
 }

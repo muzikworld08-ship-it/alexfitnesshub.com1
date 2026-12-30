@@ -52,7 +52,7 @@ import {
   POST_CREATED_EVENT,
   POST_UPDATED_EVENT,
 } from "./SocialPostComposerModal";
-import { buildSampleShowcasePosts, isSamplePost } from "../../utils/socialPostStats";
+import { isSamplePost } from "../../utils/socialPostStats";
 import type {
   CommunityCommentItem,
   CommunityPost,
@@ -149,13 +149,6 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
             const existing = new Set(prev.map((p) => p.id));
             return [...prev, ...res.posts.filter((p) => !existing.has(p.id))];
           });
-        } else if (
-          res.posts.length === 0 &&
-          feedTab === "discover" &&
-          selectedCategory === "All" &&
-          !searchQuery.trim()
-        ) {
-          setPosts(buildSampleShowcasePosts());
         } else {
           setPosts(res.posts);
         }
@@ -333,7 +326,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         post.userId,
         post.content
       );
-    } catch {
+    } catch (err: any) {
       // Revert optimistic state
       setLikedPostIds((prev) => {
         const next = new Set(prev);
@@ -348,7 +341,8 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
             : p
         )
       );
-      notify("Could not save like. Please retry.", "error");
+      const errMsg = err?.message || err?.code || "Could not save like. Please retry.";
+      notify(String(errMsg), "error");
     } finally {
       setPendingLikeIds((prev) => {
         const next = new Set(prev);
@@ -539,17 +533,24 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
 
     setDeletingPost(true);
     try {
+      const mediaUrls = [
+        ...(Array.isArray(confirmDeletePost.mediaUrls) ? confirmDeletePost.mediaUrls : []),
+        ...(confirmDeletePost.imageUrl ? [confirmDeletePost.imageUrl] : []),
+        ...(confirmDeletePost.videoUrl ? [confirmDeletePost.videoUrl] : []),
+        ...(confirmDeletePost.audioUrl ? [confirmDeletePost.audioUrl] : []),
+      ];
       await deleteCommunityPost(
         confirmDeletePost.id,
         user.uid,
         isAdmin,
-        confirmDeletePost.mediaPaths
+        confirmDeletePost.mediaPaths,
+        mediaUrls
       );
       setPosts((prev) => prev.filter((p) => p.id !== confirmDeletePost.id));
       setConfirmDeletePost(null);
       notify("Post deleted.", "success");
-    } catch {
-      notify("Failed to delete post.", "error");
+    } catch (err: any) {
+      notify(err?.message || "Failed to delete post.", "error");
     } finally {
       setDeletingPost(false);
     }

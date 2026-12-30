@@ -255,33 +255,26 @@ export async function uploadMediaToCloudWithHash(
     });
 
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success && data.url) {
+    if (
+      res.ok &&
+      data.success &&
+      data.storage === "firebase" &&
+      typeof data.url === "string" &&
+      /^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
+    ) {
       if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
       return { url: data.url, sha256: sha256 || "" };
     }
-    serverUploadError = data?.error || `Upload endpoint returned HTTP ${res.status}`;
+    serverUploadError = data?.error || `Firebase Storage upload endpoint returned HTTP ${res.status}`;
   } catch (srvErr: any) {
     serverUploadError = srvErr?.message || serverUploadError;
-    console.warn("[MediaStorage] Server cloud upload fallback warning:", srvErr);
+    console.warn("[MediaStorage] Server Firebase Storage upload warning:", srvErr);
   }
 
-  console.warn("[MediaStorage] Cloud upload notice, falling back to permanent base64 data URL:", directStorageErr || serverUploadError);
-  try {
-    const buf = await (fileBlob as Blob).arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    let binary = "";
-    const chunkSize = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-    }
-    const fallbackDataUrl = `data:${contentType};base64,${btoa(binary)}`;
-    return { url: fallbackDataUrl, sha256: sha256 || "" };
-  } catch (err) {
-    const directMsg = String(directStorageErr?.code || "").includes("unauthorized")
-      ? "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published. "
-      : "";
-    throw new Error(`${directMsg}Server upload failed: ${serverUploadError}`);
-  }
+  const directMsg = String(directStorageErr?.code || "").includes("unauthorized")
+    ? "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published. "
+    : "";
+  throw new Error(`${directMsg}Firebase Storage upload failed: ${serverUploadError}`);
 }
 
 /**

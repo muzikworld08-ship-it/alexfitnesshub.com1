@@ -18,7 +18,7 @@ function buildMetadataPlugin(): Plugin {
     transformIndexHtml(html) {
       return html.replace(/__BUILD_ID__/g, buildId);
     },
-    generateBundle() {
+    generateBundle(_options, bundle) {
       const metadata = {
         buildId,
         commit,
@@ -36,6 +36,34 @@ function buildMetadataPlugin(): Plugin {
         type: "asset",
         fileName: "commit.txt",
         source: commit
+      });
+
+      const precacheUrls = new Set<string>([
+        "/",
+        "/index.html",
+        "/manifest.json",
+        "/offline.html",
+        "/favicon.png",
+        "/apple-touch-icon.png",
+        "/icons/icon-192.png",
+        "/icons/icon-512.png"
+      ]);
+      for (const fileName of Object.keys(bundle)) {
+        if (/\.(js|mjs|css|woff2?|ttf|png|jpg|jpeg|svg|webp|ico)$/i.test(fileName)) {
+          precacheUrls.add("/" + fileName.replace(/^\/+/, ""));
+        }
+      }
+      this.emitFile({
+        type: "asset",
+        fileName: "offline-precache.json",
+        source: JSON.stringify(
+          {
+            version: buildId,
+            urls: Array.from(precacheUrls)
+          },
+          null,
+          2
+        )
       });
     }
   };

@@ -137,6 +137,15 @@ export default function CardioActivityDetailModal({
               <span className="px-2 py-0.5 rounded bg-black/10 dark:bg-white/10 text-[#171717] dark:text-neutral-200">
                 {activity.visibility === "public" ? "Public" : "Private"}
               </span>
+              {activity.syncState === "pending" ? (
+                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                  Waiting to sync
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                  Synced
+                </span>
+              )}
             </div>
             <h2 className="text-lg sm:text-xl font-black tracking-tight truncate mt-0.5">
               {activity.title}

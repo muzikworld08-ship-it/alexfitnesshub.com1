@@ -301,55 +301,13 @@ export async function uploadProductImageFile(params: {
       mode: "storage",
       sizeBytes: compressed.blob.size,
     };
-  } catch (storageErr) {
-    console.warn("[ProductImageUpload] Firebase Storage unavailable, falling back to <=150KB Firestore subcollection:", storageErr);
+  } catch (storageErr: any) {
+    const code = String(storageErr?.code || "").toLowerCase();
+    const message = code.includes("unauthorized")
+      ? "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published."
+      : storageErr?.message || "Failed to upload product image to Firebase Storage.";
+    throw new Error(message);
   }
-
-  // 2. Fallback: Compress strictly <= 150 KB and store in Firestore images subcollection
-  onProgress?.(55);
-  const fallbackCompressed = await compressImageForProduct(file, {
-    maxSide: 1080,
-    maxBytes: FALLBACK_MAX_IMAGE_BYTES,
-    preferWebp: false, // JPEG is universally small & fast for data URLs
-    initialQuality: 0.76,
-  });
-
-  const dataUrl = await blobToDataUrl(fallbackCompressed.blob);
-  const imageId = `img_${Date.now()}_${uniqueRand}`;
-  const refToken = `firestore-img://${firestoreCollection}/${productId}/${imageId}`;
-
-  if (db) {
-    const docRef = doc(db, firestoreCollection, productId, "images", imageId);
-    const writeRes = await safeFirestoreSetDocWithResult(
-      docRef,
-      {
-        id: imageId,
-        productId,
-        index: slotIndex,
-        dataUrl,
-        mimeType: fallbackCompressed.mimeType,
-        sizeBytes: fallbackCompressed.blob.size,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-    if (!writeRes.ok) {
-      throw new Error(writeRes.error || "Unable to upload product image to Storage or Firestore.");
-    }
-  } else {
-    throw new Error("Firebase Storage and Firestore are unavailable.");
-  }
-
-  cacheFallbackMapping(refToken, dataUrl);
-  onProgress?.(100);
-
-  return {
-    url: refToken,
-    previewUrl: dataUrl,
-    storagePath: refToken,
-    mode: "firestore-fallback",
-    sizeBytes: fallbackCompressed.blob.size,
-  };
 }
 
 export async function deleteSingleProductMediaAsset(params: {

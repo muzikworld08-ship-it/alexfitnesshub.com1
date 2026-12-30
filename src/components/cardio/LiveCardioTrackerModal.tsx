@@ -41,6 +41,7 @@ import {
   formatCardioLocalTimeWithZone,
   formatDurationClock,
   formatPace,
+  generateUniqueCardioRunId,
   getActivityConfig,
   GPS_APPROX_WARN_ACCURACY_M,
   GPS_APPROX_WARN_DELAY_SEC,
@@ -56,7 +57,9 @@ import {
   smoothGpsPointKalman
 } from "../../utils/cardioAnalytics";
 import {
+  appendActiveCardioPointAsync,
   checkLocationPermissionStatus,
+  clearActiveCardioDraftAsync,
   connectBluetoothHeartRateMonitor,
   GpsDiagnosticSnapshot,
   GpsTrackingHandle,
@@ -110,7 +113,7 @@ export default function LiveCardioTrackerModal({
   const config = getActivityConfig(actType);
 
   const [sessionId] = useState<string>(
-    () => initialDraft?.id || `cardio_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+    () => initialDraft?.id || generateUniqueCardioRunId("cardio")
   );
   const [startedAt, setStartedAt] = useState<number>(() => initialDraft?.startedAt || Date.now());
   const [points, setPoints] = useState<GpsRoutePoint[]>(() => initialDraft?.points || []);
@@ -213,6 +216,12 @@ export default function LiveCardioTrackerModal({
   gatePhaseRef.current = gatePhase;
   const isPausedRef = useRef<boolean>(isPaused);
   isPausedRef.current = isPaused;
+  const autoPausedRef = useRef<boolean>(autoPaused);
+  autoPausedRef.current = autoPaused;
+  const distanceKmRef = useRef<number>(distanceKm);
+  distanceKmRef.current = distanceKm;
+  const elevationGainRef = useRef<number>(elevationGainM);
+  elevationGainRef.current = elevationGainM;
   const pointsRef = useRef<GpsRoutePoint[]>(points);
   pointsRef.current = points;
   const currentHrRef = useRef<number | null>(currentHr);
@@ -411,8 +420,20 @@ export default function LiveCardioTrackerModal({
           setGatePhase("need_prompt");
           return;
         }
-        if (permStatus.isCoarseOnly && permStatus.message) {
-          setGpsDetail(permStatus.message);
+        if (permStatus.isCoarseOnly) {
+          // On Android WebView/Capacitor, coarse permission can be upgraded by explicitly requesting ACCESS_FINE_LOCATION
+          const upgraded = await requestLocationPermission();
+          if (!active) return;
+          if (upgraded.precision) setPermPrecision(upgraded.precision);
+          if (upgraded.isCoarseOnly && (upgraded.message || permStatus.message)) {
+            setGpsDetail(upgraded.message || permStatus.message || "");
+          } else if (upgraded.state === "denied") {
+            setPermStateLabel("denied");
+            setGpsStatus("denied");
+            setGpsDetail(upgraded.message || "Precise location permission is required.");
+            setGatePhase("denied");
+            return;
+          }
         }
       }
 
@@ -492,8 +513,8 @@ export default function LiveCardioTrackerModal({
             return;
           }
 
-          // Strict recording filter: reject > 30m fixes
-          if (acc > 30) {
+          // Strict recording filter: count distance only from readings <= 25m
+          if (acc > GPS_LOCK_ACCURACY_M) {
             return;
           }
 
@@ -547,9 +568,14 @@ export default function LiveCardioTrackerModal({
             justResumedRef.current ? null : prevPoint,
             hrAttached,
             actType,
-            { maxAccuracyM: 30 }
+            { maxAccuracyM: GPS_LOCK_ACCURACY_M }
           );
           if (!step.accepted) {
+            return;
+          }
+
+          // Prevent standing-still GPS jitter from adding distance while auto-paused
+          if (autoPausedRef.current && !(movingNow && step.isMoving)) {
             return;
           }
 
@@ -562,21 +588,38 @@ export default function LiveCardioTrackerModal({
           }
 
           setCurrentSpeedKmh(step.instantSpeedKmh);
+          let nextMaxSpeed = maxSpeedRef.current;
           if (step.instantSpeedKmh > maxSpeedRef.current && step.deltaMeters >= 3) {
+            nextMaxSpeed = step.instantSpeedKmh;
             setMaxSpeedKmh(step.instantSpeedKmh);
           }
 
+          const nextDistKm =
+            step.deltaMeters > 0
+              ? Number((distanceKmRef.current + step.deltaMeters / 1000).toFixed(4))
+              : distanceKmRef.current;
           if (step.deltaMeters > 0) {
-            setDistanceKm((prev) => Number((prev + step.deltaMeters / 1000).toFixed(4)));
+            distanceKmRef.current = nextDistKm;
+            setDistanceKm(nextDistKm);
           }
 
           // 5-point moving average altitude gain (> 3m upward delta)
+          let nextElevationGainM = elevationGainRef.current;
           if (typeof incoming.alt === "number" && Number.isFinite(incoming.alt)) {
-            const gain = pushSmoothedElevationSample(elevStateRef.current, incoming.alt);
-            setElevationGainM(gain);
+            nextElevationGainM = pushSmoothedElevationSample(elevStateRef.current, incoming.alt);
+            elevationGainRef.current = nextElevationGainM;
+            setElevationGainM(nextElevationGainM);
           }
 
           setPoints((prev) => [...prev, hrAttached]);
+          // Incremental write to IndexedDB as each point arrives
+          void appendActiveCardioPointAsync(uid, sessionId, hrAttached, {
+            distanceKm: nextDistKm,
+            elevationGainM: nextElevationGainM,
+            maxSpeedKmh: nextMaxSpeed,
+            accumulatedMovingMs: movingMsRef.current,
+            lastTickMs: nowMs
+          });
         }
       });
     };
@@ -783,7 +826,7 @@ export default function LiveCardioTrackerModal({
   const handleConfirmFinish = async () => {
     await trackerHandleRef.current?.stop();
     bleRef.current?.disconnect();
-    saveActiveCardioDraft(uid, null);
+    await clearActiveCardioDraftAsync(uid);
 
     const hasHeartRate = hrSamples.length > 0;
     const heartRateAvg = hasHeartRate
@@ -821,7 +864,7 @@ export default function LiveCardioTrackerModal({
   const handleConfirmDiscard = async () => {
     await trackerHandleRef.current?.stop();
     bleRef.current?.disconnect();
-    saveActiveCardioDraft(uid, null);
+    await clearActiveCardioDraftAsync(uid);
     onDiscard();
   };
 
@@ -911,6 +954,34 @@ export default function LiveCardioTrackerModal({
             hideTopLeftOverlay={true}
             className="rounded-none border-0"
           />
+          {gatePhase === "recording" &&
+            (permPrecision === "coarse" ||
+              (diagSnapshot.accuracyM !== null &&
+                diagSnapshot.accuracyM > GPS_APPROX_WARN_ACCURACY_M)) && (
+              <div className="fixed top-[calc(env(safe-area-inset-top,0px)+100px)] inset-x-14 sm:inset-x-4 z-[125] flex justify-center pointer-events-none">
+                <div className="max-w-sm rounded-2xl bg-amber-950/95 border border-amber-400/50 px-3.5 py-2.5 text-[11px] text-amber-100 shadow-xl backdrop-blur-md pointer-events-auto space-y-1.5">
+                  <div className="font-bold text-amber-300 uppercase tracking-wider text-[10px]">
+                    Approximate Location Active (Distance Paused &gt; {GPS_LOCK_ACCURACY_M}m)
+                  </div>
+                  <p className="leading-snug text-amber-100/90">
+                    {isCapacitorNative()
+                      ? "Enable Use precise location in Android Settings → Apps → ALEXFITNESSHUB → Permissions → Location."
+                      : isIOSDevice()
+                        ? "Turn on Precise Location in iPhone Settings → Privacy → Location Services → Safari."
+                        : "Tap the 🔒 icon in your address bar → Location → turn Use precise location ON."}
+                  </p>
+                  {isCapacitorNative() && (
+                    <button
+                      type="button"
+                      onClick={() => void openNativeLocationSettings()}
+                      className="px-3 py-1 rounded-full bg-amber-400 text-black text-[10px] font-black uppercase cursor-pointer"
+                    >
+                      Open App Settings
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           {gatePhase === "recording" && !isCapacitorNative() && (
             <div className="fixed top-[calc(env(safe-area-inset-top,0px)+60px)] inset-x-14 sm:inset-x-4 z-[124] flex justify-center pointer-events-none">
               <div className="px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/40 backdrop-blur-md text-[11px] font-semibold text-amber-200 shadow-lg text-center">

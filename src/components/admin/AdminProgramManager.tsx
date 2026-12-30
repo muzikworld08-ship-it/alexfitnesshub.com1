@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { doc } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import {
   AlertCircle,
   ArrowUpDown,
@@ -23,24 +23,23 @@ import {
 } from "lucide-react";
 import {
   db,
+  ensureFirebaseStorage,
   fetchWithFirebaseAuth,
   getFirebaseIdToken,
   logFirebaseError,
   safeFirestoreSetDocWithResult,
-  storage,
   waitForVerifiedFirebaseUid,
 } from "../../lib/firebase";
 import { invalidateProgramCatalogCache, useProgramCatalog } from "../../hooks/useProgramCatalog";
 import {
-  getProgramFallbackArtwork,
   isEphemeralServerAssetUrl,
   ProgramCatalogEntry,
   type ProgramEnvironment,
 } from "../../constants/programCatalog";
 import { ProgramThumbnailImage } from "../ProgramThumbnailImage";
+import { removeOfflineMediaUrl } from "../../services/offlineMediaCache";
 import type { DayCardioAssignment, CardioAssignmentSport } from "../../types/challengeEngine";
 import {
-  DEFAULT_CARDIO_DAY_IMAGE_URL,
   saveCardioDayImageUrl,
   useCardioDayImageUrl,
 } from "../../services/cardioDayMediaService";
@@ -90,6 +89,8 @@ interface ProgramFormDraft {
   sortOrder: number;
   thumbnailUrl: string;
   heroImageUrl: string;
+  thumbnailStoragePath: string;
+  heroImageStoragePath: string;
   routeView: string;
   isCoreFlagship: boolean;
   aiRulesEnabled: boolean;
@@ -186,20 +187,64 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+function extractFirebaseStoragePathFromUrl(url?: string | null): string {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  const match = raw.match(/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/([^?]+)/i);
+  if (match?.[1]) {
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
+async function deleteProgramStorageObject(storagePath?: string | null, fallbackUrl?: string | null): Promise<void> {
+  const resolvedPath = String(storagePath || "").trim() || extractFirebaseStoragePathFromUrl(fallbackUrl);
+  if (fallbackUrl) {
+    await removeOfflineMediaUrl(fallbackUrl).catch(() => {});
+  }
+  if (!resolvedPath) return;
+
+  try {
+    const activeStorage = await ensureFirebaseStorage();
+    if (activeStorage) {
+      await deleteObject(ref(activeStorage, resolvedPath));
+      return;
+    }
+  } catch (clientErr: any) {
+    const code = String(clientErr?.code || "").toLowerCase();
+    if (code.includes("object-not-found")) return;
+    console.warn("[AdminProgramManager] Client Storage delete failed, trying server route:", clientErr?.message || clientErr);
+  }
+
+  const res = await fetchWithFirebaseAuth("/api/media/object", {
+    method: "DELETE",
+    body: JSON.stringify({ storagePath: resolvedPath }),
+  });
+  if (!res.ok && res.status !== 404) {
+    const data = await res.json().catch(() => ({}));
+    console.warn("[AdminProgramManager] Server Storage delete failed:", data?.error || `HTTP ${res.status}`);
+  }
+}
+
 async function uploadBlobToStorageWithTimeout(
   storagePath: string,
   payload: Blob | File,
   contentType: string,
   onProgress?: (pct: number) => void,
-  timeoutMs = 12000
+  timeoutMs = 15000
 ): Promise<string> {
-  if (!storage) {
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
     throw new Error("Firebase Storage is not initialized.");
   }
   return new Promise<string>((resolve, reject) => {
     let settled = false;
     let lastActivityAt = Date.now();
-    const storageRef = ref(storage, storagePath);
+    const storageRef = ref(activeStorage, storagePath);
     const task = uploadBytesResumable(storageRef, payload, {
       contentType,
       cacheControl: "public,max-age=31536000",
@@ -228,7 +273,6 @@ async function uploadBlobToStorageWithTimeout(
         if (settled) return;
         settled = true;
         clearInterval(stallTimer);
-        console.warn(`[AdminProgramManager] Client storage upload notice for ${storagePath}:`, err?.message || err);
         reject(err);
       },
       async () => {
@@ -238,7 +282,6 @@ async function uploadBlobToStorageWithTimeout(
         try {
           resolve(await getDownloadURL(task.snapshot.ref));
         } catch (urlErr: any) {
-          console.warn(`[AdminProgramManager] Client storage getDownloadURL notice for ${storagePath}:`, urlErr?.message || urlErr);
           reject(urlErr);
         }
       }
@@ -250,34 +293,35 @@ async function uploadProgramImageViaServer(
   payload: Blob | File,
   filename: string,
   contentType: string
-): Promise<{ url: string; warning?: string }> {
-  try {
-    const dataUrl = await blobToDataUrl(payload);
-    const res = await fetchWithFirebaseAuth("/api/media/upload", {
-      method: "POST",
-      body: JSON.stringify({
-        fileData: dataUrl,
-        filename,
-        mimeType: contentType,
-        folder: "programs",
-        requirePersistent: true,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.success && typeof data?.url === "string" && data.url) {
-      return {
-        url: data.url,
-        warning: typeof data.warning === "string" ? data.warning : undefined,
-      };
-    }
-    if (data?.url && typeof data.url === "string") {
-      return { url: data.url };
-    }
-  } catch (err) {
-    console.warn("[AdminProgramManager] uploadProgramImageViaServer warning:", err);
+): Promise<{ url: string; storagePath: string }> {
+  const dataUrl = await blobToDataUrl(payload);
+  const res = await fetchWithFirebaseAuth("/api/media/upload", {
+    method: "POST",
+    body: JSON.stringify({
+      fileData: dataUrl,
+      filename,
+      mimeType: contentType,
+      folder: "programs",
+      requirePersistent: true,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (
+    !res.ok ||
+    !data?.success ||
+    data?.storage !== "firebase" ||
+    typeof data?.url !== "string" ||
+    !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
+  ) {
+    throw new Error(
+      data?.error ||
+        `Firebase Storage upload failed (HTTP ${res.status}). Base64 and local disk fallbacks are disabled.`
+    );
   }
-  const fallbackDataUrl = await blobToDataUrl(payload);
-  return { url: fallbackDataUrl };
+  return {
+    url: data.url,
+    storagePath: String(data.storagePath || data.path || extractFirebaseStoragePathFromUrl(data.url)),
+  };
 }
 
 async function uploadProgramImageResilient(params: {
@@ -288,52 +332,51 @@ async function uploadProgramImageResilient(params: {
   filename: string;
   contentType: string;
   onProgress?: (pct: number) => void;
-}): Promise<{ url: string; source: "storage" | "storage_uploads" | "server" }> {
+}): Promise<{ url: string; storagePath: string; source: "storage" | "storage_uploads" | "server" }> {
   const { primaryPath, fallbackStoragePath, payload, filename, contentType, onProgress } = params;
+  let lastError: unknown = null;
 
-  // 1. Primary: Authenticated backend `/api/media/upload` (utilizes cloud storage or permanent backend media URL)
-  try {
-    onProgress?.(30);
-    const serverRes = await uploadProgramImageViaServer(payload, filename, contentType);
-    if (serverRes.url && /^https?:\/\//i.test(serverRes.url)) {
-      onProgress?.(100);
-      return { url: serverRes.url, source: "server" };
-    }
-  } catch (serverErr) {
-    console.warn("[AdminProgramManager] Server media upload attempt failed, falling back to direct storage:", serverErr);
-  }
-
-  // 2. Secondary fallback: Direct client Firebase Storage
-  if (storage) {
+  // 1. Primary: Direct client upload straight to Firebase Storage
+  const activeStorage = await ensureFirebaseStorage();
+  if (activeStorage) {
     try {
-      onProgress?.(50);
+      onProgress?.(15);
       const url = await uploadBlobToStorageWithTimeout(
         primaryPath,
         payload,
         contentType,
         onProgress,
-        8000
+        15000
       );
-      return { url, source: "storage" };
+      return { url, storagePath: primaryPath, source: "storage" };
     } catch (err: any) {
-      console.warn(`[AdminProgramManager] Direct client storage attempt failed:`, err?.message || err);
+      lastError = err;
       try {
         const fallbackUrl = await uploadBlobToStorageWithTimeout(
           fallbackStoragePath,
           payload,
           contentType,
           onProgress,
-          8000
+          15000
         );
-        return { url: fallbackUrl, source: "storage_uploads" };
-      } catch {}
+        return { url: fallbackUrl, storagePath: fallbackStoragePath, source: "storage_uploads" };
+      } catch (fbErr: any) {
+        lastError = fbErr;
+      }
     }
   }
 
-  // 3. Ultimate fallback: return permanent data URL
-  const dataUrl = await blobToDataUrl(payload);
-  onProgress?.(100);
-  return { url: dataUrl, source: "server" };
+  // 2. Secondary fallback: Authenticated backend upload strictly to Firebase Storage (NO local disk, NO base64)
+  try {
+    onProgress?.(45);
+    const serverRes = await uploadProgramImageViaServer(payload, filename, contentType);
+    onProgress?.(100);
+    return { url: serverRes.url, storagePath: serverRes.storagePath, source: "server" };
+  } catch (serverErr: any) {
+    lastError = serverErr || lastError;
+  }
+
+  throw new Error(formatStorageUploadError(lastError));
 }
 
 async function cropSquareImageBlob(file: File, targetSize = 640): Promise<Blob> {
@@ -457,7 +500,9 @@ function toDraft(entry: ProgramCatalogEntry): ProgramFormDraft {
     published: entry.published !== false,
     sortOrder: typeof entry.sortOrder === "number" ? entry.sortOrder : 10,
     thumbnailUrl: entry.thumbnailUrl || "",
-    heroImageUrl: entry.heroImageUrl || entry.thumbnailUrl || "",
+    heroImageUrl: entry.heroImageUrl || "",
+    thumbnailStoragePath: entry.thumbnailStoragePath || extractFirebaseStoragePathFromUrl(entry.thumbnailUrl),
+    heroImageStoragePath: entry.heroImageStoragePath || extractFirebaseStoragePathFromUrl(entry.heroImageUrl),
     routeView: entry.routeView || `custom-program:${entry.id}`,
     isCoreFlagship: Boolean(entry.isCoreFlagship),
     aiRulesEnabled: entry.aiRulesEnabled === true,
@@ -544,10 +589,16 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         filename: `cardio_day_${ts}.${ext}`,
         contentType,
       });
-      const saveRes = await saveCardioDayImageUrl(uploaded.url, "admin");
+      const previousCardioImageUrl = currentCardioImageUrl;
+      const saveRes = await saveCardioDayImageUrl(uploaded.url, "admin", uploaded.storagePath);
       if (!saveRes.success) {
+        // DB failed — clean up newly uploaded orphan and keep old saved image
+        await deleteProgramStorageObject(uploaded.storagePath, uploaded.url);
         setFeedback({ type: "error", text: saveRes.error || "Image uploaded, but saving setting failed." });
       } else {
+        if (previousCardioImageUrl && previousCardioImageUrl !== uploaded.url) {
+          await deleteProgramStorageObject(undefined, previousCardioImageUrl);
+        }
         setCardioImageDraft(uploaded.url);
         invalidateProgramCatalogCache();
         setFeedback({
@@ -587,12 +638,16 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
     setSavingCardioImage(true);
     setFeedback(null);
     try {
-      const res = await saveCardioDayImageUrl(DEFAULT_CARDIO_DAY_IMAGE_URL, "admin");
+      const previousUrl = currentCardioImageUrl;
+      const res = await saveCardioDayImageUrl("", "admin", "");
       if (res.success) {
+        if (previousUrl) {
+          await deleteProgramStorageObject(undefined, previousUrl);
+        }
         setCardioImageDraft("");
-        setFeedback({ type: "success", text: "Global Cardio Day image reset to default." });
+        setFeedback({ type: "success", text: "Global Cardio Day image removed." });
       } else {
-        setFeedback({ type: "error", text: res.error || "Could not reset Cardio Day image." });
+        setFeedback({ type: "error", text: res.error || "Could not remove Cardio Day image." });
       }
     } finally {
       setSavingCardioImage(false);
@@ -626,6 +681,8 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       sortOrder: prefillSlot6 ? 6 : nextDefaultOrder,
       thumbnailUrl: "",
       heroImageUrl: "",
+      thumbnailStoragePath: "",
+      heroImageStoragePath: "",
       routeView: "",
       isCoreFlagship: false,
       challengeMode: "manual",
@@ -717,33 +774,15 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
       });
 
       const downloadUrl = uploaded.url;
+      const newStoragePath = uploaded.storagePath;
+      const previousUrl = slot === "thumbnail" ? editingDraft.thumbnailUrl : editingDraft.heroImageUrl;
+      const previousStoragePath =
+        slot === "thumbnail" ? editingDraft.thumbnailStoragePath : editingDraft.heroImageStoragePath;
       const shouldFillHeroFromThumb =
         slot === "thumbnail" &&
         (!editingDraft.heroImageUrl.trim() || isEphemeralServerAssetUrl(editingDraft.heroImageUrl));
 
-      setEditingDraft((prev) => {
-        if (!prev) return prev;
-        const resolvedId = prev.id.trim() || effectiveId;
-        if (slot === "thumbnail") {
-          return {
-            ...prev,
-            id: resolvedId,
-            thumbnailUrl: downloadUrl,
-            heroImageUrl:
-              !prev.heroImageUrl.trim() || isEphemeralServerAssetUrl(prev.heroImageUrl)
-                ? downloadUrl
-                : prev.heroImageUrl,
-          };
-        }
-        return {
-          ...prev,
-          id: resolvedId,
-          heroImageUrl: downloadUrl,
-        };
-      });
-
-      // Immediately persist uploaded cover artwork to Cloud Firestore when editing an existing program/challenge
-      // so the public website reflects the new image even before submitting other metadata fields.
+      // Save-new-first: persist to Cloud Firestore BEFORE deleting old Storage file or showing success
       let publishedImmediately = false;
       if (!isCreatingNew && db && effectiveId) {
         const nowIso = new Date().toISOString();
@@ -754,37 +793,128 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           ...(slot === "thumbnail"
             ? {
                 thumbnailUrl: downloadUrl,
-                ...(shouldFillHeroFromThumb ? { heroImageUrl: downloadUrl } : {}),
+                thumbnailStoragePath: newStoragePath,
+                ...(shouldFillHeroFromThumb
+                  ? { heroImageUrl: downloadUrl, heroImageStoragePath: newStoragePath }
+                  : {}),
               }
-            : { heroImageUrl: downloadUrl }),
+            : { heroImageUrl: downloadUrl, heroImageStoragePath: newStoragePath }),
         };
-        const [progRes] = await Promise.all([
+        const [progRes, chalRes] = await Promise.all([
           safeFirestoreSetDocWithResult(doc(db, "programs", effectiveId), imagePatch, { merge: true }, true),
-          safeFirestoreSetDocWithResult(doc(db, "challenges", effectiveId), imagePatch, { merge: true }, true).catch(() => ({ ok: false })),
+          safeFirestoreSetDocWithResult(doc(db, "challenges", effectiveId), imagePatch, { merge: true }, true),
         ]);
-        publishedImmediately = progRes.ok === true;
-        if (publishedImmediately) {
-          invalidateProgramCatalogCache();
+        if (!progRes.ok) {
+          // Database write failed — remove the newly uploaded orphan file and keep the previous image intact
+          await deleteProgramStorageObject(newStoragePath, downloadUrl);
+          throw new Error(progRes.error || "Image uploaded, but saving it to Firestore failed. Old image was kept.");
+        }
+        if (!chalRes.ok) {
+          console.warn("[AdminProgramManager] Mirror challenges update warning:", chalRes.error);
+        }
+        publishedImmediately = true;
+        invalidateProgramCatalogCache();
+
+        // Only AFTER Firestore confirms the new URL + path, delete the replaced Storage object and clear cache
+        if (previousUrl && previousUrl !== downloadUrl && previousUrl !== editingDraft.heroImageUrl && previousUrl !== editingDraft.thumbnailUrl) {
+          await deleteProgramStorageObject(previousStoragePath, previousUrl);
+        } else if (previousStoragePath && previousStoragePath !== newStoragePath && !(slot === "thumbnail" && editingDraft.heroImageStoragePath === previousStoragePath) && !(slot === "hero" && editingDraft.thumbnailStoragePath === previousStoragePath)) {
+          await deleteProgramStorageObject(previousStoragePath, previousUrl);
         }
       }
 
+      setEditingDraft((prev) => {
+        if (!prev) return prev;
+        const resolvedId = prev.id.trim() || effectiveId;
+        if (slot === "thumbnail") {
+          return {
+            ...prev,
+            id: resolvedId,
+            thumbnailUrl: downloadUrl,
+            thumbnailStoragePath: newStoragePath,
+            heroImageUrl:
+              !prev.heroImageUrl.trim() || isEphemeralServerAssetUrl(prev.heroImageUrl)
+                ? downloadUrl
+                : prev.heroImageUrl,
+            heroImageStoragePath:
+              !prev.heroImageUrl.trim() || isEphemeralServerAssetUrl(prev.heroImageUrl)
+                ? newStoragePath
+                : prev.heroImageStoragePath,
+          };
+        }
+        return {
+          ...prev,
+          id: resolvedId,
+          heroImageUrl: downloadUrl,
+          heroImageStoragePath: newStoragePath,
+        };
+      });
+
       const slotLabel = slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner";
       const successMsg = publishedImmediately
-        ? `${slotLabel} uploaded to Firebase Storage and published live.`
-        : uploaded.source === "server"
-        ? `${slotLabel} uploaded to Firebase Storage. Click "Save Program" to publish.`
+        ? `${slotLabel} saved to Firebase Storage and published live.`
         : `${slotLabel} uploaded to Firebase Storage. Click "Save Program" to publish.`;
 
       setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "success", text: successMsg } }));
       setFeedback({ type: "success", text: successMsg });
     } catch (err: any) {
-      const errMsg =
-        err?.message || "Failed to upload image. Verify Storage rules or paste an image URL.";
+      const errMsg = err?.message || "Failed to upload image to Firebase Storage.";
       setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "error", text: errMsg } }));
       setFeedback({ type: "error", text: errMsg });
     } finally {
       setUploadingSlot(null);
       setUploadProgress(0);
+    }
+  };
+
+  const handleRemoveImage = async (slot: "thumbnail" | "hero") => {
+    if (!editingDraft) return;
+    const targetUrl = slot === "thumbnail" ? editingDraft.thumbnailUrl : editingDraft.heroImageUrl;
+    const targetPath = slot === "thumbnail" ? editingDraft.thumbnailStoragePath : editingDraft.heroImageStoragePath;
+    const otherUrl = slot === "thumbnail" ? editingDraft.heroImageUrl : editingDraft.thumbnailUrl;
+    const otherPath = slot === "thumbnail" ? editingDraft.heroImageStoragePath : editingDraft.thumbnailStoragePath;
+    const effectiveId = editingDraft.id.trim();
+
+    setUploadingSlot(slot);
+    setFeedback(null);
+    try {
+      if (!isCreatingNew && db && effectiveId) {
+        const patch: Record<string, any> =
+          slot === "thumbnail"
+            ? { thumbnailUrl: "", thumbnailStoragePath: "", updatedAt: new Date().toISOString() }
+            : { heroImageUrl: "", heroImageStoragePath: "", updatedAt: new Date().toISOString() };
+        const [progRes] = await Promise.all([
+          safeFirestoreSetDocWithResult(doc(db, "programs", effectiveId), patch, { merge: true }, true),
+          safeFirestoreSetDocWithResult(doc(db, "challenges", effectiveId), patch, { merge: true }, true),
+        ]);
+        if (!progRes.ok) {
+          throw new Error(progRes.error || "Could not clear image in Firestore.");
+        }
+        invalidateProgramCatalogCache();
+      }
+
+      if (targetUrl && targetUrl !== otherUrl) {
+        await deleteProgramStorageObject(
+          targetPath && targetPath !== otherPath ? targetPath : undefined,
+          targetUrl
+        );
+      }
+
+      setEditingDraft((prev) => {
+        if (!prev) return prev;
+        return slot === "thumbnail"
+          ? { ...prev, thumbnailUrl: "", thumbnailStoragePath: "" }
+          : { ...prev, heroImageUrl: "", heroImageStoragePath: "" };
+      });
+      const slotLabel = slot === "thumbnail" ? "1:1 Thumbnail" : "Hero Banner";
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "success", text: `${slotLabel} removed.` } }));
+      setFeedback({ type: "success", text: `${slotLabel} removed from database and storage.` });
+    } catch (err: any) {
+      const errMsg = err?.message || "Failed to remove image.";
+      setSlotFeedback((prev) => ({ ...prev, [slot]: { type: "error", text: errMsg } }));
+      setFeedback({ type: "error", text: errMsg });
+    } finally {
+      setUploadingSlot(null);
     }
   };
 
@@ -860,9 +990,9 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         published: Boolean(editingDraft.published),
         sortOrder: Number(editingDraft.sortOrder) || 10,
         thumbnailUrl: editingDraft.thumbnailUrl.trim(),
-        heroImageUrl:
-          editingDraft.heroImageUrl.trim() ||
-          editingDraft.thumbnailUrl.trim(),
+        thumbnailStoragePath: editingDraft.thumbnailUrl.trim() ? editingDraft.thumbnailStoragePath.trim() : "",
+        heroImageUrl: editingDraft.heroImageUrl.trim(),
+        heroImageStoragePath: editingDraft.heroImageUrl.trim() ? editingDraft.heroImageStoragePath.trim() : "",
         routeView,
         isCoreFlagship: Boolean(editingDraft.isCoreFlagship),
         challengeMode: normalizeChallengeMode(editingDraft.challengeMode),
@@ -933,7 +1063,9 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
           published: payload.published,
           sortOrder: payload.sortOrder,
           thumbnailUrl: payload.thumbnailUrl,
+          thumbnailStoragePath: payload.thumbnailStoragePath,
           heroImageUrl: payload.heroImageUrl,
+          heroImageStoragePath: payload.heroImageStoragePath,
           aiRulesEnabled: payload.aiRulesEnabled,
           challengeMode: payload.challengeMode,
           ...(payload.aiConfig ? { aiConfig: payload.aiConfig } : {}),
@@ -1076,13 +1208,22 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
         alsoDeleteMirrorCollection: "challenges",
       });
       if (!deleteResult.ok) {
-        throw new Error(deleteResult.error || "Could not archive and delete program document.");
+        throw new Error(deleteResult.error || "Could not delete program document.");
       }
+      // After Firestore confirms delete, remove associated Firebase Storage files and local caches
+      const uniqueDeletes = new Map<string, string>();
+      if (entry.thumbnailUrl) uniqueDeletes.set(entry.thumbnailUrl, entry.thumbnailStoragePath || "");
+      if (entry.heroImageUrl) uniqueDeletes.set(entry.heroImageUrl, entry.heroImageStoragePath || "");
+      await Promise.all(
+        Array.from(uniqueDeletes.entries()).map(([url, sPath]) =>
+          deleteProgramStorageObject(sPath || undefined, url)
+        )
+      );
       invalidateProgramCatalogCache();
       setConfirmDeleteId(null);
       setFeedback({
         type: "success",
-        text: `Archived & deleted "${entry.title}". You can restore it anytime in Data Safety.`,
+        text: `Deleted "${entry.title}" and cleaned up its stored images.`,
       });
     } catch (err: any) {
       setFeedback({
@@ -1638,30 +1779,42 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
               <div className="flex items-center gap-4">
                 <ProgramThumbnailImage
                   src={editingDraft.thumbnailUrl}
-                  fallbackSrc={getProgramFallbackArtwork(editingDraft.id, "thumbnail")}
                   alt={editingDraft.title || "Thumbnail preview"}
                   className="w-20 h-20"
                 />
                 <div className="flex-1 min-w-0 space-y-2">
-                  <label
-                    className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 ${
-                      uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
-                    }`}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>
-                      {uploadingSlot === "thumbnail"
-                        ? `Uploading ${uploadProgress}%...`
-                        : "Upload 1:1 Thumbnail"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingSlot !== null}
-                      onChange={(e) => handleImageUpload("thumbnail", e)}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-bold inline-flex items-center gap-2 ${
+                        uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {uploadingSlot === "thumbnail"
+                          ? `Uploading ${uploadProgress}%...`
+                          : "Upload 1:1 Thumbnail"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingSlot !== null}
+                        onChange={(e) => handleImageUpload("thumbnail", e)}
+                        className="hidden"
+                      />
+                    </label>
+                    {editingDraft.thumbnailUrl && (
+                      <button
+                        type="button"
+                        disabled={uploadingSlot !== null}
+                        onClick={() => handleRemoveImage("thumbnail")}
+                        className="min-h-[42px] px-3 py-2 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={editingDraft.thumbnailUrl}
@@ -1670,7 +1823,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                         prev ? { ...prev, thumbnailUrl: e.target.value } : prev
                       )
                     }
-                    placeholder="/assets/programs/... or https://..."
+                    placeholder="https://firebasestorage.googleapis.com/..."
                     className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white dark:bg-black border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono text-[#171717] dark:text-neutral-200"
                   />
                 </div>
@@ -1716,25 +1869,38 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                   )}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
-                  <label
-                    className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 border border-[var(--border)] dark:border-white/10 ${
-                      uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
-                    }`}
-                  >
-                    <Upload className="w-3.5 h-3.5 text-[#E10600]" />
-                    <span>
-                      {uploadingSlot === "hero"
-                        ? `Uploading ${uploadProgress}%...`
-                        : "Upload Hero Banner"}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingSlot !== null}
-                      onChange={(e) => handleImageUpload("hero", e)}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className={`min-h-[42px] px-3.5 py-2 rounded-xl bg-neutral-900 dark:bg-[#242424] hover:bg-black dark:hover:bg-[#303030] text-white text-xs font-bold inline-flex items-center gap-2 border border-[var(--border)] dark:border-white/10 ${
+                        uploadingSlot !== null ? "opacity-70 cursor-not-allowed pointer-events-none" : "cursor-pointer"
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5 text-[#E10600]" />
+                      <span>
+                        {uploadingSlot === "hero"
+                          ? `Uploading ${uploadProgress}%...`
+                          : "Upload Hero Banner"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingSlot !== null}
+                        onChange={(e) => handleImageUpload("hero", e)}
+                        className="hidden"
+                      />
+                    </label>
+                    {editingDraft.heroImageUrl && (
+                      <button
+                        type="button"
+                        disabled={uploadingSlot !== null}
+                        onClick={() => handleRemoveImage("hero")}
+                        className="min-h-[42px] px-3 py-2 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={editingDraft.heroImageUrl}
@@ -1743,7 +1909,7 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                         prev ? { ...prev, heroImageUrl: e.target.value } : prev
                       )
                     }
-                    placeholder="/assets/programs/... or https://..."
+                    placeholder="https://firebasestorage.googleapis.com/..."
                     className="w-full min-h-[38px] px-3 py-1.5 rounded-lg bg-white dark:bg-black border border-[#D4D4D4] dark:border-neutral-800 text-[11px] font-mono text-[#171717] dark:text-neutral-200"
                   />
                 </div>
@@ -2112,7 +2278,6 @@ export const AdminProgramManager: React.FC<AdminProgramManagerProps> = ({ onEdit
                 <div className="flex items-center gap-4 min-w-0">
                   <ProgramThumbnailImage
                     src={entry.thumbnailUrl}
-                    fallbackSrc={getProgramFallbackArtwork(entry, "thumbnail")}
                     alt={entry.title}
                     className="w-[76px] h-[76px] sm:w-[84px] sm:h-[84px]"
                   />

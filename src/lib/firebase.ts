@@ -177,20 +177,20 @@ try {
     });
   
   if (typeof window !== "undefined") {
-    setTimeout(() => {
-      import("firebase/storage")
-        .then(({ getStorage }) => {
-          if (!storage && app) {
-            storage = getStorage(
-              app,
-              activeFirebaseConfig.storageBucket
-                ? `gs://${activeFirebaseConfig.storageBucket}`
-                : undefined
-            );
-          }
-        })
-        .catch(() => {});
-    }, 500);
+    import("firebase/storage")
+      .then(({ getStorage }) => {
+        if (!storage && app) {
+          storage = getStorage(
+            app,
+            activeFirebaseConfig.storageBucket
+              ? `gs://${activeFirebaseConfig.storageBucket}`
+              : undefined
+          );
+        }
+      })
+      .catch((err) => {
+        console.warn("[Firebase Storage Init] Notice:", err?.message || err);
+      });
   }
 
   if (typeof window !== "undefined" && db) {
@@ -902,6 +902,37 @@ export function subscribeAuthUid(cb: (uid: string | null) => void): () => void {
       } catch {}
     }
   };
+}
+
+let storageInitPromise: Promise<any> | null = null;
+
+/**
+ * Guarantees Firebase Storage is initialized before any upload or delete call,
+ * eliminating the startup race where `storage` was previously undefined for 500ms.
+ */
+export async function ensureFirebaseStorage(): Promise<any> {
+  if (storage) return storage;
+  if (!app) return null;
+  if (!storageInitPromise) {
+    storageInitPromise = import("firebase/storage")
+      .then(({ getStorage }) => {
+        if (!storage && app) {
+          storage = getStorage(
+            app,
+            activeFirebaseConfig.storageBucket
+              ? `gs://${activeFirebaseConfig.storageBucket}`
+              : undefined
+          );
+        }
+        return storage;
+      })
+      .catch((err) => {
+        storageInitPromise = null;
+        console.warn("[Firebase Storage Init] Failed:", err?.message || err);
+        return null;
+      });
+  }
+  return storageInitPromise;
 }
 
 export { app, db, auth, storage, isMockFirebase };

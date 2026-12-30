@@ -54,9 +54,14 @@ import {
   buildRoutePreview,
   redactRouteEndpoints
 } from "../utils/cardioAnalytics";
+import { offlineCardioDb } from "../platform/offlineCardioDb";
 
 const ROUTE_CHUNK_SIZE = 500;
 const LOCAL_HISTORY_LIMIT = 80;
+const inFlightSyncLocks = new Map<
+  string,
+  Promise<{ flushedCount: number; remainingCount: number; lastError?: string }>
+>();
 
 export function getCardioActivitiesCacheKey(uid?: string | null): string {
   return `alexfit_cardio_activities_${uid || "guest"}`;
@@ -113,6 +118,7 @@ export function saveCachedCardioActivities(
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, LOCAL_HISTORY_LIMIT);
   writeJson(getCardioActivitiesCacheKey(uid), sorted);
+  void offlineCardioDb.saveCachedActivities(uid, sorted).catch(() => {});
   syncLegacyProgressTrackerLogs(uid, sorted);
 }
 
@@ -163,6 +169,35 @@ export function getPendingSyncQueue(uid?: string | null): PendingSyncItem[] {
   return readJson<PendingSyncItem[]>(getCardioSyncQueueKey(uid), []);
 }
 
+export async function getPendingSyncQueueAsync(uid?: string | null): Promise<PendingSyncItem[]> {
+  const localQueue = getPendingSyncQueue(uid);
+  try {
+    const idbQueue = await offlineCardioDb.getPendingSyncRuns(uid);
+    const byId = new Map<string, PendingSyncItem>();
+    for (const row of idbQueue) {
+      byId.set(row.activity.id, {
+        activity: { ...row.activity, syncState: "pending" },
+        routePoints: row.routePoints,
+        queuedAt: row.queuedAt
+      });
+    }
+    for (const row of localQueue) {
+      if (!byId.has(row.activity.id)) {
+        byId.set(row.activity.id, {
+          activity: { ...row.activity, syncState: "pending" },
+          routePoints: row.routePoints,
+          queuedAt: row.queuedAt
+        });
+      }
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.queuedAt).getTime() - new Date(a.queuedAt).getTime()
+    );
+  } catch {
+    return localQueue;
+  }
+}
+
 function setPendingSyncQueue(uid: string | null | undefined, queue: PendingSyncItem[]): void {
   writeJson(getCardioSyncQueueKey(uid), queue);
 }
@@ -172,13 +207,25 @@ export function enqueuePendingCardioSync(
   activity: CardioActivityRecord,
   routePoints: GpsRoutePoint[]
 ): void {
+  const pendingActivity: CardioActivityRecord = { ...activity, syncState: "pending" };
+  const queuedAt = new Date().toISOString();
   const existing = getPendingSyncQueue(uid).filter((q) => q.activity.id !== activity.id);
   existing.unshift({
-    activity: { ...activity, syncState: "pending" },
+    activity: pendingActivity,
     routePoints,
-    queuedAt: new Date().toISOString()
+    queuedAt
   });
-  setPendingSyncQueue(uid, existing.slice(0, 20));
+  setPendingSyncQueue(uid, existing.slice(0, 30));
+  void offlineCardioDb
+    .upsertPendingSyncRun(uid, {
+      id: activity.id,
+      queuedAt,
+      attempts: 0,
+      lastError: null,
+      activity: pendingActivity,
+      routePoints
+    })
+    .catch(() => {});
 }
 
 export function removeFromPendingSyncQueue(
@@ -187,6 +234,7 @@ export function removeFromPendingSyncQueue(
 ): void {
   const next = getPendingSyncQueue(uid).filter((q) => q.activity.id !== activityId);
   setPendingSyncQueue(uid, next);
+  void offlineCardioDb.deletePendingSyncRun(activityId).catch(() => {});
 }
 
 /**
@@ -469,30 +517,33 @@ export async function saveCardioActivityIdempotent(
   routePoints: GpsRoutePoint[]
 ): Promise<{ synced: boolean; record: CardioActivityRecord; error?: string; code?: string; docPath?: string }> {
   const uid = activity.userId;
-  // 1. Always save immediately locally + legacy tracker cache first so nothing is lost
+  // 1. Save immediately locally (IndexedDB + localStorage) marked "Waiting to sync" before any network attempt
   const currentLocal = getCachedCardioActivities(uid).filter((a) => a.id !== activity.id);
   const localRecord: CardioActivityRecord = { ...activity, syncState: "pending" };
-  saveCachedCardioActivities(uid, [localRecord, ...currentLocal]);
 
-  // Cache local full route points for offline inspection
+  // Cache local full route points in IndexedDB + localStorage for offline viewing & share cards
   if (routePoints.length > 0) {
     writeJson(`alexfit_cardio_route_${activity.id}`, routePoints.slice(0, 6000));
+    await offlineCardioDb.saveCachedRoute(uid, activity.id, routePoints).catch(() => {});
   }
 
   enqueuePendingCardioSync(uid, localRecord, routePoints);
+  saveCachedCardioActivities(uid, [localRecord, ...currentLocal]);
 
-  // 2. Attempt Firestore idempotent write
+  // 2. Attempt Firestore idempotent write ONLY if online; otherwise preserve pending copy
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return {
       synced: false,
       record: localRecord,
-      error: "Offline — saved locally and queued for automatic cloud sync."
+      error: "Offline — saved on device as Waiting to sync."
     };
   }
 
   const res = await persistActivityAndChunksToFirestore(activity, routePoints);
   if (res.ok) {
+    // Delete pending copy ONLY after Firestore confirms both summary and route chunks
     removeFromPendingSyncQueue(uid, activity.id);
+    await offlineCardioDb.deletePendingSyncRun(activity.id).catch(() => {});
     const syncedRecord: CardioActivityRecord = { ...activity, syncState: "synced" };
     const refreshed = [
       syncedRecord,
@@ -502,6 +553,9 @@ export async function saveCardioActivityIdempotent(
     return { synced: true, record: syncedRecord };
   }
 
+  await offlineCardioDb
+    .updatePendingSyncRunAttempt(activity.id, res.error || res.code || "sync-failed")
+    .catch(() => {});
   return { synced: false, record: localRecord, error: res.error, code: res.code, docPath: res.docPath };
 }
 
@@ -509,50 +563,110 @@ export async function flushPendingCardioSyncQueue(
   uid?: string | null
 ): Promise<{ flushedCount: number; remainingCount: number; lastError?: string }> {
   if (!uid || !db) return { flushedCount: 0, remainingCount: 0 };
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    return {
-      flushedCount: 0,
-      remainingCount: getPendingSyncQueue(uid).length,
-      lastError: "Device is offline."
-    };
-  }
-  const verifiedUid = getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1500));
-  if (!verifiedUid) {
-    return {
-      flushedCount: 0,
-      remainingCount: getPendingSyncQueue(uid).length,
-      lastError: "Sign in to Firebase Auth to complete cloud sync."
-    };
+
+  // Single-flight per-UID mutex prevents duplicate parallel uploads when multiple lifecycle events fire together
+  const existingLock = inFlightSyncLocks.get(uid);
+  if (existingLock) {
+    return existingLock;
   }
 
-  const queue = getPendingSyncQueue(uid);
-  if (queue.length === 0) return { flushedCount: 0, remainingCount: 0 };
+  const runPromise = (async () => {
+    const queue = await getPendingSyncQueueAsync(uid);
+    if (queue.length === 0) return { flushedCount: 0, remainingCount: 0 };
 
-  let flushed = 0;
-  let lastError: string | undefined;
-  for (const item of queue) {
-    const res = await persistActivityAndChunksToFirestore(
-      { ...item.activity, userId: verifiedUid },
-      item.routePoints
-    );
-    if (res.ok) {
-      removeFromPendingSyncQueue(uid, item.activity.id);
-      flushed += 1;
-    } else if (res.error) {
-      lastError = res.code ? `${res.code} on ${res.docPath || "cardio_activities"}: ${res.error}` : res.error;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return {
+        flushedCount: 0,
+        remainingCount: queue.length,
+        lastError: "Device is offline."
+      };
     }
-  }
 
-  if (flushed > 0) {
-    const cached = getCachedCardioActivities(uid);
-    const pendingIds = new Set(getPendingSyncQueue(uid).map((q) => q.activity.id));
-    saveCachedCardioActivities(
-      uid,
-      cached.map((c) => ({ ...c, syncState: pendingIds.has(c.id) ? "pending" : "synced" }))
-    );
-  }
+    const verifiedUid =
+      getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1800));
+    if (!verifiedUid) {
+      return {
+        flushedCount: 0,
+        remainingCount: queue.length,
+        lastError: "Sign in to Firebase Auth to complete cloud sync."
+      };
+    }
 
-  return { flushedCount: flushed, remainingCount: getPendingSyncQueue(uid).length, lastError };
+    let flushed = 0;
+    let lastError: string | undefined;
+    for (const item of queue) {
+      const res = await persistActivityAndChunksToFirestore(
+        { ...item.activity, userId: verifiedUid },
+        item.routePoints
+      );
+      if (res.ok) {
+        // Remove pending copy strictly AFTER database confirmation
+        removeFromPendingSyncQueue(uid, item.activity.id);
+        await offlineCardioDb.deletePendingSyncRun(item.activity.id).catch(() => {});
+        flushed += 1;
+      } else {
+        const errMsg = res.code
+          ? `${res.code} on ${res.docPath || "cardio_activities"}: ${res.error}`
+          : res.error || "Sync failed";
+        lastError = errMsg;
+        await offlineCardioDb
+          .updatePendingSyncRunAttempt(item.activity.id, errMsg)
+          .catch(() => {});
+      }
+    }
+
+    const remainingQueue = await getPendingSyncQueueAsync(uid);
+    const pendingIds = new Set(remainingQueue.map((q) => q.activity.id));
+
+    if (flushed > 0) {
+      const idbCached = await offlineCardioDb.getCachedActivities(uid).catch(() => []);
+      const localCached = getCachedCardioActivities(uid);
+      const mergedMap = new Map<string, CardioActivityRecord>();
+      for (const rec of [...idbCached, ...localCached]) {
+        mergedMap.set(rec.id, {
+          ...rec,
+          syncState: pendingIds.has(rec.id) ? "pending" : "synced"
+        });
+      }
+      saveCachedCardioActivities(uid, Array.from(mergedMap.values()));
+    }
+
+    return {
+      flushedCount: flushed,
+      remainingCount: remainingQueue.length,
+      lastError
+    };
+  })();
+
+  inFlightSyncLocks.set(uid, runPromise);
+  try {
+    return await runPromise;
+  } finally {
+    inFlightSyncLocks.delete(uid);
+  }
+}
+
+async function getOfflineMergedActivities(uid: string): Promise<CardioActivityRecord[]> {
+  const [idbQueue, idbCached] = await Promise.all([
+    offlineCardioDb.getPendingSyncRuns(uid).catch(() => []),
+    offlineCardioDb.getCachedActivities(uid).catch(() => [])
+  ]);
+  const localQueue = getPendingSyncQueue(uid);
+  const localCached = getCachedCardioActivities(uid);
+
+  const byId = new Map<string, CardioActivityRecord>();
+  for (const item of [...idbCached, ...localCached]) {
+    byId.set(item.id, { ...item, syncState: item.syncState || "synced" });
+  }
+  for (const qItem of idbQueue) {
+    byId.set(qItem.activity.id, { ...qItem.activity, syncState: "pending" });
+  }
+  for (const qItem of localQueue) {
+    byId.set(qItem.activity.id, { ...qItem.activity, syncState: "pending" });
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  );
 }
 
 export async function loadUserCardioActivitiesPage(
@@ -564,10 +678,13 @@ export async function loadUserCardioActivitiesPage(
   lastDoc: QueryDocumentSnapshot | null;
   hasMore: boolean;
 }> {
-  const verifiedUid = getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1800));
-  if (!verifiedUid || !db) {
-    const cached = getCachedCardioActivities(uid);
-    return { items: cached, lastDoc: null, hasMore: false };
+  const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+  const verifiedUid = isOffline
+    ? null
+    : getVerifiedFirebaseUid(uid) || (await waitForVerifiedFirebaseUid(uid, 1800));
+  if (!verifiedUid || !db || isOffline) {
+    const mergedOffline = cursor ? [] : await getOfflineMergedActivities(uid);
+    return { items: mergedOffline, lastDoc: null, hasMore: false };
   }
 
   try {
@@ -595,7 +712,7 @@ export async function loadUserCardioActivitiesPage(
     }));
 
     if (!cursor) {
-      const queueItems = getPendingSyncQueue(uid).map((qItem) => qItem.activity);
+      const queueItems = (await getPendingSyncQueueAsync(uid)).map((qItem) => qItem.activity);
       const seenIds = new Set([...remoteItems.map((r) => r.id), ...queueItems.map((q) => q.id)]);
       const seenFingerprints = new Set(
         [...remoteItems, ...queueItems].map(
@@ -603,7 +720,7 @@ export async function loadUserCardioActivitiesPage(
         )
       );
 
-      // Recover legacy saved cardio diary entries (e.g., 4.11 km / 10 km manual logs) without double counting
+      // Recover legacy saved cardio diary entries without double counting
       const legacyEntries = readJson<
         Array<{
           id: string;
@@ -696,14 +813,18 @@ export async function loadUserCardioActivitiesPage(
     };
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, "cardio_activities");
-    const cached = getCachedCardioActivities(uid);
-    return { items: cached, lastDoc: null, hasMore: false };
+    const mergedOffline = cursor ? [] : await getOfflineMergedActivities(uid);
+    return { items: mergedOffline, lastDoc: null, hasMore: false };
   }
 }
 
 export async function loadActivityRoutePoints(activityId: string): Promise<GpsRoutePoint[]> {
-  const local = readJson<GpsRoutePoint[]>(`alexfit_cardio_route_${activityId}`, []);
-  if (!db) return local;
+  const idbRoute = await offlineCardioDb.getCachedRoute(activityId).catch(() => null);
+  const local =
+    idbRoute && idbRoute.length > 0
+      ? idbRoute
+      : readJson<GpsRoutePoint[]>(`alexfit_cardio_route_${activityId}`, []);
+  if (!db || (typeof navigator !== "undefined" && !navigator.onLine)) return local;
 
   try {
     const chunksSnap = await getDocs(
@@ -723,6 +844,7 @@ export async function loadActivityRoutePoints(activityId: string): Promise<GpsRo
     });
     if (combined.length > 0) {
       writeJson(`alexfit_cardio_route_${activityId}`, combined);
+      void offlineCardioDb.saveCachedRoute(undefined, activityId, combined).catch(() => {});
       return combined;
     }
     return local;
@@ -802,6 +924,7 @@ export async function deleteCardioActivityById(
   const cached = getCachedCardioActivities(uid).filter((a) => a.id !== activityId);
   saveCachedCardioActivities(uid, cached);
   removeFromPendingSyncQueue(uid, activityId);
+  void offlineCardioDb.deleteCachedActivity(activityId).catch(() => {});
   try {
     localStorage.removeItem(`alexfit_cardio_route_${activityId}`);
   } catch {}

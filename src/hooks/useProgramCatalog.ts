@@ -3,8 +3,6 @@ import { collection, getDocs, limit, onSnapshot, query, where } from "firebase/f
 import { db } from "../lib/firebase";
 import {
   CORE_PROGRAM_CATALOG_UI,
-  getProgramFallbackArtwork,
-  isEphemeralServerAssetUrl,
   normalizeProgramCatalogKey,
   type ProgramCatalogEntry,
   type ProgramEnvironment,
@@ -58,9 +56,14 @@ function pickPreferredMediaUrl(
   fallback: string,
   _allowEphemeralRaw: boolean = true
 ): string {
-  const clean = typeof candidate === "string" ? candidate.trim() : "";
-  if (!clean) return fallback;
-  return clean;
+  // If the Firestore document explicitly set the field to empty string (""), respect the deletion!
+  if (typeof candidate === "string") {
+    const clean = candidate.trim();
+    if (!clean) return "";
+    if (clean.startsWith("data:") || clean.startsWith("blob:")) return "";
+    return clean;
+  }
+  return fallback;
 }
 
 export interface UseProgramCatalogResult {
@@ -252,10 +255,14 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category || existing.category,
           audience: data.audience || existing.audience,
         });
-        const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
-        const fallbackHero = getProgramFallbackArtwork(existing, "hero");
-        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl || data.imageUrl, existing.thumbnailUrl || fallbackThumb, true);
-        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.imageUrl || data.thumbnailUrl, existing.heroImageUrl || fallbackHero, true);
+        const nextThumb = pickPreferredMediaUrl(
+          data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl,
+          existing.thumbnailUrl || ""
+        );
+        const nextHero = pickPreferredMediaUrl(
+          data.heroImageUrl !== undefined ? data.heroImageUrl : (data.imageUrl !== undefined ? data.imageUrl : data.thumbnailUrl),
+          existing.heroImageUrl || ""
+        );
         mergedMap.set(normalizedKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -309,6 +316,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : existing.thumbnailStoragePath,
+          heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : existing.heroImageStoragePath,
           customWorkouts: Array.isArray(data.workouts) ? data.workouts : existing.customWorkouts,
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : existing.updatedAt,
         });
@@ -327,16 +336,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category,
           audience: data.audience,
         });
-        const fallbackThumb = getProgramFallbackArtwork(
-          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
-          "thumbnail"
-        );
-        const fallbackHero = getProgramFallbackArtwork(
-          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
-          "hero"
-        );
-        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, includeUnpublished ? "" : fallbackThumb, includeUnpublished);
-        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.thumbnailUrl, includeUnpublished ? "" : fallbackHero, includeUnpublished);
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, "");
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl !== undefined ? data.heroImageUrl : data.thumbnailUrl, "");
         mergedMap.set(docId, {
           id: docId,
           programId: docId,
@@ -363,6 +364,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : "",
+          heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : "",
           routeView: `custom-program:${docId}`,
           isCoreFlagship: false,
           catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",
@@ -388,17 +391,13 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category || existing.category,
           audience: data.audience || existing.audience,
         });
-        const fallbackThumb = getProgramFallbackArtwork(existing, "thumbnail");
-        const fallbackHero = getProgramFallbackArtwork(existing, "hero");
         const nextThumb = pickPreferredMediaUrl(
-          data.thumbnailUrl || data.imageUrl,
-          existing.thumbnailUrl || fallbackThumb,
-          true
+          data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl,
+          existing.thumbnailUrl || ""
         );
         const nextHero = pickPreferredMediaUrl(
-          data.heroImageUrl || data.imageUrl || data.thumbnailUrl,
-          existing.heroImageUrl || fallbackHero,
-          true
+          data.heroImageUrl !== undefined ? data.heroImageUrl : (data.imageUrl !== undefined ? data.imageUrl : data.thumbnailUrl),
+          existing.heroImageUrl || ""
         );
         mergedMap.set(targetKey, {
           ...existing,
@@ -453,6 +452,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : existing.thumbnailStoragePath,
+          heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : existing.heroImageStoragePath,
           customWorkouts: Array.isArray(data.customWorkouts) ? data.customWorkouts : existing.customWorkouts,
           updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : existing.updatedAt,
         });
@@ -471,16 +472,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category,
           audience: data.audience,
         });
-        const fallbackThumb = getProgramFallbackArtwork(
-          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
-          "thumbnail"
-        );
-        const fallbackHero = getProgramFallbackArtwork(
-          { id: docId, programId: docId, title: String(data.title), category: String(data.category || ""), environment: resolvedEnv, audience: resolvedAudience },
-          "hero"
-        );
-        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, includeUnpublished ? "" : fallbackThumb, includeUnpublished);
-        const nextHero = pickPreferredMediaUrl(data.heroImageUrl || data.thumbnailUrl, includeUnpublished ? "" : fallbackHero, includeUnpublished);
+        const nextThumb = pickPreferredMediaUrl(data.thumbnailUrl, "");
+        const nextHero = pickPreferredMediaUrl(data.heroImageUrl !== undefined ? data.heroImageUrl : data.thumbnailUrl, "");
         mergedMap.set(docId, {
           id: docId,
           programId: docId,
@@ -507,6 +500,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 100,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : "",
+          heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : "",
           routeView: typeof data.routeView === "string" && data.routeView.trim() ? data.routeView.trim() : `custom-program:${docId}`,
           isCoreFlagship: false,
           catalogGroup: data.catalogGroup === "academy" ? "academy" : "challenge",

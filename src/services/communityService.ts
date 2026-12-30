@@ -8,6 +8,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -15,8 +16,9 @@ import {
   type DocumentSnapshot,
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
-import { auth, db, storage, isMockFirebase, isQuotaErrorObject } from "../lib/firebase";
+import { auth, db, ensureFirebaseStorage, isMockFirebase, isQuotaErrorObject } from "../lib/firebase";
 import { resolveApiUrl } from "../platform/apiClient";
+import { removeOfflineMediaUrl } from "./offlineMediaCache";
 import {
   recordFirestoreError,
   recordFirestoreRead,
@@ -184,12 +186,18 @@ async function uploadCommunityMediaViaBackendFallback(params: {
     }),
   });
   const data = await res.json().catch(() => ({} as Record<string, any>));
-  if (!res.ok || !data?.url) {
-    throw new Error(data?.error || `Server media upload failed (HTTP ${res.status}).`);
+  if (
+    !res.ok ||
+    !data?.success ||
+    data?.storage !== "firebase" ||
+    typeof data?.url !== "string" ||
+    !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
+  ) {
+    throw new Error(data?.error || `Firebase Storage upload failed (HTTP ${res.status}).`);
   }
   return {
     url: String(data.url),
-    path: String(data.path || ""),
+    path: String(data.storagePath || data.path || ""),
   };
 }
 
@@ -252,9 +260,10 @@ export async function uploadCommunityMediaWithPath(
     }
   }
 
-  if (!storage) {
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
     if (freshToken && fileOrBlob.size <= 15 * 1024 * 1024) {
-      onProgress?.(40, `Uploading ${mediaType}...`);
+      onProgress?.(40, `Uploading ${mediaType} to Firebase Storage...`);
       const fallback = await uploadCommunityMediaViaBackendFallback({
         fileOrBlob,
         postId: safePostId,
@@ -266,11 +275,11 @@ export async function uploadCommunityMediaWithPath(
       onProgress?.(100, "Upload complete!");
       return fallback;
     }
-    throw new Error("Cloud Storage service is not initialized.");
+    throw new Error("Firebase Storage service is not initialized.");
   }
 
   onProgress?.(5, `Preparing ${mediaType} upload...`);
-  const storageRef = ref(storage, storagePath);
+  const storageRef = ref(activeStorage, storagePath);
   const uploadTask = uploadBytesResumable(storageRef, fileOrBlob, {
     contentType: mimeType,
     cacheControl: "public,max-age=31536000",
@@ -313,7 +322,7 @@ export async function uploadCommunityMediaWithPath(
         await currentUser.getIdToken(true).catch(() => {});
         onProgress?.(20, `Uploading ${mediaType} via secure user space...`);
         const altPath = `users/${safeUid}/community/${safePostId}/${folder}/${fileName}`;
-        const altRef = ref(storage, altPath);
+        const altRef = ref(activeStorage, altPath);
         const altTask = uploadBytesResumable(altRef, fileOrBlob, {
           contentType: mimeType,
           cacheControl: "public,max-age=31536000",
@@ -366,15 +375,10 @@ export async function uploadCommunityMediaWithPath(
       }
     }
 
-    console.warn(`[CommunityMedia] Storage upload notice for ${storagePath}:`, error?.message || error, "Falling back to permanent data URL.");
-    try {
-      onProgress?.(80, `Saving ${mediaType} securely...`);
-      const dataUrl = await blobToDataUrl(fileOrBlob, mimeType);
-      onProgress?.(100, "Upload complete!");
-      return { url: dataUrl, path: storagePath };
-    } catch (dataUrlErr) {
-      throw new Error(`Could not upload ${mediaType}: ${error?.message || error}`);
-    }
+    const realErr =
+      fallbackErrorMessage ||
+      (error?.code ? `${error.code}: ${error?.message || "Upload failed"}` : error?.message || "Firebase Storage upload failed.");
+    throw new Error(`Could not upload ${mediaType} to Firebase Storage: ${realErr}`);
   }
 }
 
@@ -390,11 +394,37 @@ export async function uploadCommunityMedia(
 }
 
 export async function deleteStorageMediaPath(storagePath?: string | null): Promise<void> {
-  if (!storagePath || !storage || isMockFirebase) return;
+  const cleanPath = String(storagePath || "").trim();
+  if (!cleanPath || isMockFirebase) return;
+
   try {
-    await deleteObject(ref(storage, storagePath));
-  } catch {
-    // Non-fatal cleanup
+    const activeStorage = await ensureFirebaseStorage();
+    if (activeStorage) {
+      await deleteObject(ref(activeStorage, cleanPath));
+      return;
+    }
+  } catch (clientErr: any) {
+    const code = String(clientErr?.code || "").toLowerCase();
+    if (code.includes("object-not-found")) return;
+    console.warn("[CommunityMedia] Client Storage delete failed, trying server route:", clientErr?.message || clientErr);
+  }
+
+  const currentUser = auth?.currentUser;
+  if (!currentUser) {
+    throw new Error("Sign in required to delete media from Firebase Storage.");
+  }
+  const token = await currentUser.getIdToken(false);
+  const res = await fetch(resolveApiUrl("/api/media/object"), {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ storagePath: cleanPath }),
+  });
+  if (!res.ok && res.status !== 404) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error || `Failed to delete media from Firebase Storage (HTTP ${res.status}).`);
   }
 }
 
@@ -736,24 +766,16 @@ export async function deleteCommunityPost(
   postId: string,
   _userId: string,
   _isAdmin = false,
-  mediaPaths?: string[]
+  mediaPaths?: string[],
+  mediaUrls?: string[]
 ): Promise<void> {
   const safePostId = sanitizeId(postId);
-  if (Array.isArray(mediaPaths) && mediaPaths.length > 0) {
-    await Promise.all(mediaPaths.map((p) => deleteStorageMediaPath(p)));
-  }
 
   if (!db || isMockFirebase) {
-    if (typeof window !== "undefined") {
-      const raw = window.localStorage.getItem(LOCAL_POSTS_CACHE_KEY);
-      if (raw) {
-        const list: CommunityPost[] = JSON.parse(raw);
-        window.localStorage.setItem(LOCAL_POSTS_CACHE_KEY, JSON.stringify(list.filter((p) => p.id !== safePostId)));
-      }
-    }
-    return;
+    throw new Error("Cloud Firestore is unavailable. Cannot delete post.");
   }
 
+  // 1. Delete Firestore record FIRST so if DB deletion fails, media stays intact
   try {
     await deleteDoc(doc(db, "community_posts", safePostId));
     recordFirestoreWrite("community_posts", 1);
@@ -761,6 +783,35 @@ export async function deleteCommunityPost(
   } catch (err: any) {
     recordFirestoreError("community_posts", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     throw err;
+  }
+
+  // 2. Delete associated Firebase Storage files after DB confirms deletion
+  const storageErrors: string[] = [];
+  if (Array.isArray(mediaPaths) && mediaPaths.length > 0) {
+    const results = await Promise.allSettled(mediaPaths.map((p) => deleteStorageMediaPath(p)));
+    for (const r of results) {
+      if (r.status === "rejected") {
+        storageErrors.push(r.reason?.message || String(r.reason || "Storage delete failed"));
+      }
+    }
+  }
+
+  // 3. Remove cached URLs from offline media cache and local posts cache
+  if (Array.isArray(mediaUrls) && mediaUrls.length > 0) {
+    await Promise.all(mediaUrls.map((u) => removeOfflineMediaUrl(u).catch(() => {})));
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_POSTS_CACHE_KEY);
+      if (raw) {
+        const list: CommunityPost[] = JSON.parse(raw);
+        window.localStorage.setItem(LOCAL_POSTS_CACHE_KEY, JSON.stringify(list.filter((p) => p.id !== safePostId)));
+      }
+    } catch {}
+  }
+
+  if (storageErrors.length > 0) {
+    console.warn("[CommunityService] Post deleted from Firestore, but some Storage files failed to remove:", storageErrors);
   }
 }
 
@@ -916,84 +967,78 @@ export async function togglePostLike(
   const safeUid = sanitizeId(userId);
 
   if (!db || isMockFirebase) {
-    return { isLiked: true, newCount: 1 };
+    throw new Error("Cloud Firestore is unavailable. Could not save like.");
+  }
+  if (!safePostId || !safeUid) {
+    throw new Error("Sign in to like posts.");
+  }
+  if (safePostId.startsWith("cardio_")) {
+    throw new Error("Shared cardio runs use kudos on the run card rather than community post likes.");
+  }
+  if (safePostId.startsWith("sample_")) {
+    throw new Error("Sample posts cannot be liked.");
   }
 
   const likeDocRef = doc(db, "community_posts", safePostId, "likes", safeUid);
   const postDocRef = doc(db, "community_posts", safePostId);
 
   try {
-    const likeSnap = await getDoc(likeDocRef);
-    recordFirestoreRead(`community_posts/${safePostId}/likes`, 1);
-
-    // Ensure post document exists in Firestore before liking/updating
-    const postSnap = await getDoc(postDocRef);
-    if (!postSnap.exists()) {
-      await setDoc(
-        postDocRef,
-        stripUndefinedDeep({
-          id: safePostId,
-          userId: postAuthorId || "system",
-          content: postSnippet || "",
-          category: "General",
-          visibility: "public",
-          status: "active",
-          likeCount: 0,
-          commentCount: 0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }),
-        { merge: true }
-      );
-    }
-
-    if (likeSnap.exists()) {
-      // Unlike: Delete like doc and decrement likeCount
-      await deleteDoc(likeDocRef);
-      await updateDoc(postDocRef, {
-        likeCount: increment(-1),
-        updatedAt: new Date().toISOString(),
-      });
-      recordFirestoreWrite(`community_posts/${safePostId}/likes`, 1);
-      recordFirestoreWrite("community_posts", 1);
-      recordFirestoreSuccess();
-      return { isLiked: false, newCount: -1 };
-    } else {
-      // Like: Create like doc and increment likeCount
-      await setDoc(
-        likeDocRef,
-        stripUndefinedDeep({
-          userId: safeUid,
-          userDisplayName: userMeta.displayName || "Athlete",
-          ...(userMeta.username ? { userUsername: userMeta.username } : {}),
-          ...(userMeta.photoURL ? { userPhotoUrl: userMeta.photoURL } : {}),
-          createdAt: new Date().toISOString(),
-        })
-      );
-      await updateDoc(postDocRef, {
-        likeCount: increment(1),
-        updatedAt: new Date().toISOString(),
-      });
-      recordFirestoreWrite(`community_posts/${safePostId}/likes`, 1);
-      recordFirestoreWrite("community_posts", 1);
-      recordFirestoreSuccess();
-
-      // Dispatch notification if not self-like
-      if (postAuthorId && postAuthorId !== safeUid) {
-        createInAppNotification({
-          recipientId: postAuthorId,
-          senderId: safeUid,
-          senderName: userMeta.displayName || "Athlete",
-          senderUsername: userMeta.username,
-          senderPhotoUrl: userMeta.photoURL,
-          type: "like",
-          postId: safePostId,
-          postSnippet: postSnippet?.slice(0, 80),
-        }).catch((e) => console.warn("[CommunityService] Notification failed:", e));
+    const result = await runTransaction(db, async (tx) => {
+      const postSnap = await tx.get(postDocRef);
+      if (!postSnap.exists()) {
+        throw new Error("This post no longer exists.");
       }
+      const likeSnap = await tx.get(likeDocRef);
+      const currentCount = Number(postSnap.data()?.likeCount ?? 0);
+      const nowIso = new Date().toISOString();
 
-      return { isLiked: true, newCount: 1 };
+      if (likeSnap.exists()) {
+        const nextCount = Math.max(0, currentCount - 1);
+        tx.delete(likeDocRef);
+        tx.update(postDocRef, {
+          likeCount: increment(-1),
+          updatedAt: nowIso,
+        });
+        return { isLiked: false, newCount: nextCount };
+      } else {
+        const nextCount = currentCount + 1;
+        tx.set(
+          likeDocRef,
+          stripUndefinedDeep({
+            userId: safeUid,
+            userDisplayName: userMeta.displayName || "Athlete",
+            ...(userMeta.username ? { userUsername: userMeta.username } : {}),
+            ...(userMeta.photoURL ? { userPhotoUrl: userMeta.photoURL } : {}),
+            createdAt: nowIso,
+          })
+        );
+        tx.update(postDocRef, {
+          likeCount: increment(1),
+          updatedAt: nowIso,
+        });
+        return { isLiked: true, newCount: nextCount };
+      }
+    });
+
+    recordFirestoreRead(`community_posts/${safePostId}/likes`, 1);
+    recordFirestoreWrite(`community_posts/${safePostId}/likes`, 1);
+    recordFirestoreWrite("community_posts", 1);
+    recordFirestoreSuccess();
+
+    if (result.isLiked && postAuthorId && postAuthorId !== safeUid) {
+      createInAppNotification({
+        recipientId: postAuthorId,
+        senderId: safeUid,
+        senderName: userMeta.displayName || "Athlete",
+        senderUsername: userMeta.username,
+        senderPhotoUrl: userMeta.photoURL,
+        type: "like",
+        postId: safePostId,
+        postSnippet: postSnippet?.slice(0, 80),
+      }).catch((e) => console.warn("[CommunityService] Notification failed:", e));
     }
+
+    return result;
   } catch (err: any) {
     recordFirestoreError("community_posts", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
     throw err;
@@ -1142,18 +1187,9 @@ export async function followCommunityUser(params: {
 
   const nowIso = new Date().toISOString();
 
-  // Update local cache
-  if (typeof window !== "undefined") {
-    try {
-      const cached = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`);
-      const list: string[] = cached ? JSON.parse(cached) : [];
-      if (!list.includes(safeTarget)) {
-        window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`, JSON.stringify([...list, safeTarget]));
-      }
-    } catch {}
+  if (!db || isMockFirebase) {
+    throw new Error("Cloud Firestore is unavailable. Cannot follow user.");
   }
-
-  if (!db || isMockFirebase) return;
 
   try {
     const followingDocRef = doc(db, "community_followers", safeCurrent, "following", safeTarget);
@@ -1172,11 +1208,21 @@ export async function followCommunityUser(params: {
       setDoc(flatFollowRef, payload),
     ]);
 
+    // Update local cache ONLY after Firestore confirms writes
+    if (typeof window !== "undefined") {
+      try {
+        const cached = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`);
+        const list: string[] = cached ? JSON.parse(cached) : [];
+        if (!list.includes(safeTarget)) {
+          window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`, JSON.stringify([...list, safeTarget]));
+        }
+      } catch {}
+    }
+
     recordFirestoreWrite("community_followers", 2);
     recordFirestoreWrite("community_follows", 1);
     recordFirestoreSuccess();
 
-    // Send follow notification to target user
     createInAppNotification({
       recipientId: safeTarget,
       senderId: safeCurrent,
@@ -1196,17 +1242,9 @@ export async function unfollowCommunityUser(currentUserId: string, targetUserId:
   const safeTarget = sanitizeId(targetUserId);
   if (!safeCurrent || !safeTarget) return;
 
-  if (typeof window !== "undefined") {
-    try {
-      const cached = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`);
-      if (cached) {
-        const list: string[] = JSON.parse(cached);
-        window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`, JSON.stringify(list.filter((id) => id !== safeTarget)));
-      }
-    } catch {}
+  if (!db || isMockFirebase) {
+    throw new Error("Cloud Firestore is unavailable. Cannot unfollow user.");
   }
-
-  if (!db || isMockFirebase) return;
 
   try {
     await Promise.all([
@@ -1214,6 +1252,17 @@ export async function unfollowCommunityUser(currentUserId: string, targetUserId:
       deleteDoc(doc(db, "community_followers", safeTarget, "followers", safeCurrent)),
       deleteDoc(doc(db, "community_follows", `${safeCurrent}_${safeTarget}`)),
     ]);
+
+    if (typeof window !== "undefined") {
+      try {
+        const cached = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`);
+        if (cached) {
+          const list: string[] = JSON.parse(cached);
+          window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeCurrent}`, JSON.stringify(list.filter((id) => id !== safeTarget)));
+        }
+      } catch {}
+    }
+
     recordFirestoreWrite("community_followers", 2);
     recordFirestoreWrite("community_follows", 1);
     recordFirestoreSuccess();
@@ -1227,17 +1276,9 @@ export async function fetchFollowingIds(userId: string): Promise<string[]> {
   const safeUid = sanitizeId(userId);
   if (!safeUid) return [];
 
-  // Check local cache
-  if (typeof window !== "undefined") {
-    const raw = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeUid}`);
-    if (raw) {
-      try {
-        return JSON.parse(raw);
-      } catch {}
-    }
+  if (!db || isMockFirebase) {
+    return [];
   }
-
-  if (!db || isMockFirebase) return [];
 
   try {
     const snap = await getDocs(query(collection(db, "community_followers", safeUid, "following"), limit(300)));
@@ -1246,10 +1287,21 @@ export async function fetchFollowingIds(userId: string): Promise<string[]> {
 
     const ids = snap.docs.map((d) => d.id);
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeUid}`, JSON.stringify(ids));
+      try {
+        window.localStorage.setItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeUid}`, JSON.stringify(ids));
+      } catch {}
     }
     return ids;
   } catch {
+    // Only fall back to last-known cache when offline/network read fails
+    if (typeof window !== "undefined") {
+      const raw = window.localStorage.getItem(`${LOCAL_FOLLOWING_CACHE_KEY}${safeUid}`);
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch {}
+      }
+    }
     return [];
   }
 }
@@ -1539,19 +1591,8 @@ export async function togglePostBookmark(
   const cacheKey = `${LOCAL_BOOKMARKS_CACHE_KEY}${safeUid}`;
   const nextState = !currentlyBookmarked;
 
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem(cacheKey);
-      const list: string[] = raw ? JSON.parse(raw) : [];
-      const next = nextState
-        ? Array.from(new Set([safePostId, ...list]))
-        : list.filter((id) => id !== safePostId);
-      window.localStorage.setItem(cacheKey, JSON.stringify(next));
-    } catch {}
-  }
-
   if (!db || isMockFirebase) {
-    return nextState;
+    throw new Error("Cloud Firestore is unavailable. Cannot save bookmark.");
   }
 
   const bookmarkRef = doc(db, "users", safeUid, "bookmarks", safePostId);
@@ -1577,6 +1618,19 @@ export async function togglePostBookmark(
     } else {
       await deleteDoc(bookmarkRef);
     }
+
+    // Update local cache ONLY after Firestore confirms write
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(cacheKey);
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        const next = nextState
+          ? Array.from(new Set([safePostId, ...list]))
+          : list.filter((id) => id !== safePostId);
+        window.localStorage.setItem(cacheKey, JSON.stringify(next));
+      } catch {}
+    }
+
     recordFirestoreWrite(`users/${safeUid}/bookmarks`, 1);
     recordFirestoreSuccess();
     return nextState;

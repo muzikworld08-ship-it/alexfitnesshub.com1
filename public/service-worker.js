@@ -1,7 +1,7 @@
 // ALEX FITNESS HUB Unified Service Worker
-// Version: afh-sw-v10.0.0 (Unified PWA, Offline Caching, Safe Content-Type Guard)
+// Version: afh-sw-v11.0.0 (Offline Run Tracker SPA Shell + Chunk Precaching)
 
-const CACHE_VERSION = "v10";
+const CACHE_VERSION = "v11";
 const SHELL_CACHE = `afh-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `afh-static-${CACHE_VERSION}`;
 const MEDIA_CACHE = `afh-media-${CACHE_VERSION}`;
@@ -9,6 +9,8 @@ const VALID_CACHES = [SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE];
 const MAX_MEDIA_ENTRIES = 200;
 
 const SHELL_ASSETS = [
+  "/",
+  "/index.html",
   "/offline.html",
   "/manifest.json",
   "/favicon.png",
@@ -233,12 +235,14 @@ function shouldBypassCache(request, url) {
   // Never cache video streams
   if (/\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i.test(path)) return true;
 
-  // Never cache service workers or manifest
+  // Never cache service workers, build manifests, or precache lists in runtime cache
   if (
     path.endsWith("/service-worker.js") ||
     path.endsWith("/sw.js") ||
     path.endsWith("/firebase-messaging-sw.js") ||
-    path.endsWith("/manifest.json")
+    path.endsWith("/manifest.json") ||
+    path.endsWith("/offline-precache.json") ||
+    path.endsWith("/build-metadata.json")
   ) {
     return true;
   }
@@ -272,19 +276,53 @@ async function trimCache(cacheName, maxEntries) {
   }
 }
 
-// Installation: Cache core shell and immediately activate
+// Installation: Cache core SPA shell + all built Vite static chunks so app opens completely offline
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) =>
-      Promise.allSettled(
-        SHELL_ASSETS.map((asset) =>
-          fetch(asset, { cache: "no-cache" }).then((res) => {
-            if (res && res.ok) return cache.put(asset, res);
-          })
-        )
-      )
-    )
+    (async () => {
+      const shellCache = await caches.open(SHELL_CACHE);
+      const staticCache = await caches.open(STATIC_CACHE);
+
+      await Promise.allSettled(
+        SHELL_ASSETS.map(async (asset) => {
+          try {
+            const res = await fetch(asset, { cache: "no-cache" });
+            if (res && res.ok) {
+              await shellCache.put(asset, res.clone());
+            }
+          } catch {
+            // Ignore transient individual asset failure
+          }
+        })
+      );
+
+      // Precache every JS/CSS/font chunk listed in offline-precache.json emitted by Vite
+      try {
+        const metaRes = await fetch("/offline-precache.json", { cache: "no-store" });
+        if (metaRes && metaRes.ok) {
+          const data = await metaRes.json();
+          const urls = Array.isArray(data?.urls) ? data.urls : [];
+          await Promise.allSettled(
+            urls.map(async (u) => {
+              if (typeof u !== "string" || !u.startsWith("/")) return;
+              const isStatic = /\.(js|mjs|css|woff2?|ttf)$/i.test(u);
+              const targetCache = isStatic ? staticCache : shellCache;
+              const existing = await targetCache.match(u);
+              if (existing) return;
+              const assetRes = await fetch(u, { cache: "no-cache" });
+              const ctype = (assetRes.headers.get("content-type") || "").toLowerCase();
+              if (isStatic && ctype.includes("text/html")) return;
+              if (assetRes && assetRes.ok && assetRes.status === 200) {
+                await targetCache.put(u, assetRes.clone());
+              }
+            })
+          );
+        }
+      } catch {
+        // Dev mode or offline during SW update; core shell already cached
+      }
+    })()
   );
 });
 
@@ -326,11 +364,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation & index.html requests: network-first, fallback to offline.html
+  // Navigation & index.html requests: network-first, updating cached SPA shell, falling back offline to cached index.html
   if (request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
     event.respondWith(
-      fetch(request, { cache: "no-store" })
-        .catch(async () => {
+      (async () => {
+        try {
+          const networkRes = await fetch(request, { cache: "no-store" });
+          const contentType = (networkRes.headers.get("content-type") || "").toLowerCase();
+          if (networkRes && networkRes.ok && contentType.includes("text/html")) {
+            const shellCache = await caches.open(SHELL_CACHE);
+            shellCache.put("/index.html", networkRes.clone()).catch(() => {});
+            shellCache.put("/", networkRes.clone()).catch(() => {});
+          }
+          return networkRes;
+        } catch {
+          const shellCache = await caches.open(SHELL_CACHE);
+          const cachedShell =
+            (await shellCache.match("/index.html")) ||
+            (await shellCache.match("/")) ||
+            (await caches.match("/index.html")) ||
+            (await caches.match("/"));
+          if (cachedShell) return cachedShell;
+
           const cachedOffline = await caches.match("/offline.html");
           return (
             cachedOffline ||
@@ -339,7 +394,8 @@ self.addEventListener("fetch", (event) => {
               headers: { "Content-Type": "text/plain; charset=utf-8" }
             })
           );
-        })
+        }
+      })()
     );
     return;
   }

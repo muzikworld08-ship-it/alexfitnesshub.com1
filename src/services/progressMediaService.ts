@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -10,17 +11,23 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
+import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import {
   db,
+  ensureFirebaseStorage,
+  fetchWithFirebaseAuth,
   handleFirestoreError,
   OperationType,
   waitForVerifiedFirebaseUid,
 } from "../lib/firebase";
+import { removeOfflineMediaUrl } from "./offlineMediaCache";
 
 export interface ProgressPhotoItem {
   id: string;
   userId: string;
   dataUrl: string;
+  downloadUrl?: string;
+  storagePath?: string;
   capturedDate: string;
   weightLabel?: string;
   note?: string;
@@ -98,6 +105,16 @@ export async function listProgressPhotos(userId: string): Promise<ProgressPhotoI
   }
 }
 
+function dataUrlToBlob(dataUrl: string): Blob {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const bstr = atob(parts[1] || "");
+  const u8arr = new Uint8Array(bstr.length);
+  for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
+  return new Blob([u8arr], { type: mime });
+}
+
 export async function uploadProgressPhoto(
   userId: string,
   file: File,
@@ -112,19 +129,82 @@ export async function uploadProgressPhoto(
   if (existingCount >= MAX_PHOTOS_PER_USER) {
     throw new Error(`Maximum of ${MAX_PHOTOS_PER_USER} transformation photos reached. Remove an old photo first.`);
   }
-  const dataUrl = await compressProgressPhoto(file);
+  const compressedDataUrl = await compressProgressPhoto(file);
+  const blob = dataUrlToBlob(compressedDataUrl);
+  const fileName = `progress_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const primaryPath = `progress_photos/${verifiedUid}/${fileName}`;
+
+  let downloadUrl = "";
+  let storagePath = primaryPath;
+
+  const activeStorage = await ensureFirebaseStorage();
+  if (activeStorage) {
+    try {
+      const storageRef = ref(activeStorage, primaryPath);
+      await uploadBytes(storageRef, blob, {
+        contentType: "image/jpeg",
+        cacheControl: "public,max-age=31536000",
+      });
+      downloadUrl = await getDownloadURL(storageRef);
+    } catch (clientErr: any) {
+      console.warn("[ProgressMedia] Direct Storage upload failed, retrying via server:", clientErr?.message || clientErr);
+    }
+  }
+
+  if (!downloadUrl) {
+    const res = await fetchWithFirebaseAuth("/api/media/upload", {
+      method: "POST",
+      body: JSON.stringify({
+        fileData: compressedDataUrl,
+        filename: fileName,
+        mimeType: "image/jpeg",
+        folder: "progress_photos",
+        requirePersistent: true,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (
+      !res.ok ||
+      !data?.success ||
+      data?.storage !== "firebase" ||
+      typeof data?.url !== "string" ||
+      !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
+    ) {
+      throw new Error(data?.error || "Failed to upload transformation photo to Firebase Storage.");
+    }
+    downloadUrl = data.url;
+    storagePath = String(data.storagePath || data.path || primaryPath);
+  }
+
   const payload = {
     userId: verifiedUid,
-    dataUrl,
+    downloadUrl,
+    dataUrl: downloadUrl,
+    storagePath,
     capturedDate,
     ...(weightLabel ? { weightLabel: weightLabel.trim().slice(0, 32) } : {}),
     createdAt: serverTimestamp(),
   };
-  const ref = await addDoc(collection(db, COLLECTION), payload);
+
+  let docRef;
+  try {
+    docRef = await addDoc(collection(db, COLLECTION), payload);
+  } catch (dbErr) {
+    // DB write failed — clean up orphan uploaded file
+    try {
+      if (activeStorage && storagePath) {
+        await deleteObject(ref(activeStorage, storagePath));
+      }
+    } catch {}
+    throw dbErr;
+  }
+
   return {
-    id: ref.id,
+    id: docRef.id,
     userId: verifiedUid,
-    dataUrl,
+    dataUrl: downloadUrl,
+    downloadUrl,
+    storagePath,
     capturedDate,
     weightLabel: weightLabel?.trim().slice(0, 32),
   };
@@ -135,5 +215,39 @@ export async function deleteProgressPhoto(photoId: string): Promise<void> {
   if (!verifiedUid) {
     throw new Error("Please sign in to manage your transformation photos.");
   }
-  await deleteDoc(doc(db, COLLECTION, photoId));
+  const docRef = doc(db, COLLECTION, photoId);
+  let storagePath = "";
+  let mediaUrl = "";
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data() as any;
+      storagePath = String(data?.storagePath || "");
+      mediaUrl = String(data?.downloadUrl || data?.dataUrl || "");
+    }
+  } catch {}
+
+  // Delete Firestore record first
+  await deleteDoc(docRef);
+
+  // Then delete Firebase Storage file and clear offline cache
+  if (mediaUrl && /^https?:\/\//i.test(mediaUrl)) {
+    await removeOfflineMediaUrl(mediaUrl).catch(() => {});
+  }
+  if (storagePath) {
+    try {
+      const activeStorage = await ensureFirebaseStorage();
+      if (activeStorage) {
+        await deleteObject(ref(activeStorage, storagePath));
+      }
+    } catch (err: any) {
+      const code = String(err?.code || "").toLowerCase();
+      if (!code.includes("object-not-found")) {
+        await fetchWithFirebaseAuth("/api/media/object", {
+          method: "DELETE",
+          body: JSON.stringify({ storagePath }),
+        }).catch(() => {});
+      }
+    }
+  }
 }

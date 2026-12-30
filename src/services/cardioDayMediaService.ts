@@ -2,40 +2,41 @@ import { useEffect, useState } from "react";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db, safeFirestoreSetDocWithResult } from "../lib/firebase";
 
-export const DEFAULT_CARDIO_DAY_IMAGE_URL = "/assets/aistudio/cardio-day_2adb4ec9.jpg";
+export const DEFAULT_CARDIO_DAY_IMAGE_URL = "";
 const SETTINGS_COLLECTION = "app_settings";
 const SETTINGS_DOC_ID = "cardio_day_media";
 
 function sanitizeCardioImageUrl(raw: unknown): string {
-  if (typeof raw !== "string") return DEFAULT_CARDIO_DAY_IMAGE_URL;
+  if (typeof raw !== "string") return "";
   const trimmed = raw.trim();
-  if (!trimmed) return DEFAULT_CARDIO_DAY_IMAGE_URL;
-  if (trimmed.startsWith("/")) return trimmed;
+  if (!trimmed) return "";
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return "";
+  if (trimmed.startsWith("/")) return "";
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "https:" || parsed.protocol === "http:") {
       return parsed.toString();
     }
   } catch {
-    // Fall back to default image
+    return "";
   }
-  return DEFAULT_CARDIO_DAY_IMAGE_URL;
+  return "";
 }
 
 export async function getCardioDayImageUrl(): Promise<string> {
-  if (!db) return DEFAULT_CARDIO_DAY_IMAGE_URL;
+  if (!db) return "";
   try {
     const snap = await getDoc(doc(db, SETTINGS_COLLECTION, SETTINGS_DOC_ID));
-    if (!snap.exists()) return DEFAULT_CARDIO_DAY_IMAGE_URL;
+    if (!snap.exists()) return "";
     return sanitizeCardioImageUrl(snap.data()?.imageUrl);
   } catch {
-    return DEFAULT_CARDIO_DAY_IMAGE_URL;
+    return "";
   }
 }
 
 export function subscribeCardioDayImageUrl(onChange: (url: string) => void): () => void {
   if (!db) {
-    onChange(DEFAULT_CARDIO_DAY_IMAGE_URL);
+    onChange("");
     return () => {};
   }
   try {
@@ -43,26 +44,35 @@ export function subscribeCardioDayImageUrl(onChange: (url: string) => void): () 
       doc(db, SETTINGS_COLLECTION, SETTINGS_DOC_ID),
       (snap) => {
         if (!snap.exists()) {
-          onChange(DEFAULT_CARDIO_DAY_IMAGE_URL);
+          onChange("");
           return;
         }
         onChange(sanitizeCardioImageUrl(snap.data()?.imageUrl));
       },
       () => {
-        onChange(DEFAULT_CARDIO_DAY_IMAGE_URL);
+        onChange("");
       }
     );
   } catch {
-    onChange(DEFAULT_CARDIO_DAY_IMAGE_URL);
+    onChange("");
     return () => {};
   }
 }
 
 export async function saveCardioDayImageUrl(
   imageUrl: string,
-  updatedBy?: string
+  updatedBy?: string,
+  storagePath?: string
 ): Promise<{ success: boolean; url: string; error?: string }> {
-  const safeUrl = sanitizeCardioImageUrl(imageUrl);
+  const cleanRaw = String(imageUrl || "").trim();
+  const safeUrl = cleanRaw ? sanitizeCardioImageUrl(cleanRaw) : "";
+  if (cleanRaw && !safeUrl) {
+    return {
+      success: false,
+      url: "",
+      error: "Cardio Day image must be a confirmed HTTPS Firebase Storage URL.",
+    };
+  }
   if (!db) {
     return { success: false, url: safeUrl, error: "Cloud Firestore is unavailable." };
   }
@@ -70,6 +80,7 @@ export async function saveCardioDayImageUrl(
     doc(db, SETTINGS_COLLECTION, SETTINGS_DOC_ID),
     {
       imageUrl: safeUrl,
+      storagePath: safeUrl ? String(storagePath || "").trim() : "",
       updatedAt: new Date().toISOString(),
       updatedBy: updatedBy || "admin",
     },
@@ -83,7 +94,7 @@ export async function saveCardioDayImageUrl(
 }
 
 export function useCardioDayImageUrl(): string {
-  const [imageUrl, setImageUrl] = useState<string>(DEFAULT_CARDIO_DAY_IMAGE_URL);
+  const [imageUrl, setImageUrl] = useState<string>("");
   useEffect(() => {
     const unsub = subscribeCardioDayImageUrl(setImageUrl);
     return () => unsub();

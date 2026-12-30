@@ -1,6 +1,5 @@
 import type { Express, Request, Response } from "express";
 import { GoogleGenAI } from "@google/genai";
-import { callGroqAiChat } from "./groqService";
 import {
   buildAiTimeSystemInstruction,
   getLocalDateKey,
@@ -892,20 +891,11 @@ ${extraExclusionWarning}`;
           });
           rawOut = interaction.output_text?.trim() || "";
         } catch (geminiErr: any) {
-          console.warn("[Meal Plan Gemini Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+          throw new Error(`Gemini meal planner error: ${geminiErr?.message || String(geminiErr)}`);
         }
 
         if (!rawOut) {
-          const groqRes = await callGroqAiChat({
-            systemInstruction,
-            userMessage: promptInput + "\n\nReturn strictly valid JSON with top-level property 'meals' array containing objects with keys: slot, dishName, localNote, ingredients (array), estimatedCost, prepMinutes, calories, proteinG, carbsG, fatG.",
-            maxTokens: 1500
-          });
-          if (groqRes.ok && groqRes.reply) {
-            rawOut = groqRes.reply;
-          } else {
-            throw new Error(groqRes.error || "AI returned an empty meal plan response.");
-          }
+          throw new Error("Gemini returned an empty meal plan response.");
         }
 
         let jsonStr = rawOut;
@@ -1101,20 +1091,11 @@ For each of the 3 swaps, include localNote explaining clearly WHY it fits their 
           });
           rawOut = interaction.output_text?.trim() || "";
         } catch (geminiErr: any) {
-          console.warn("[Meal Swaps Gemini Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+          throw new Error(`Gemini meal swap error: ${geminiErr?.message || String(geminiErr)}`);
         }
 
         if (!rawOut) {
-          const groqRes = await callGroqAiChat({
-            systemInstruction,
-            userMessage: promptInput + "\n\nReturn strictly valid JSON with top-level property 'swaps' array (3 items) having keys: slot, dishName, localNote, ingredients (array), estimatedCost, prepMinutes, calories, proteinG, carbsG, fatG.",
-            maxTokens: 1100
-          });
-          if (groqRes.ok && groqRes.reply) {
-            rawOut = groqRes.reply;
-          } else {
-            throw new Error(groqRes.error || "AI returned an empty meal swap response.");
-          }
+          throw new Error("Gemini returned an empty meal swap response.");
         }
 
         let jsonStr = rawOut;
@@ -1465,28 +1446,21 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
             }
           }
         } catch (geminiErr: any) {
-          console.warn("[Coach Chat Gemini Stream Primary Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+          const errMsg = geminiErr?.message || "Gemini Coach Aura stream failed.";
+          if (!clientClosed && !res.writableEnded) {
+            res.write(`data: ${JSON.stringify({ error: `Gemini error: ${errMsg}` })}\n\n`);
+            res.end();
+          }
+          return;
         } finally {
           clearTimeout(streamTimeout);
           res.off?.("close", onResClose);
         }
 
         if (!fullText.trim() && !clientClosed && !res.writableEnded) {
-          const groqRes = await callGroqAiChat({
-            systemInstruction,
-            userMessage,
-            history: req.body?.history,
-            maxTokens: 950
-          });
-          if (groqRes.ok && groqRes.reply) {
-            fullText = groqRes.reply;
-            if (firstTokenMs === null) firstTokenMs = Date.now() - reqStart;
-            res.write(`data: ${JSON.stringify({ delta: groqRes.reply })}\n\n`);
-          } else {
-            res.write(`data: ${JSON.stringify({ error: groqRes.error || "Coach Aura returned an empty response. Please tap Retry." })}\n\n`);
-            res.end();
-            return;
-          }
+          res.write(`data: ${JSON.stringify({ error: "Gemini returned an empty response. Please tap Retry." })}\n\n`);
+          res.end();
+          return;
         }
 
         if (!clientClosed && !res.writableEnded) {
@@ -1524,23 +1498,15 @@ ${isMinor ? "3. AGE SAFETY (<18): Never promote crash diets or steep deficits. F
         ]);
         replyText = interaction?.output_text?.trim() || "";
       } catch (geminiErr: any) {
-        console.warn("[Coach Chat Gemini Primary Error, falling back to Groq AI]:", geminiErr?.message || geminiErr);
+        return res.status(502).json({
+          error: `Gemini error: ${geminiErr?.message || "Coach Aura request failed. Please tap Retry."}`
+        });
       }
 
       if (!replyText) {
-        const groqRes = await callGroqAiChat({
-          systemInstruction,
-          userMessage,
-          history: req.body?.history,
-          maxTokens: 950
+        return res.status(502).json({
+          error: "Gemini returned an empty response. Please tap Retry."
         });
-        if (groqRes.ok && groqRes.reply) {
-          replyText = groqRes.reply;
-        } else {
-          return res.status(502).json({
-            error: groqRes.error || "Coach Aura returned an empty response. Please tap Retry."
-          });
-        }
       }
 
       persistUsageFireAndForget();

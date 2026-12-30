@@ -293,6 +293,83 @@ function FitnessAppContent() {
     }
   }, []);
 
+  // Global offline-run auto-sync & restart recovery check
+  const [unfinishedCardioPrompt, setUnfinishedCardioPrompt] = useState<{
+    id: string;
+    label: string;
+    distanceKm: number;
+    pointsCount: number;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!user?.uid) return;
+    let cancelled = false;
+
+    const runAutoSync = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      try {
+        const { flushPendingCardioSyncQueue } = await import("./services/cardioService");
+        const res = await flushPendingCardioSyncQueue(user.uid);
+        if (res.flushedCount > 0 && typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("afh:cardio-updated"));
+        }
+      } catch {
+        // Silent auto-retry next online/foreground transition
+      }
+    };
+
+    const checkUnfinishedRun = async () => {
+      try {
+        const [{ loadActiveCardioDraftAsync }, { getActivityConfig }] = await Promise.all([
+          import("./platform/nativeLocation"),
+          import("./utils/cardioAnalytics")
+        ]);
+        const draft = await loadActiveCardioDraftAsync(user.uid);
+        if (cancelled || !draft) return;
+        setUnfinishedCardioPrompt({
+          id: draft.id,
+          label: getActivityConfig(draft.activityType).label,
+          distanceKm: draft.distanceKm,
+          pointsCount: draft.points.length
+        });
+      } catch {
+        // ignore
+      }
+    };
+
+    void runAutoSync();
+    void checkUnfinishedRun();
+
+    const onOnline = () => void runAutoSync();
+    const onNativeNetwork = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ connected?: boolean }>).detail;
+      if (detail?.connected) void runAutoSync();
+    };
+    const onAppState = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ isActive?: boolean }>).detail;
+      if (detail?.isActive) {
+        void runAutoSync();
+      }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === "visible") {
+        void runAutoSync();
+      }
+    };
+
+    window.addEventListener("online", onOnline);
+    window.addEventListener("afh:network-status", onNativeNetwork as EventListener);
+    window.addEventListener("afh:app-state-change", onAppState as EventListener);
+    document.addEventListener("visibilitychange", onVisChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("afh:network-status", onNativeNetwork as EventListener);
+      window.removeEventListener("afh:app-state-change", onAppState as EventListener);
+      document.removeEventListener("visibilitychange", onVisChange);
+    };
+  }, [user?.uid]);
+
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isQuickInspectorOpen, setIsQuickInspectorOpen] = useState(false);
 
@@ -1395,6 +1472,58 @@ function FitnessAppContent() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Global Unfinished Run Recovery Prompt (when reopened outside /cardio) */}
+      {unfinishedCardioPrompt && currentView !== "cardio" && !isStartFlowView && currentView !== "onboarding" && (
+        <div className="fixed bottom-20 sm:bottom-6 inset-x-3 sm:left-auto sm:right-4 sm:max-w-sm z-[85] p-3.5 rounded-2xl bg-[#111116]/95 border border-amber-500/50 text-white shadow-2xl backdrop-blur-md space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                Unfinished {unfinishedCardioPrompt.label} Saved
+              </div>
+              <p className="text-xs text-neutral-300">
+                {unfinishedCardioPrompt.distanceKm.toFixed(2)} km · {unfinishedCardioPrompt.pointsCount} GPS pts ready
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUnfinishedCardioPrompt(null)}
+              aria-label="Dismiss run recovery prompt"
+              className="text-xs text-neutral-400 hover:text-white px-1.5 py-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem("afh_cardio_recovery_action", "resume");
+                } catch {}
+                setUnfinishedCardioPrompt(null);
+                handleSetView("cardio");
+              }}
+              className="flex-1 min-h-[38px] rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-black uppercase cursor-pointer"
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem("afh_cardio_recovery_action", "finish");
+                } catch {}
+                setUnfinishedCardioPrompt(null);
+                handleSetView("cardio");
+              }}
+              className="flex-1 min-h-[38px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black uppercase cursor-pointer"
+            >
+              Finish
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Network Connectivity & PWA Offline Status Indicator */}
       <React.Suspense fallback={null}>

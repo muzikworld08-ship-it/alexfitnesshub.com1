@@ -1,19 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildCompletionDraftFromActivityDraft,
   computeCaloriesBurned,
   computeRollingCurrentPaceSecPerKm,
   computeRouteDistanceAndElevation,
   createElevationSmootherState,
   evaluateGpsStep,
   formatPace,
+  generateUniqueCardioRunId,
+  GPS_LOCK_ACCURACY_M,
   haversineDistanceMeters,
   isSpeedMovingForAutoPause,
   pushSmoothedElevationSample,
   redactRouteEndpoints,
   smoothGpsPointKalman
 } from "../utils/cardioAnalytics.ts";
-import type { GpsRoutePoint } from "../types/cardio.ts";
+import type { CardioActivityDraft, GpsRoutePoint } from "../types/cardio.ts";
 
 test("haversineDistanceMeters measures 100m track displacement within 1%", () => {
   const earthRadius = 6371008.8;
@@ -22,7 +25,8 @@ test("haversineDistanceMeters measures 100m track displacement within 1%", () =>
   assert.ok(measured >= 99 && measured <= 101, `Expected 99..101m, got ${measured}`);
 });
 
-test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (< 3m)", () => {
+test("evaluateGpsStep counts distance only from <= 25m readings and rejects stationary jitter", () => {
+  assert.equal(GPS_LOCK_ACCURACY_M, 25);
   const origin: GpsRoutePoint = {
     lat: 6.5244,
     lng: 3.3792,
@@ -30,6 +34,20 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
     speed: 0,
     timestamp: 100000
   };
+
+  // > 25m (even 26m) must be rejected
+  const fix26m = evaluateGpsStep(
+    origin,
+    {
+      lat: 6.5246,
+      lng: 3.3792,
+      accuracy: 26,
+      speed: 2.5,
+      timestamp: 102000
+    },
+    "running"
+  );
+  assert.equal(fix26m.accepted, false);
 
   const poorFix = evaluateGpsStep(
     origin,
@@ -43,6 +61,36 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
     "running"
   );
   assert.equal(poorFix.accepted, false);
+
+  // Exact 25m fix while moving IS accepted
+  const runLatDelta = (12 / 6371008.8) * (180 / Math.PI);
+  const fix25m = evaluateGpsStep(
+    origin,
+    {
+      lat: origin.lat + runLatDelta,
+      lng: origin.lng,
+      accuracy: 25,
+      speed: 3.0,
+      timestamp: 104000
+    },
+    "running"
+  );
+  assert.equal(fix25m.accepted, true);
+
+  // Standing-still GPS drift (4m over 12s, ~0.33 m/s) must be ignored
+  const driftLatDelta = (4 / 6371008.8) * (180 / Math.PI);
+  const standingDrift = evaluateGpsStep(
+    origin,
+    {
+      lat: origin.lat + driftLatDelta,
+      lng: origin.lng,
+      accuracy: 12,
+      speed: 0.2,
+      timestamp: 112000
+    },
+    "running"
+  );
+  assert.equal(standingDrift.accepted, false);
 
   const jitterLatDelta = (1.5 / 6371008.8) * (180 / Math.PI);
   const stationaryJitter = evaluateGpsStep(
@@ -59,11 +107,11 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
   assert.equal(stationaryJitter.accepted, false);
   assert.equal(stationaryJitter.deltaMeters, 0);
 
-  const runLatDelta = (8 / 6371008.8) * (180 / Math.PI);
+  const step8LatDelta = (8 / 6371008.8) * (180 / Math.PI);
   const validStep = evaluateGpsStep(
     origin,
     {
-      lat: origin.lat + runLatDelta,
+      lat: origin.lat + step8LatDelta,
       lng: origin.lng,
       accuracy: 8,
       speed: 3.2,
@@ -73,6 +121,39 @@ test("evaluateGpsStep rejects low-accuracy fixes (> 30m) and stationary jitter (
   );
   assert.equal(validStep.accepted, true);
   assert.ok(validStep.deltaMeters >= 7.5 && validStep.deltaMeters <= 8.5);
+});
+
+test("generateUniqueCardioRunId & buildCompletionDraftFromActivityDraft preserve run recovery state", () => {
+  const idA = generateUniqueCardioRunId("run");
+  const idB = generateUniqueCardioRunId("run");
+  assert.notEqual(idA, idB);
+  assert.match(idA, /^[a-zA-Z0-9_-]+$/);
+
+  const draft: CardioActivityDraft = {
+    id: idA,
+    activityType: "running",
+    startedAt: 1700000000000,
+    accumulatedMovingMs: 125000,
+    lastTickMs: 1700000130000,
+    isPaused: false,
+    autoPaused: false,
+    autoPauseEnabled: true,
+    points: [
+      { lat: 6.5244, lng: 3.3792, accuracy: 8, timestamp: 1700000005000 },
+      { lat: 6.5289, lng: 3.3792, accuracy: 9, timestamp: 1700000130000 }
+    ],
+    distanceKm: 0.5,
+    elevationGainM: 4,
+    maxSpeedKmh: 12.2,
+    heartRateSamples: [148, 156]
+  };
+  const completion = buildCompletionDraftFromActivityDraft(draft);
+  assert.equal(completion.id, idA);
+  assert.equal(completion.distanceKm, 0.5);
+  assert.equal(completion.movingTimeSec, 125);
+  assert.equal(completion.points.length, 2);
+  assert.equal(completion.heartRateAvg, 152);
+  assert.equal(completion.heartRateMax, 156);
 });
 
 test("evaluateGpsStep rejects impossible GPS teleportation jumps", () => {

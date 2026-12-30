@@ -5720,11 +5720,13 @@ async function uploadFileToFirebaseStorageServer(
   explicitSha256?: string,
   targetFolder?: string,
   userUid?: string
-): Promise<{ url: string | null; status?: number; error?: string }> {
+): Promise<{ url: string | null; storagePath?: string; status?: number; error?: string }> {
   const sha256 = explicitSha256 || crypto.createHash("sha256").update(buffer).digest("hex");
   const existingUrl = getMediaHashIndex()[sha256];
-  if (existingUrl && /^https:\/\//i.test(existingUrl)) {
-    return { url: existingUrl, status: 200 };
+  if (existingUrl && /^https:\/\/firebasestorage\.googleapis\.com\//i.test(existingUrl)) {
+    const matchPath = existingUrl.match(/\/o\/([^?]+)/);
+    const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
+    return { url: existingUrl, storagePath: decodedPath, status: 200 };
   }
 
   const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
@@ -5761,7 +5763,6 @@ async function uploadFileToFirebaseStorageServer(
       ? await tryRestUpload(primaryObjectPath, saToken, "Bearer")
       : await tryRestUpload(primaryObjectPath, userToken || "", "Firebase");
 
-    // If metadata service-account token is rejected (401/403), mark metadata denied and retry with Firebase ID token (`Authorization: Firebase <idToken>`).
     if (!attempt.res.ok && saToken && (attempt.res.status === 401 || attempt.res.status === 403)) {
       markMetadataRestPermissionDenied(attempt.res.status);
       if (userToken) {
@@ -5769,8 +5770,6 @@ async function uploadFileToFirebaseStorageServer(
       }
     }
 
-    // If `/programs/*` or `/uploads/*` rejects the user's Firebase ID token (e.g. unverified email claim or unpublished rules),
-    // try owner-scoped persistent paths permitted by storage.rules (`users/{uid}/...` and `uploads/{uid}/...`).
     if (!attempt.res.ok && userToken && userUid && (attempt.res.status === 401 || attempt.res.status === 403)) {
       const candidatePaths = Array.from(
         new Set([
@@ -5797,15 +5796,57 @@ async function uploadFileToFirebaseStorageServer(
         ? `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media&token=${downloadToken}`
         : `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${attempt.encodedName}?alt=media`;
       setMediaHashMapping(sha256, publicUrl);
-      console.log(`[Server Cloud Storage OK] Uploaded persistent URL: ${publicUrl}`);
-      return { url: publicUrl, status: 200 };
+      console.log(`[Server Cloud Storage OK] Uploaded ${attempt.objectPath} -> ${publicUrl}`);
+      return { url: publicUrl, storagePath: attempt.objectPath, status: 200 };
     } else {
-      console.log(`[Media Storage Service] Using persistent server asset storage for ${attempt.objectPath}`);
-      return { url: null, status: attempt.res.status };
+      const errText = await attempt.res.text().catch(() => "");
+      const realError = `Firebase Storage upload failed (HTTP ${attempt.res.status}) for ${attempt.objectPath}${errText ? `: ${errText.slice(0, 260)}` : ""}`;
+      console.error(`[Server Cloud Storage Error] ${realError}`);
+      return { url: null, storagePath: attempt.objectPath, status: attempt.res.status, error: realError };
     }
   } catch (err: any) {
-    console.log(`[Media Storage Service] Direct cloud storage notice; using persistent server asset storage`);
-    return { url: null, status: 500 };
+    const realError = err?.message || "Firebase Storage upload request failed.";
+    console.error(`[Server Cloud Storage Error] ${realError}`);
+    return { url: null, status: 500, error: realError };
+  }
+}
+
+async function deleteFileFromFirebaseStorageServer(
+  objectPath: string,
+  userToken?: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  const cleanPath = String(objectPath || "").replace(/^\/+/, "").trim();
+  if (!cleanPath || cleanPath.includes("..")) {
+    return { ok: false, status: 400, error: "Invalid Firebase Storage object path." };
+  }
+  const bucketName = firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app";
+  const encodedName = encodeURIComponent(cleanPath);
+  const deleteUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodedName}`;
+  const saToken = (await getMetadataServiceAccountToken()) || "";
+
+  const tryDelete = async (authToken: string, authScheme: "Bearer" | "Firebase") => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers["Authorization"] = `${authScheme} ${authToken}`;
+    return fetch(deleteUrl, { method: "DELETE", headers });
+  };
+
+  try {
+    let res = saToken ? await tryDelete(saToken, "Bearer") : await tryDelete(userToken || "", "Firebase");
+    if (!res.ok && saToken && (res.status === 401 || res.status === 403)) {
+      markMetadataRestPermissionDenied(res.status);
+      if (userToken) res = await tryDelete(userToken, "Firebase");
+    }
+    if (res.ok || res.status === 404) {
+      return { ok: true, status: res.status };
+    }
+    const errText = await res.text().catch(() => "");
+    return {
+      ok: false,
+      status: res.status,
+      error: `Firebase Storage delete failed (HTTP ${res.status})${errText ? `: ${errText.slice(0, 220)}` : ""}`
+    };
+  } catch (err: any) {
+    return { ok: false, status: 500, error: err?.message || "Firebase Storage delete failed." };
   }
 }
 
@@ -5879,10 +5920,20 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     const sha256 = (typeof bodySha256 === "string" && /^[a-f0-9]{64}$/i.test(bodySha256.trim()) && bodySha256.trim().toLowerCase()) ||
       crypto.createHash("sha256").update(buffer).digest("hex");
 
-    // Reuse existing deduplicated permanent HTTPS URL if this exact file was already uploaded to Firebase Storage
+    // Reuse existing deduplicated Firebase Storage HTTPS URL only
     const duplicateHit = getMediaHashIndex()[sha256];
-    if (duplicateHit && /^https:\/\//i.test(duplicateHit)) {
-      return res.json({ success: true, url: duplicateHit, deduplicated: true, sha256, storage: "firebase" });
+    if (duplicateHit && /^https:\/\/firebasestorage\.googleapis\.com\//i.test(duplicateHit)) {
+      const matchPath = duplicateHit.match(/\/o\/([^?]+)/);
+      const decodedPath = matchPath ? decodeURIComponent(matchPath[1]) : undefined;
+      return res.json({
+        success: true,
+        url: duplicateHit,
+        path: decodedPath,
+        storagePath: decodedPath,
+        deduplicated: true,
+        sha256,
+        storage: "firebase"
+      });
     }
 
     let ext = "png";
@@ -5924,15 +5975,13 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       ? "audio"
       : "images";
     const isAdminCatalogFolder = ["programs", "challenge-media", "exercises", "exercise_media", "workout-media"].includes(requestedFolder);
-    const requirePersistent =
-      req.body.requirePersistent === true ||
-      isAdminCatalogFolder ||
-      requestedFolder === "posts";
     const resolvedFolder =
       requestedFolder === "posts"
         ? `posts/${decodedUser.uid}/${safePostId}/${postMediaSubfolder}`
         : requestedFolder === "avatars"
         ? `avatars/${decodedUser.uid}`
+        : requestedFolder === "progress_photos" || requestedFolder === "progress-photos"
+        ? `progress_photos/${decodedUser.uid}`
         : isAdminCatalogFolder && isUploaderAdmin
         ? requestedFolder
         : isUploaderAdmin
@@ -5941,61 +5990,9 @@ app.post("/api/media/upload", async (req: any, res: any) => {
 
     const fullFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
     const isGifUpload = ext === "gif" || detectedMime === "image/gif";
-    let permanentGifLocalPath: string | null = null;
-
-    // Validate GIF magic header and save permanently in immutable vault outside dist/
-    if (isGifUpload) {
-      if (!isValidGifBuffer(buffer)) {
-        return res.status(400).json({ success: false, error: "Invalid GIF file header." });
-      }
-      const vaultFilePath = path.join(PERMANENT_GIFS_DIR, fullFilename);
-      try {
-        if (!fs.existsSync(vaultFilePath)) {
-          fs.writeFileSync(vaultFilePath, buffer);
-        }
-        permanentGifLocalPath = `/api/media/gif/${fullFilename}`;
-        recordPermanentGifManifest({
-          sha256,
-          filename: fullFilename,
-          exerciseId: safeExerciseId || undefined,
-          uploadedBy: decodedUser.uid,
-          sizeBytes: buffer.length,
-          uploadedAt: new Date().toISOString(),
-        });
-      } catch (vaultErr) {
-        console.error("[Permanent GIF Vault] Write failed:", vaultErr);
-      }
+    if (isGifUpload && !isValidGifBuffer(buffer)) {
+      return res.status(400).json({ success: false, error: "Invalid GIF file header." });
     }
-
-    // Always persist to local disk cache first so it is instantly readable
-    const localFilePath = path.join(ASSETS_DIR, fullFilename);
-    try {
-      if (!fs.existsSync(localFilePath)) {
-        fs.writeFileSync(localFilePath, buffer);
-      }
-    } catch {}
-
-    const publicAssetsDir = path.join(process.cwd(), "public", "assets");
-    try {
-      if (!fs.existsSync(publicAssetsDir)) {
-        fs.mkdirSync(publicAssetsDir, { recursive: true });
-      }
-      const publicFilePath = path.join(publicAssetsDir, fullFilename);
-      if (!fs.existsSync(publicFilePath)) {
-        fs.writeFileSync(publicFilePath, buffer);
-      }
-    } catch {}
-
-    // Store base64 data URI in media_hash_index for resilience across cold starts
-    const inlineDataUri = `data:${detectedMime};base64,${buffer.toString("base64")}`;
-    setMediaHashMapping(sha256, inlineDataUri);
-
-    // Build the persistent host URL
-    const reqHost = req.get("host") || "localhost:3000";
-    const protocol = req.protocol === "http" && !reqHost.includes("localhost") ? "https" : req.protocol;
-    const persistentHostUrl = isGifUpload
-      ? `${protocol}://${reqHost}/api/media/gif/${fullFilename}`
-      : `${protocol}://${reqHost}/api/media/file/${fullFilename}`;
 
     const cloudUpload = await uploadFileToFirebaseStorageServer(
       buffer,
@@ -6007,13 +6004,16 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       decodedUser.uid
     );
 
-    const finalUrl = isGifUpload && isUploaderAdmin && permanentGifLocalPath
-      ? persistentHostUrl
-      : (cloudUpload.url && /^https?:\/\//i.test(cloudUpload.url) && !cloudUpload.url.startsWith("data:"))
-      ? cloudUpload.url
-      : persistentHostUrl;
+    if (!cloudUpload.url || !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(cloudUpload.url)) {
+      return res.status(cloudUpload.status && cloudUpload.status >= 400 && cloudUpload.status < 600 ? 502 : 502).json({
+        success: false,
+        storage: "firebase",
+        error: cloudUpload.error || "Firebase Storage upload failed. Local disk fallback is disabled so files cannot disappear."
+      });
+    }
 
-    // Record the final accessible URL mapping
+    const finalUrl = cloudUpload.url;
+    const finalPath = cloudUpload.storagePath || `${resolvedFolder}/${fullFilename}`;
     setMediaHashMapping(sha256, finalUrl);
 
     let firestoreSaved = false;
@@ -6023,30 +6023,95 @@ app.post("/api/media/upload", async (req: any, res: any) => {
         customMediaUrl: finalUrl,
         gifUrl: finalUrl,
         imageUrl: finalUrl,
-        ...(permanentGifLocalPath ? { permanentLocalUrl: permanentGifLocalPath } : {}),
+        storagePath: finalPath,
         sha256,
         customMediaType: detectedMime.includes("video") ? "video" : "image",
         updatedAt: new Date().toISOString()
       }, true, reqToken);
       firestoreSaved = fsRes.success === true;
+      if (!firestoreSaved) {
+        return res.status(502).json({
+          success: false,
+          url: finalUrl,
+          path: finalPath,
+          storagePath: finalPath,
+          firestoreSaved: false,
+          error: fsRes.error || "Uploaded to Firebase Storage, but failed to save exercise record to Firestore."
+        });
+      }
     }
 
     return res.json({
       success: true,
       url: finalUrl,
-      ...(permanentGifLocalPath ? { permanentLocalUrl: permanentGifLocalPath } : {}),
-      storage: permanentGifLocalPath && finalUrl === persistentHostUrl
-        ? "local_permanent_vault"
-        : finalUrl === cloudUpload.url
-        ? "firebase"
-        : "server_permanent",
-      path: `${resolvedFolder}/${fullFilename}`,
+      storage: "firebase",
+      path: finalPath,
+      storagePath: finalPath,
       firestoreSaved,
       sha256
     });
   } catch (err: any) {
     console.error("Error in /api/media/upload:", err);
-    res.status(500).json({ success: false, error: err?.message || "Failed to upload image." });
+    res.status(500).json({ success: false, error: err?.message || "Failed to upload media to Firebase Storage." });
+  }
+});
+
+// DELETE endpoint to remove a Firebase Storage object strictly for its owner or an admin
+app.delete("/api/media/object", async (req: any, res: any) => {
+  try {
+    const authHeader = req.headers.authorization;
+    const reqToken = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split("Bearer ")[1].trim() : undefined;
+    if (!reqToken) {
+      return res.status(401).json({ success: false, error: "Authentication required to delete media." });
+    }
+    const decodedUser = await verifyFirebaseIdToken(reqToken);
+    if (!decodedUser) {
+      return res.status(401).json({ success: false, error: "Invalid or expired session token." });
+    }
+
+    const rawPath = String(req.body?.storagePath || req.body?.path || req.query?.path || "").replace(/^\/+/, "").trim();
+    if (!rawPath || rawPath.includes("..") || rawPath.startsWith("http") || rawPath.startsWith("data:")) {
+      return res.status(400).json({ success: false, error: "Valid Firebase Storage object path is required." });
+    }
+
+    let isAdmin = Boolean(
+      decodedUser.email &&
+      isServerAdminEmail(decodedUser.email) &&
+      decodedUser.email_verified !== false
+    );
+    if (!isAdmin) {
+      const [userSnap, adminSnap] = await Promise.all([
+        getServerFirestoreDoc("users", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any)),
+        getServerFirestoreDoc("admins", decodedUser.uid, reqToken).catch(() => ({ exists: false, data: () => ({}) } as any)),
+      ]);
+      isAdmin = Boolean(adminSnap?.exists || (userSnap.exists && userSnap.data()?.role === "admin"));
+    }
+
+    const uid = decodedUser.uid;
+    const ownerAllowedPrefixes = [
+      `posts/${uid}/`,
+      `users/${uid}/`,
+      `avatars/${uid}/`,
+      `progress_photos/${uid}/`,
+      `progress-photos/${uid}/`,
+      `uploads/${uid}/`,
+    ];
+    if (!isAdmin && !ownerAllowedPrefixes.some((prefix) => rawPath.startsWith(prefix))) {
+      return res.status(403).json({ success: false, error: "Not authorized to delete this Firebase Storage file." });
+    }
+
+    const delRes = await deleteFileFromFirebaseStorageServer(rawPath, reqToken);
+    if (!delRes.ok) {
+      return res.status(delRes.status >= 400 && delRes.status < 600 ? delRes.status : 502).json({
+        success: false,
+        error: delRes.error || "Failed to delete file from Firebase Storage."
+      });
+    }
+
+    return res.json({ success: true, deleted: true, path: rawPath, status: delRes.status });
+  } catch (err: any) {
+    console.error("Error in DELETE /api/media/object:", err);
+    return res.status(500).json({ success: false, error: err?.message || "Failed to delete media." });
   }
 });
 
@@ -12510,17 +12575,17 @@ async function requireAuthenticatedUser(req: any, res: any): Promise<{ uid: stri
   return { uid: decoded.uid, email: String(decoded.email || "").trim(), token };
 }
 
-// Stage 4: Server-side Gemini weekly-block generator for AI Personalized Challenges
+// Stage 4: Server-side Groq weekly-block generator for AI Personalized Challenges (Groq handles workouts)
 app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
   const authed = await requireAuthenticatedUser(req, res);
   if (!authed) return;
 
-  const ai = getGeminiClient();
   const groqAvailable = isGroqConfigured();
-  if (!groqAvailable && !ai) {
+  if (!groqAvailable) {
     return res.status(503).json({
       success: false,
-      error: "AI generation service is not configured on the server. Set GROQ_API_KEY (primary) or Gemini API key.",
+      provider: "groq",
+      error: "Groq workout generator is not configured on the server (GROQ_API_KEY is missing).",
     });
   }
 
@@ -12773,241 +12838,83 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
       }
     };
 
-    // 1. PRIMARY: Groq AI (up to 3 attempts)
-    if (groqAvailable) {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          const groqRes = await callGroqAiChat({
-            systemInstruction: `${challengeTimeSystemBlock}\n\nYou must reply with valid JSON only.`,
-            userMessage: JSON.stringify({
-              ...promptPayload,
-              instructions: buildGenerationInstructions(retryHint),
-            }),
-            maxTokens: 3200,
-            temperature: 0.45,
-            jsonMode: true,
-            timeoutMs: 35000,
-          });
-          if (!groqRes.ok || !groqRes.reply) {
-            lastValidationError = groqRes.error || "Groq returned an empty response.";
-            retryHint = lastValidationError;
-            continue;
-          }
-
-          const parsedGroq = parseJsonLoose(groqRes.reply);
-          if (!parsedGroq) {
-            lastValidationError = "Groq returned malformed JSON.";
-            retryHint = "Return a single strict JSON object with no markdown commentary.";
-            continue;
-          }
-
-          // Ignore premature cannotSatisfy if the verified pool has >= 6 valid exercises
-          const strictCheck = validateGeneratedPlanStrictly({
-            parsed: pool.eligible.length >= 6 ? { ...parsedGroq, cannotSatisfy: false } : parsedGroq,
-            eligibleMap: pool.eligibleMap,
-            userEquipment,
-            userLocation,
-            minTrainingDays: 1,
-          });
-
-          if (!strictCheck.valid) {
-            lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
-            retryHint = `Invalid or disallowed exercises (${strictCheck.errors.slice(0, 3).join("; ")}). Use ONLY exact exerciseId strings from verified_exercises and NEVER add equipment or excluded exercises.`;
-            continue;
-          }
-
-          const checkGroq = validateAndNormalizeWeekPlanResponse(parsedGroq, {
-            weekNumber,
-            totalDays,
-            programTitle: challengeTitle,
-            level,
-            eligibleMap: pool.eligibleMap,
-            minDrillsPerDay: 7,
-            maxDrillsPerDay: 10,
-            topUpShortDaysFromPool: true,
-          });
-          if (checkGroq.ok && checkGroq.droppedUnverifiedCount === 0) {
-            validated = checkGroq;
-            usedProviderModel = `groq/${groqRes.model || GROQ_MODEL}`;
-            break;
-          }
-          lastValidationError = checkGroq.error || "Generated week contained unverified exercises.";
-          retryHint = lastValidationError;
-        } catch (groqErr: any) {
-          lastValidationError = groqErr?.message || "Groq generation attempt failed.";
-          retryHint = lastValidationError;
-        }
-      }
+    // GROQ ONLY for AI workout generation — never silently fall back to Gemini or synthetic pool assemblers
+    if (!groqAvailable) {
+      return res.status(503).json({
+        success: false,
+        provider: "groq",
+        error: "Groq workout generator is not configured on the server (GROQ_API_KEY is missing). Your existing schedule was not changed.",
+      });
     }
 
-    // 2. SECONDARY FALLBACK: Gemini (only if Groq is unconfigured or exhausted)
-    if (!validated && ai) {
-      console.warn("[AI Challenge] Falling back to Gemini secondary provider...");
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          const interaction = await Promise.race([
-            ai.interactions.create({
-              model: "gemini-3.5-flash-lite",
-              store: false,
-              system_instruction: challengeTimeSystemBlock,
-              input: JSON.stringify({
-                ...promptPayload,
-                instructions: buildGenerationInstructions(retryHint),
-              }),
-              response_format: {
-                type: "text",
-                mime_type: "application/json",
-                schema: weekSchema,
-              },
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error("AI weekly plan generation timed out")), 30000)
-            )
-          ]);
-
-          const parsed = parseJsonLoose(interaction.output_text || "");
-          if (!parsed) {
-            lastValidationError = "Gemini returned malformed JSON.";
-            retryHint = lastValidationError;
-            continue;
-          }
-
-          const strictCheck = validateGeneratedPlanStrictly({
-            parsed: pool.eligible.length >= 6 ? { ...parsed, cannotSatisfy: false } : parsed,
-            eligibleMap: pool.eligibleMap,
-            userEquipment,
-            userLocation,
-            minTrainingDays: 1,
-          });
-          if (!strictCheck.valid) {
-            lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
-            retryHint = `Use ONLY exact exerciseId strings from verified_exercises (${strictCheck.errors.slice(0, 3).join("; ")}).`;
-            continue;
-          }
-
-          const check = validateAndNormalizeWeekPlanResponse(parsed, {
-            weekNumber,
-            totalDays,
-            programTitle: challengeTitle,
-            level,
-            eligibleMap: pool.eligibleMap,
-            minDrillsPerDay: 7,
-            maxDrillsPerDay: 10,
-            topUpShortDaysFromPool: true,
-          });
-          if (check.ok && check.droppedUnverifiedCount === 0) {
-            validated = check;
-            usedProviderModel = "gemini-3.5-flash-lite";
-            break;
-          }
-          lastValidationError = check.error || "Generated week contained unverified exercises.";
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const groqRes = await callGroqAiChat({
+          systemInstruction: `${challengeTimeSystemBlock}\n\nYou must reply with valid JSON only.`,
+          userMessage: JSON.stringify({
+            ...promptPayload,
+            instructions: buildGenerationInstructions(retryHint),
+          }),
+          maxTokens: 3200,
+          temperature: 0.45,
+          jsonMode: true,
+          timeoutMs: 35000,
+        });
+        if (!groqRes.ok || !groqRes.reply) {
+          lastValidationError = groqRes.error || "Groq returned an empty response.";
           retryHint = lastValidationError;
-        } catch (gemErr: any) {
-          lastValidationError = gemErr?.message || "Gemini fallback attempt failed.";
+          continue;
         }
-      }
-    }
 
-    // 3. DETERMINISTIC VERIFIED-POOL ASSEMBLER (Guarantees valid plan using strictly verified exercises, zero invented IDs)
-    if (!validated && pool.eligible.length >= 3) {
-      const targetTrainDays = Math.min(daysPerWeek, daysInThisWeek);
-      const rawRestrictions = String(aiConfig?.exerciseRestrictions || "").toLowerCase();
-      const excludesSwings = /\bswings?\b/.test(rawRestrictions) || /\bswings?\b/.test(goal.toLowerCase());
-      const safePool = pool.eligible.filter((ex: any) => {
-        if (excludesSwings && /\bswing\b/i.test(String(ex?.name || ""))) return false;
-        return true;
-      });
-      const workingPool = safePool.length >= 3 ? safePool : pool.eligible;
-      const lowerPreferred = /glute|hip|hourglass|lower|butt|leg|sculpt/i.test(`${challengeTitle} ${goal}`);
-      const rankedPool = [...workingPool].sort((a: any, b: any) => {
-        if (!lowerPreferred) return 0;
-        const aScore = /glute|hip|hamstring|quad|leg|lower|core|ab|squat|lunge|bridge|thrust|deadlift|rdl/i.test(`${a?.name || ""} ${a?.targetMuscle || ""} ${a?.category || ""}`) ? 1 : 0;
-        const bScore = /glute|hip|hamstring|quad|leg|lower|core|ab|squat|lunge|bridge|thrust|deadlift|rdl/i.test(`${b?.name || ""} ${b?.targetMuscle || ""} ${b?.category || ""}`) ? 1 : 0;
-        return bScore - aScore;
-      });
-
-      const restIndices = new Set<number>();
-      const neededRest = daysInThisWeek - targetTrainDays;
-      if (neededRest > 0) {
-        const step = daysInThisWeek / (neededRest + 1);
-        for (let r = 1; r <= neededRest; r++) {
-          const idx = Math.min(daysInThisWeek - 1, Math.max(0, Math.round(r * step) - 1));
-          restIndices.add(idx);
+        const parsedGroq = parseJsonLoose(groqRes.reply);
+        if (!parsedGroq) {
+          lastValidationError = "Groq returned malformed JSON.";
+          retryHint = "Return a single strict JSON object with no markdown commentary.";
+          continue;
         }
-        while (restIndices.size < neededRest) {
-          for (let i = daysInThisWeek - 1; i >= 0 && restIndices.size < neededRest; i--) {
-            restIndices.add(i);
-          }
-        }
-      }
 
-      const drillsPerDay = Math.min(8, Math.max(3, Math.min(rankedPool.length, 7)));
-      let cursor = 0;
-      const syntheticDays = [];
-      for (let d = 0; d < daysInThisWeek; d++) {
-        const isRest = restIndices.has(d);
-        if (isRest) {
-          syntheticDays.push({
-            dayOfWeek: d + 1,
-            title: `Day ${startGlobalDay + d}: Active Recovery`,
-            focus: "Mobility & Recovery",
-            isRecoveryDay: true,
-            recoveryNotes: "Light walking, gentle stretching, hydration, and rest.",
-            drills: [],
-          });
-        } else {
-          const picked: any[] = [];
-          const seen = new Set<string>();
-          for (let k = 0; k < rankedPool.length && picked.length < drillsPerDay; k++) {
-            const candidate = rankedPool[(cursor + k) % rankedPool.length];
-            if (!candidate?.id || seen.has(candidate.id)) continue;
-            seen.add(candidate.id);
-            picked.push({
-              exerciseId: candidate.id,
-              sets: level === "beginner" ? 3 : 4,
-              reps: level === "beginner" ? "10-12" : "10-15",
-              restSeconds: level === "beginner" ? 60 : 45,
-              note: "Control tempo and focus on clean form.",
-            });
-          }
-          cursor = (cursor + drillsPerDay) % rankedPool.length;
-          syntheticDays.push({
-            dayOfWeek: d + 1,
-            title: `Day ${startGlobalDay + d}: ${lowerPreferred ? "Lower Body & Core Sculpt" : "Verified Strength Session"}`,
-            focus: lowerPreferred ? "Glutes, Hips & Core" : "Full Body",
-            isRecoveryDay: false,
-            drills: picked,
-          });
-        }
-      }
+        const strictCheck = validateGeneratedPlanStrictly({
+          parsed: pool.eligible.length >= 6 ? { ...parsedGroq, cannotSatisfy: false } : parsedGroq,
+          eligibleMap: pool.eligibleMap,
+          userEquipment,
+          userLocation,
+          minTrainingDays: 1,
+        });
 
-      const synthCheck = validateAndNormalizeWeekPlanResponse(
-        {
-          title: `${challengeTitle} — Week ${weekNumber}`,
-          summary: `Built strictly from ${rankedPool.length} verified exercises matching your equipment, location, and safety filters.`,
-          days: syntheticDays,
-        },
-        {
+        if (!strictCheck.valid) {
+          lastValidationError = strictCheck.errors.slice(0, 3).join(" ");
+          retryHint = `Invalid or disallowed exercises (${strictCheck.errors.slice(0, 3).join("; ")}). Use ONLY exact exerciseId strings from verified_exercises and NEVER add equipment or excluded exercises.`;
+          continue;
+        }
+
+        const checkGroq = validateAndNormalizeWeekPlanResponse(parsedGroq, {
           weekNumber,
           totalDays,
           programTitle: challengeTitle,
           level,
           eligibleMap: pool.eligibleMap,
-          minDrillsPerDay: Math.min(7, drillsPerDay),
+          minDrillsPerDay: 7,
           maxDrillsPerDay: 10,
-          topUpShortDaysFromPool: true,
+          topUpShortDaysFromPool: false,
+        });
+        if (checkGroq.ok && checkGroq.droppedUnverifiedCount === 0) {
+          validated = checkGroq;
+          usedProviderModel = `groq/${groqRes.model || GROQ_MODEL}`;
+          break;
         }
-      );
-      if (synthCheck.ok) {
-        validated = synthCheck;
-        usedProviderModel = "verified-pool-assembler";
+        lastValidationError = checkGroq.error || "Generated week contained unverified exercises.";
+        retryHint = lastValidationError;
+      } catch (groqErr: any) {
+        lastValidationError = groqErr?.message || "Groq generation attempt failed.";
+        retryHint = lastValidationError;
       }
     }
 
     if (!validated) {
-      return res.status(422).json({
+      return res.status(502).json({
         success: false,
-        error: `Could not produce a valid plan using only your allowed exercises and equipment (${lastValidationError}). Your existing schedule was not changed.`,
+        provider: "groq",
+        error: `Groq could not generate a verified Week ${weekNumber}: ${lastValidationError} Your existing schedule was not changed.`,
       });
     }
 
@@ -13066,6 +12973,73 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
     });
   } finally {
     inflightAiChallengeWeeks.delete(lockKey);
+  }
+});
+
+// Real server-side Groq workout split generator (no mock/demo fallback)
+app.post("/api/groq/generate-workout-plan", async (req: any, res: any) => {
+  const authed = await requireAuthenticatedUser(req, res);
+  if (!authed) return;
+
+  if (!isGroqConfigured()) {
+    return res.status(503).json({
+      success: false,
+      provider: "groq",
+      error: "Groq workout generator is not configured on the server (GROQ_API_KEY is missing).",
+    });
+  }
+
+  try {
+    const goal = String(req.body?.goal || "Hypertrophy & Muscle Growth").trim().slice(0, 120);
+    const level = String(req.body?.level || "Intermediate").trim().slice(0, 40);
+    const environment = String(req.body?.environment || "Gym").trim().slice(0, 40);
+
+    const prompt = `Generate a structured 3-day workout split and estimated daily macro targets for a ${level} athlete with goal "${goal}" training in a ${environment} environment. Return ONLY valid JSON with keys: title (string), macroTargets ({calories, protein, carbs, fats}), workouts ([{title, focus, exercises:[{name, sets, reps}]}])`;
+    const groqRes = await callGroqAiChat({
+      systemInstruction: "You are an elite strength and conditioning coach. Return only valid JSON.",
+      userMessage: prompt,
+      jsonMode: true,
+      maxTokens: 1800,
+      timeoutMs: 30000,
+    });
+
+    if (!groqRes.ok || !groqRes.reply) {
+      return res.status(502).json({
+        success: false,
+        provider: "groq",
+        error: groqRes.error || "Groq returned an empty workout plan.",
+      });
+    }
+
+    let rawText = String(groqRes.reply).trim();
+    if (rawText.includes("```json")) {
+      const parts = rawText.split("```json");
+      if (parts[1]) rawText = parts[1].split("```")[0].trim();
+    } else if (rawText.includes("```")) {
+      const parts = rawText.split("```");
+      if (parts[1]) rawText = parts[1].split("```")[0].trim();
+    }
+    const parsed = JSON.parse(rawText);
+    if (!parsed || !Array.isArray(parsed.workouts)) {
+      return res.status(502).json({
+        success: false,
+        provider: "groq",
+        error: "Groq returned an unexpected workout plan format.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      provider: "groq",
+      model: groqRes.model || GROQ_MODEL,
+      plan: parsed,
+    });
+  } catch (err: any) {
+    return res.status(502).json({
+      success: false,
+      provider: "groq",
+      error: err?.message || "Failed to generate workout plan with Groq.",
+    });
   }
 });
 

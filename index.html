@@ -201,7 +201,7 @@
       // Build Hash Version Identifier - Unified Single Codebase
       window.__APP_BUILD_ID__ = "__BUILD_ID__";
 
-      // Immediate cache purge on version update across mobile and desktop (preserves saved workout/schedule data)
+      // Clean ONLY obsolete caches when online & build version changes (never wipe active offline shell when offline)
       (function() {
         var CURRENT_VERSION = "__BUILD_ID__";
         if (CURRENT_VERSION === "__BUILD_ID__" || CURRENT_VERSION === "dev-local") return;
@@ -209,9 +209,11 @@
           var stored = localStorage.getItem("afh_build_version");
           if (stored !== CURRENT_VERSION) {
             localStorage.setItem("afh_build_version", CURRENT_VERSION);
-            if ("caches" in window) {
+            if (navigator.onLine !== false && "caches" in window) {
               caches.keys().then(function(keys) {
-                keys.forEach(function(k) { caches.delete(k); });
+                keys.forEach(function(k) {
+                  if (k.indexOf("-v11") === -1) caches.delete(k);
+                });
               });
             }
           }
@@ -286,11 +288,7 @@
               });
             };
 
-            if ("requestIdleCallback" in window) {
-              window.requestIdleCallback(registerSW, { timeout: 4000 });
-            } else {
-              setTimeout(registerSW, 2000);
-            }
+            setTimeout(registerSW, 300);
           });
         }
       }

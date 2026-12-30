@@ -80,7 +80,6 @@ import {
   type ReportReason,
 } from "../services/communityModerationService";
 import { AudioRecorderManager, type AudioRecordingResult } from "../utils/audioRecorder";
-import AthleteMessagingPartnerModal from "./social/AthleteMessagingPartnerModal";
 import { triggerHapticImpact } from "../utils/haptics";
 
 const CATEGORIES: { label: string; value: CommunityCategory | "All" }[] = [
@@ -508,7 +507,7 @@ export default function CommunityView() {
         post.userId,
         post.content
       );
-    } catch (err) {
+      } catch (err: any) {
       // Revert on error
       setLikedPostIds((prev) => {
         const next = new Set(prev);
@@ -526,7 +525,8 @@ export default function CommunityView() {
             : p
         )
       );
-      showToast("Could not record like. Please retry.", "error");
+      const errMsg = err?.message || err?.code || "Could not record like. Please retry.";
+      showToast(String(errMsg), "error");
     }
   };
 
@@ -779,11 +779,26 @@ export default function CommunityView() {
     if (!confirmDelete || !user) return;
 
     try {
-      await deleteCommunityPost(postId, user.uid, user.role === "admin");
+      const targetPost = posts.find((p) => p.id === postId);
+      const mediaUrls = targetPost
+        ? [
+            ...(Array.isArray(targetPost.mediaUrls) ? targetPost.mediaUrls : []),
+            ...(targetPost.imageUrl ? [targetPost.imageUrl] : []),
+            ...(targetPost.videoUrl ? [targetPost.videoUrl] : []),
+            ...(targetPost.audioUrl ? [targetPost.audioUrl] : []),
+          ]
+        : [];
+      await deleteCommunityPost(
+        postId,
+        user.uid,
+        user.role === "admin",
+        targetPost?.mediaPaths,
+        mediaUrls
+      );
       setPosts((prev) => prev.filter((p) => p.id !== postId));
       showToast("Post deleted from community feed.", "success");
-    } catch {
-      showToast("Failed to delete post.", "error");
+    } catch (err: any) {
+      showToast(err?.message || "Failed to delete post.", "error");
     }
   };
 
@@ -932,11 +947,12 @@ export default function CommunityView() {
                 type="button"
                 onClick={() => {
                   void triggerHapticImpact();
-                  setShowPartnerModal(true);
+                  showToast("Real-time partner matching is not enabled yet.", "info");
                 }}
-                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-semibold text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl flex items-center gap-2 border border-white/10 transition-all active:scale-95"
+                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-semibold text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl flex items-center gap-2 border border-white/10 transition-all"
+                title="Direct partner messaging coming soon"
               >
-                <MessageSquare className="w-4 h-4 text-red-500" />
+                <MessageSquare className="w-4 h-4 text-neutral-500" />
                 <span>Partners &amp; Messages</span>
               </button>
 
@@ -2100,7 +2116,6 @@ export default function CommunityView() {
           </div>
         </div>
       )}
-      <AthleteMessagingPartnerModal isOpen={showPartnerModal} onClose={() => setShowPartnerModal(false)} />
     </div>
   );
 }

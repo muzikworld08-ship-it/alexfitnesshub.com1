@@ -259,6 +259,241 @@ function GoogleRouteOverlays({
   return null;
 }
 
+interface OfflineRouteVectorCanvasProps {
+  validPoints: ValidPoint[];
+  previewCenter: { lat: number; lng: number } | null;
+  liveTracking: boolean;
+  accuracyM: number | null;
+  kmPins: Array<{ km: number; lat: number; lng: number }>;
+  coneHeading: number | null;
+  headingUp: boolean;
+  latestHeading: number;
+  zoomCommand: { delta: number; seq: number } | null;
+  recenterKey: number;
+  hideTopLeftOverlay: boolean;
+  darkTiles: boolean;
+}
+
+function OfflineRouteVectorCanvas({
+  validPoints,
+  previewCenter,
+  liveTracking,
+  accuracyM,
+  kmPins,
+  coneHeading,
+  headingUp,
+  latestHeading,
+  zoomCommand,
+  recenterKey,
+  hideTopLeftOverlay,
+  darkTiles
+}: OfflineRouteVectorCanvasProps) {
+  const [scaleMultiplier, setScaleMultiplier] = useState(1);
+
+  useEffect(() => {
+    setScaleMultiplier(1);
+  }, [recenterKey]);
+
+  useEffect(() => {
+    if (!zoomCommand) return;
+    setScaleMultiplier((prev) =>
+      Math.max(0.5, Math.min(4, Number((prev * (zoomCommand.delta > 0 ? 1.35 : 0.74)).toFixed(3))))
+    );
+  }, [zoomCommand]);
+
+  const projection = useMemo(() => {
+    const allPts =
+      validPoints.length > 0
+        ? validPoints
+        : previewCenter
+          ? [{ lat: previewCenter.lat, lng: previewCenter.lng }]
+          : [];
+    if (allPts.length === 0) return null;
+
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    for (const p of allPts) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lng < minLng) minLng = p.lng;
+      if (p.lng > maxLng) maxLng = p.lng;
+    }
+
+    const midLat = (minLat + maxLat) / 2;
+    const midLng = (minLng + maxLng) / 2;
+    const cosLat = Math.max(0.15, Math.cos((midLat * Math.PI) / 180));
+
+    // Span in corrected degrees (~0.002 minimum span so single points/short legs render nicely)
+    const rawLatSpan = Math.max(0.0018, (maxLat - minLat) * 1.35);
+    const rawLngSpan = Math.max(0.0018, (maxLng - minLng) * cosLat * 1.35);
+    const span = Math.max(rawLatSpan, rawLngSpan) / scaleMultiplier;
+
+    const project = (lat: number, lng: number) => {
+      const x = 50 + (((lng - midLng) * cosLat) / span) * 76;
+      const y = 50 - ((lat - midLat) / span) * 76;
+      return { x, y };
+    };
+
+    const routeCoords = validPoints.map((pt) => project(pt.lat, pt.lng));
+    const polylinePoints = routeCoords.map((c) => `${c.x.toFixed(2)},${c.y.toFixed(2)}`).join(" ");
+    const projectedKmPins = kmPins.map((pin) => ({
+      km: pin.km,
+      ...project(pin.lat, pin.lng)
+    }));
+    const startXY = validPoints.length > 0 ? routeCoords[0] : null;
+    const endTarget = validPoints[validPoints.length - 1] || previewCenter;
+    const endXY = endTarget ? project(endTarget.lat, endTarget.lng) : null;
+
+    // Approximate canvas width in meters represented by 76% SVG width (for scale pill)
+    const metersSpan = Math.max(10, Math.round(span * 111195));
+
+    let totalDistanceKm = 0;
+    for (let i = 1; i < validPoints.length; i++) {
+      const prev = validPoints[i - 1];
+      const curr = validPoints[i];
+      totalDistanceKm += haversineDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng) / 1000;
+    }
+
+    return {
+      polylinePoints,
+      projectedKmPins,
+      startXY,
+      endXY,
+      metersSpan,
+      totalDistanceKm
+    };
+  }, [validPoints, previewCenter, kmPins, scaleMultiplier]);
+
+  if (!projection) return null;
+
+  const { polylinePoints, projectedKmPins, startXY, endXY, metersSpan, totalDistanceKm } =
+    projection;
+
+  return (
+    <div
+      className={`absolute inset-0 w-full h-full overflow-hidden ${
+        darkTiles ? "bg-[#090A0E]" : "bg-[#F3F4F6]"
+      }`}
+    >
+      {/* Subtle Offline Contour Grid */}
+      <div
+        className="absolute inset-0 opacity-35 pointer-events-none"
+        style={{
+          backgroundImage: darkTiles
+            ? "radial-gradient(circle at 50% 45%, rgba(225,6,0,0.08), transparent 65%), linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)"
+            : "linear-gradient(to right, rgba(0,0,0,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.07) 1px, transparent 1px)",
+          backgroundSize: "100% 100%, 32px 32px, 32px 32px"
+        }}
+      />
+
+      <svg
+        viewBox="0 0 100 100"
+        preserveAspectRatio="xMidYMid meet"
+        className="absolute inset-0 w-full h-full transition-transform duration-200"
+        style={
+          headingUp && Number.isFinite(latestHeading)
+            ? { transform: `rotate(${-latestHeading}deg)` }
+            : undefined
+        }
+        aria-label="Offline GPS route vector view"
+      >
+        {validPoints.length >= 2 && (
+          <>
+            <polyline
+              fill="none"
+              stroke="rgba(225, 6, 0, 0.28)"
+              strokeWidth="3.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={polylinePoints}
+            />
+            <polyline
+              fill="none"
+              stroke="#E10600"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={polylinePoints}
+            />
+          </>
+        )}
+
+        {/* KM split markers */}
+        {projectedKmPins.map((pin) => (
+          <g key={`off-km-${pin.km}`} transform={`translate(${pin.x}, ${pin.y})`}>
+            <circle r="2.2" fill="#0A0A0A" stroke="#FFFFFF" strokeWidth="0.55" />
+            <text
+              x="0"
+              y="0.7"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="#FFFFFF"
+              fontSize="2.2"
+              fontWeight="800"
+              fontFamily="monospace"
+            >
+              {pin.km}
+            </text>
+          </g>
+        ))}
+
+        {/* Start dot */}
+        {startXY && (
+          <circle
+            cx={startXY.x}
+            cy={startXY.y}
+            r="1.9"
+            fill="#10B981"
+            stroke="#FFFFFF"
+            strokeWidth="0.65"
+          />
+        )}
+
+        {/* Current live point or Finish dot */}
+        {endXY && (
+          <g transform={`translate(${endXY.x}, ${endXY.y})`}>
+            {liveTracking && coneHeading !== null && (
+              <path
+                d="M 0 0 L -3.2 -8.5 L 3.2 -8.5 Z"
+                fill="rgba(59, 130, 246, 0.35)"
+                transform={`rotate(${coneHeading})`}
+              />
+            )}
+            {liveTracking && (
+              <circle r="4.6" fill="rgba(59, 130, 246, 0.22)" stroke="rgba(59,130,246,0.45)" strokeWidth="0.4" />
+            )}
+            <circle
+              r="2.1"
+              fill={liveTracking ? "#2563EB" : "#E10600"}
+              stroke="#FFFFFF"
+              strokeWidth="0.65"
+            />
+          </g>
+        )}
+      </svg>
+
+      {/* Compact route telemetry pill visible when map tiles cannot load */}
+      {!hideTopLeftOverlay && (
+        <div className="absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <div className="px-3 py-1.5 rounded-xl bg-black/80 border border-white/15 backdrop-blur-md text-[10px] font-mono font-bold text-neutral-100 flex items-center gap-2.5 shadow-lg">
+            <span className="text-[#E10600] uppercase">Offline Route</span>
+            <span>{totalDistanceKm.toFixed(2)} km</span>
+            <span>{validPoints.length} pts</span>
+            {accuracyM !== null && Number.isFinite(accuracyM) && (
+              <span>±{Math.round(accuracyM)}m</span>
+            )}
+          </div>
+          <div className="px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[10px] font-mono text-neutral-300 backdrop-blur-md">
+            ~{metersSpan >= 1000 ? `${(metersSpan / 1000).toFixed(1)} km` : `${metersSpan} m`} span
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CardioRouteMap({
   points,
   previewCenter = null,
@@ -537,7 +772,7 @@ export default function CardioRouteMap({
         }}
       />
 
-      {canRenderGoogleMap && (
+      {canRenderGoogleMap ? (
         <div className="absolute inset-0 w-full h-full">
           <APIProvider
             apiKey={googleMapsApiKey}
@@ -624,7 +859,22 @@ export default function CardioRouteMap({
             </GoogleMap>
           </APIProvider>
         </div>
-      )}
+      ) : hasCenter ? (
+        <OfflineRouteVectorCanvas
+          validPoints={validPoints}
+          previewCenter={validPreviewCenter}
+          liveTracking={liveTracking}
+          accuracyM={accuracyM}
+          kmPins={kmPins}
+          coneHeading={coneHeading}
+          headingUp={headingUp}
+          latestHeading={latestHeading}
+          zoomCommand={zoomCommand}
+          recenterKey={recenterKey}
+          hideTopLeftOverlay={hideTopLeftOverlay}
+          darkTiles={useDarkTiles}
+        />
+      ) : null}
 
       {/* Non-overlapping Top-Left Compass + Orientation Badge for standalone maps */}
       {!hideTopLeftOverlay && showAttribution && hasCenter && (

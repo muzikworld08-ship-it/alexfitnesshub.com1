@@ -428,3 +428,42 @@ export async function clearOfflineMediaCache(): Promise<void> {
 
   writeManifest({});
 }
+
+/**
+ * Removes a single media URL from memory, Web Cache API, Capacitor Filesystem,
+ * and the offline manifest so deleted/replaced assets never resurrect from cache.
+ */
+export async function removeOfflineMediaUrl(url: string): Promise<void> {
+  const cleanUrl = (url || "").trim();
+  if (!cleanUrl) return;
+
+  const cachedUri = RESOLVED_URI_MEMORY_CACHE.get(cleanUrl);
+  if (cachedUri && cachedUri.startsWith("blob:")) {
+    try {
+      URL.revokeObjectURL(cachedUri);
+    } catch {}
+  }
+  RESOLVED_URI_MEMORY_CACHE.delete(cleanUrl);
+
+  const manifest = readManifest();
+  const entry = manifest[cleanUrl];
+  if (entry) {
+    if (isCapacitorNative() && entry.fileName) {
+      try {
+        await Filesystem.deleteFile({
+          path: `${NATIVE_CACHE_DIR}/${entry.fileName}`,
+          directory: Directory.Data,
+        });
+      } catch {}
+    }
+    delete manifest[cleanUrl];
+    writeManifest(manifest);
+  }
+
+  if (typeof caches !== "undefined") {
+    try {
+      const cache = await caches.open(WEB_CACHE_NAME);
+      await cache.delete(cleanUrl);
+    } catch {}
+  }
+}

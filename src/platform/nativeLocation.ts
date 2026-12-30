@@ -1,6 +1,7 @@
 import { registerPlugin } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { isCapacitorNative } from "./apiClient";
+import { offlineCardioDb } from "./offlineCardioDb";
 import {
   CardioActivityDraft,
   CardioCompletionDraft,
@@ -59,6 +60,28 @@ export function loadActiveCardioDraft(uid?: string | null): CardioActivityDraft 
   }
 }
 
+export async function loadActiveCardioDraftAsync(
+  uid?: string | null
+): Promise<CardioActivityDraft | null> {
+  const localDraft = loadActiveCardioDraft(uid);
+  try {
+    const idbDraft = await offlineCardioDb.loadActiveRunDraft(uid);
+    if (!idbDraft) return localDraft;
+    if (!localDraft) return idbDraft;
+    // Prefer whichever draft holds more route points or fresher state
+    if (idbDraft.id === localDraft.id) {
+      return idbDraft.points.length >= localDraft.points.length
+        ? idbDraft
+        : localDraft;
+    }
+    return (idbDraft.lastTickMs || 0) >= (localDraft.lastTickMs || 0)
+      ? idbDraft
+      : localDraft;
+  } catch {
+    return localDraft;
+  }
+}
+
 export function saveActiveCardioDraft(
   uid: string | null | undefined,
   draft: CardioActivityDraft | null
@@ -67,8 +90,10 @@ export function saveActiveCardioDraft(
   try {
     if (!draft) {
       localStorage.removeItem(key);
+      void offlineCardioDb.clearActiveRunDraft(uid).catch(() => {});
     } else {
-      // Keep max 4000 recent points in localStorage active draft to avoid quota overflow
+      // Keep max 4000 recent points in localStorage active draft to avoid quota overflow,
+      // while IndexedDB stores every route point incrementally with large quota
       const trimmed: CardioActivityDraft = {
         ...draft,
         points: draft.points.length > 4000 ? draft.points.slice(-4000) : draft.points,
@@ -78,9 +103,49 @@ export function saveActiveCardioDraft(
             : draft.heartRateSamples
       };
       localStorage.setItem(key, JSON.stringify(trimmed));
+      void offlineCardioDb
+        .saveActiveRunHeader(uid, draft, { syncMissingPoints: true })
+        .catch(() => {});
     }
   } catch {
     // ignore storage quota overflow
+  }
+}
+
+export async function appendActiveCardioPointAsync(
+  uid: string | null | undefined,
+  runId: string,
+  point: GpsRoutePoint,
+  headerPatch?: Partial<
+    Pick<
+      CardioActivityDraft,
+      | "distanceKm"
+      | "elevationGainM"
+      | "maxSpeedKmh"
+      | "accumulatedMovingMs"
+      | "lastTickMs"
+    >
+  >
+): Promise<void> {
+  try {
+    await offlineCardioDb.appendActiveRunPoint(uid, runId, point, headerPatch);
+  } catch {
+    // ignore IDB write errors when quota/private mode blocks IndexedDB
+  }
+}
+
+export async function clearActiveCardioDraftAsync(
+  uid: string | null | undefined
+): Promise<void> {
+  try {
+    localStorage.removeItem(getActiveDraftStorageKey(uid));
+  } catch {
+    // ignore
+  }
+  try {
+    await offlineCardioDb.clearActiveRunDraft(uid);
+  } catch {
+    // ignore
   }
 }
 

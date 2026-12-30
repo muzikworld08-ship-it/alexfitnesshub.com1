@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Play } from "lucide-react";
 import { recordDailyWorkoutCompletion } from "../utils/programWaitManager";
-import {
-  DEFAULT_CARDIO_DAY_IMAGE_URL,
-  useCardioDayImageUrl,
-} from "../services/cardioDayMediaService";
+import { useCardioDayImageUrl } from "../services/cardioDayMediaService";
 
 interface CardioDayCardProps {
   programId: string;
@@ -51,7 +48,7 @@ export default function CardioDayCard({
   );
 
   useEffect(() => {
-    setImgSrc(globalCardioImage || DEFAULT_CARDIO_DAY_IMAGE_URL);
+    setImgSrc(globalCardioImage || "");
   }, [globalCardioImage]);
 
   useEffect(() => {
@@ -78,19 +75,22 @@ export default function CardioDayCard({
       id={`cardio-day-card-day-${dayNumber}`}
       className="w-full max-w-2xl mx-auto rounded-2xl overflow-hidden border border-[var(--line)] bg-[var(--surface)] shadow-sm"
     >
-      {/* Clean full cardio image — NO text, badges, or gradient overlaid on top */}
+      {/* Clean cardio image area — blank placeholder if none exists */}
       <div className="w-full bg-[var(--bg)]">
-        <img
-          src={imgSrc}
-          alt={`Cardio Day ${dayNumber}`}
-          className="w-full h-auto block object-cover"
-          referrerPolicy="no-referrer"
-          onError={() => {
-            if (imgSrc !== DEFAULT_CARDIO_DAY_IMAGE_URL) {
-              setImgSrc(DEFAULT_CARDIO_DAY_IMAGE_URL);
-            }
-          }}
-        />
+        {imgSrc ? (
+          <img
+            src={imgSrc}
+            alt={`Cardio Day ${dayNumber}`}
+            className="w-full h-auto block object-cover"
+            referrerPolicy="no-referrer"
+            onError={() => setImgSrc("")}
+          />
+        ) : (
+          <div
+            aria-label={`Cardio Day ${dayNumber} placeholder`}
+            className="w-full aspect-video bg-[var(--surface-2)]"
+          />
+        )}
       </div>
 
       {/* Action area below the image */}

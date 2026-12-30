@@ -50,6 +50,7 @@ import {
   GpsRoutePoint
 } from "../types/cardio";
 import {
+  buildCompletionDraftFromActivityDraft,
   buildDefaultPaceProfile,
   CARDIO_ACTIVITY_LIST,
   computePersonalRecords,
@@ -60,21 +61,24 @@ import {
 } from "../utils/cardioAnalytics";
 import {
   checkLocationPermissionStatus,
+  clearActiveCardioDraftAsync,
   isEmbeddedIframe,
   loadActiveCardioDraft,
+  loadActiveCardioDraftAsync,
   loadCompletionCardioDraft,
   openNativeLocationSettings,
   requestLocationPermission,
-  saveActiveCardioDraft,
   saveCompletionCardioDraft,
   subscribeLocationPermissionChange
 } from "../platform/nativeLocation";
+import { APP_STATE_CHANGE_EVENT, NETWORK_STATUS_EVENT } from "../platform/nativeBridge";
 import {
   deleteCardioActivityById,
   deleteCardioGoal,
   flushPendingCardioSyncQueue,
   getCachedCardioActivities,
   getPendingSyncQueue,
+  getPendingSyncQueueAsync,
   loadActivityRoutePoints,
   loadCardioGoals,
   loadCardioPaceProfile,
@@ -351,17 +355,18 @@ export default function CardioView({ setView }: CardioViewProps) {
       } else {
         setSyncError(null);
       }
-      const [pageRes, loadedGoals, loadedPace] = await Promise.all([
+      const [pageRes, loadedGoals, loadedPace, asyncPending] = await Promise.all([
         loadUserCardioActivitiesPage(uid, 25),
         loadCardioGoals(uid),
-        loadCardioPaceProfile(uid)
+        loadCardioPaceProfile(uid),
+        getPendingSyncQueueAsync(uid)
       ]);
       setActivities(pageRes.items);
       setLastDoc(pageRes.lastDoc);
       setHasMoreHistory(pageRes.hasMore);
       setGoals(loadedGoals);
       setPaceProfile(loadedPace);
-      setPendingSyncCount(getPendingSyncQueue(uid).length);
+      setPendingSyncCount(Math.max(getPendingSyncQueue(uid).length, asyncPending.length));
     } finally {
       setLoadingInitial(false);
     }
@@ -370,7 +375,33 @@ export default function CardioView({ setView }: CardioViewProps) {
   useEffect(() => {
     setResumableActiveDraft(loadActiveCardioDraft(uid));
     setCompletionDraft(loadCompletionCardioDraft(uid));
+    let active = true;
+    void loadActiveCardioDraftAsync(uid).then((asyncDraft) => {
+      if (!active || !asyncDraft) return;
+      setResumableActiveDraft(asyncDraft);
+      try {
+        const pendingAction = sessionStorage.getItem("afh_cardio_recovery_action");
+        if (pendingAction === "resume") {
+          sessionStorage.removeItem("afh_cardio_recovery_action");
+          setSelectedActivityType(asyncDraft.activityType);
+          setLiveInitialDraft(asyncDraft);
+          setLiveTrackerOpen(true);
+        } else if (pendingAction === "finish") {
+          sessionStorage.removeItem("afh_cardio_recovery_action");
+          const completion = buildCompletionDraftFromActivityDraft(asyncDraft);
+          void clearActiveCardioDraftAsync(uid);
+          setResumableActiveDraft(null);
+          saveCompletionCardioDraft(uid, completion);
+          setCompletionDraft(completion);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
     void refreshAllCardioData();
+    return () => {
+      active = false;
+    };
   }, [uid, refreshAllCardioData]);
 
   // Signal live GPS state so mobile edge tab hides during active cardio tracking
@@ -512,19 +543,42 @@ export default function CardioView({ setView }: CardioViewProps) {
     });
   };
 
-  // Automatic background queue flush when back online
+  // Automatic background queue flush when back online or resumed on Capacitor/Web
   useEffect(() => {
     const handleOnline = async () => {
       if (!user?.uid) return;
       const res = await flushPendingCardioSyncQueue(user.uid);
       setPendingSyncCount(res.remainingCount);
       if (res.flushedCount > 0) {
-        flashNotice(`Synced ${res.flushedCount} queued cardio session(s) to Cloud Firestore.`);
+        flashNotice(`Synced ${res.flushedCount} queued run(s) to Cloud Firestore.`);
         void refreshAllCardioData();
       }
     };
+    const handleNativeNetwork = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ connected?: boolean }>).detail;
+      if (detail?.connected) {
+        void handleOnline();
+      }
+    };
+    const handleAppActive = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ isActive?: boolean }>).detail;
+      if (detail?.isActive && (typeof navigator === "undefined" || navigator.onLine)) {
+        void handleOnline();
+      }
+    };
+    const handleExternalUpdate = () => {
+      void refreshAllCardioData();
+    };
     window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
+    window.addEventListener(NETWORK_STATUS_EVENT, handleNativeNetwork as EventListener);
+    window.addEventListener(APP_STATE_CHANGE_EVENT, handleAppActive as EventListener);
+    window.addEventListener("afh:cardio-updated", handleExternalUpdate);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener(NETWORK_STATUS_EVENT, handleNativeNetwork as EventListener);
+      window.removeEventListener(APP_STATE_CHANGE_EVENT, handleAppActive as EventListener);
+      window.removeEventListener("afh:cardio-updated", handleExternalUpdate);
+    };
   }, [user?.uid, refreshAllCardioData]);
 
   const handleManualFlushSync = async () => {
@@ -584,6 +638,9 @@ export default function CardioView({ setView }: CardioViewProps) {
 
     const permStatus = await checkLocationPermissionStatus();
     if (permStatus.state === "granted") {
+      if (permStatus.isCoarseOnly) {
+        await requestLocationPermission();
+      }
       openTrackerDirectly(type);
       return;
     }
@@ -656,6 +713,15 @@ export default function CardioView({ setView }: CardioViewProps) {
     setSelectedActivityType(resumableActiveDraft.activityType);
     setLiveInitialDraft(resumableActiveDraft);
     setLiveTrackerOpen(true);
+  };
+
+  const handleFinishInterruptedSession = () => {
+    if (!resumableActiveDraft) return;
+    const completion = buildCompletionDraftFromActivityDraft(resumableActiveDraft);
+    void clearActiveCardioDraftAsync(uid);
+    setResumableActiveDraft(null);
+    saveCompletionCardioDraft(uid, completion);
+    setCompletionDraft(completion);
   };
 
   const handleFinishLiveSession = (draft: CardioCompletionDraft) => {
@@ -889,7 +955,7 @@ export default function CardioView({ setView }: CardioViewProps) {
           <div className="p-3.5 rounded-2xl bg-[var(--warning)]/10 border border-[var(--warning)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="text-xs font-black uppercase text-[var(--fg)]">
-                Unfinished Live Cardio Recording Found
+                Unfinished Run Found
               </div>
               <p className="text-xs text-[var(--fg-muted)]">
                 {getActivityConfig(resumableActiveDraft.activityType).label} ·{" "}
@@ -900,11 +966,11 @@ export default function CardioView({ setView }: CardioViewProps) {
                   : ""}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  saveActiveCardioDraft(uid, null);
+                  void clearActiveCardioDraftAsync(uid);
                   setResumableActiveDraft(null);
                 }}
                 className="min-h-[40px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer"
@@ -913,10 +979,17 @@ export default function CardioView({ setView }: CardioViewProps) {
               </button>
               <button
                 type="button"
+                onClick={handleFinishInterruptedSession}
+                className="min-h-[40px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--primary)] text-xs font-black uppercase text-[var(--primary)] cursor-pointer"
+              >
+                Finish
+              </button>
+              <button
+                type="button"
                 onClick={handleResumeInterruptedSession}
                 className="min-h-[40px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase cursor-pointer"
               >
-                Resume Session
+                Resume
               </button>
             </div>
           </div>
@@ -926,15 +999,15 @@ export default function CardioView({ setView }: CardioViewProps) {
         {(pendingSyncCount > 0 || syncError) && (
           <div
             className={`px-4 py-2.5 rounded-2xl bg-[var(--surface)] border flex items-center justify-between gap-3 ${
-              syncError ? "border-[var(--primary)]/50" : "border-[var(--line)]"
+              syncError ? "border-[var(--primary)]/50" : "border-amber-500/40"
             }`}
           >
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--fg)] min-w-0">
               <CloudOff
-                className={`w-4 h-4 shrink-0 ${syncError ? "text-[var(--primary)]" : "text-[var(--fg-muted)]"}`}
+                className={`w-4 h-4 shrink-0 ${syncError ? "text-[var(--primary)]" : "text-amber-500"}`}
               />
               <span className="line-clamp-2">
-                {syncError || `${pendingSyncCount} activity record(s) queued offline for Cloud sync.`}
+                {syncError || `${pendingSyncCount} run(s) Waiting to sync automatically when online.`}
               </span>
             </div>
             <button
@@ -1043,7 +1116,14 @@ export default function CardioView({ setView }: CardioViewProps) {
                             <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-sm font-bold truncate text-[var(--fg)]">{act.title}</div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-bold truncate text-[var(--fg)]">{act.title}</span>
+                              {act.syncState === "pending" && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 border border-amber-500/30 text-[9px] font-mono font-bold uppercase shrink-0">
+                                  Waiting to sync
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[11px] font-mono text-[var(--fg-muted)] truncate tabular-nums">
                               {act.distanceKm.toFixed(2)} km · {formatDurationClock(act.movingTimeSec)} ·{" "}
                               {formatPace(act.avgPaceSecPerKm)} /km
@@ -1735,7 +1815,18 @@ export default function CardioView({ setView }: CardioViewProps) {
                           <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-black truncate">{act.title}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-black truncate">{act.title}</span>
+                            {act.syncState === "pending" ? (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-500 border border-amber-500/30 text-[9px] font-mono font-bold uppercase shrink-0">
+                                Waiting to sync
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[9px] font-mono font-bold uppercase shrink-0">
+                                Synced
+                              </span>
+                            )}
+                          </div>
                           <div className="text-xs font-mono text-[var(--text-muted)] dark:text-neutral-400">
                             {cfg.label} · {new Date(act.date).toLocaleDateString()} ·{" "}
                             {act.visibility === "public" ? "Public" : "Private"}

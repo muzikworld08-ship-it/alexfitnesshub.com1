@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Sparkles, Cpu, Dumbbell, Apple, PlusCircle, CheckCircle2, Loader2, ArrowRight } from "lucide-react";
 import PageHero from "./PageHero";
-import { callGroqAiChat, extractJsonFromAiReply } from "../server/groqService";
+import { fetchWithFirebaseAuth } from "../lib/firebase";
 import { triggerHapticImpact, triggerHapticNotification } from "../utils/haptics";
 
 export default function WorkoutGeneratorView({ setView }: { setView?: (v: string) => void }) {
@@ -23,26 +23,19 @@ export default function WorkoutGeneratorView({ setView }: { setView?: (v: string
     setError(null);
 
     try {
-      const prompt = `Generate a structured 3-day workout split and daily macro targets for a ${level} athlete with goal "${goal}" training in a ${environment} environment. Return valid JSON with keys: title (string), macroTargets ({calories, protein, carbs, fats}), workouts ([{title, focus, exercises:[{name, sets, reps}]}])`;
-      const res = await callGroqAiChat({
-        systemInstruction: "You are an elite master strength coach and sports nutritionist. Return only valid JSON.",
-        userMessage: prompt,
-        jsonMode: true,
+      const response = await fetchWithFirebaseAuth("/api/groq/generate-workout-plan", {
+        method: "POST",
+        body: JSON.stringify({ goal, level, environment }),
       });
-
-      if (!res.ok || !res.reply) {
-        throw new Error(res.error || "AI generation failed.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.success || !data?.plan) {
+        throw new Error(data?.error || `Groq workout generator failed (HTTP ${response.status}).`);
       }
 
-      const parsed = extractJsonFromAiReply(res.reply);
-      if (!parsed.ok || !parsed.data) {
-        throw new Error("Could not parse AI response JSON.");
-      }
-
-      setGeneratedPlan(parsed.data);
+      setGeneratedPlan(data.plan);
       void triggerHapticNotification();
     } catch (err: any) {
-      setError(err?.message || "Failed to generate AI workout and macro plan. Please retry.");
+      setError(err?.message || "Failed to generate Groq AI workout plan. Please retry.");
     } finally {
       setGenerating(false);
     }

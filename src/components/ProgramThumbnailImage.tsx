@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { OFFICIAL_LOGO_URL } from "../constants/branding";
 
 export interface ProgramThumbnailImageProps {
   src?: string;
@@ -10,29 +9,30 @@ export interface ProgramThumbnailImageProps {
 }
 
 /**
- * 1:1 rounded square program thumbnail with eager loading, instant cached-image
- * reveal, and automatic branded fallback if an image URL is empty or fails.
+ * 1:1 rounded square program thumbnail with eager loading and instant cached-image
+ * reveal. Renders a blank placeholder (no stock or hardcoded photo) when empty or failed.
  */
 export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   src,
-  fallbackSrc = OFFICIAL_LOGO_URL,
+  fallbackSrc = "",
   alt,
   className = "",
   sizeClassName = "w-[76px] h-[76px] sm:w-[88px] sm:h-[88px]",
 }) => {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const resolvedInitial = src?.trim() || fallbackSrc;
+  const cleanSrc = src?.trim() || "";
+  const cleanFallback = fallbackSrc?.trim() || "";
+  const resolvedInitial = cleanSrc || cleanFallback;
   const [currentSrc, setCurrentSrc] = useState<string>(resolvedInitial);
   const [loaded, setLoaded] = useState<boolean>(false);
-  const [failed, setFailed] = useState<boolean>(false);
+  const [failed, setFailed] = useState<boolean>(!resolvedInitial);
 
   useEffect(() => {
-    const next = src?.trim() || fallbackSrc;
+    const next = src?.trim() || fallbackSrc?.trim() || "";
     setCurrentSrc(next);
-    setFailed(false);
-    // Immediately reveal already-cached images so they never get stuck as grey boxes
+    setFailed(!next);
     const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === next) {
+    if (next && el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === next) {
       setLoaded(true);
     } else {
       setLoaded(false);
@@ -40,6 +40,7 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   }, [src, fallbackSrc]);
 
   useEffect(() => {
+    if (!currentSrc) return;
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       setLoaded(true);
@@ -47,8 +48,8 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
   }, [currentSrc]);
 
   const handleError = () => {
-    if (fallbackSrc && currentSrc !== fallbackSrc) {
-      setCurrentSrc(fallbackSrc);
+    if (cleanFallback && currentSrc !== cleanFallback) {
+      setCurrentSrc(cleanFallback);
       setLoaded(false);
     } else {
       setFailed(true);
@@ -60,16 +61,17 @@ export const ProgramThumbnailImage: React.FC<ProgramThumbnailImageProps> = ({
     <div
       className={`relative aspect-square ${sizeClassName} rounded-xl overflow-hidden shrink-0 bg-[var(--surface-2)] border border-[var(--line)] ${className}`}
     >
-      {!loaded && !failed && (
+      {!loaded && !failed && currentSrc && (
         <div
           aria-hidden="true"
           className="absolute inset-0 animate-pulse bg-[var(--surface-2)]"
         />
       )}
-      {failed ? (
-        <div className="w-full h-full flex items-center justify-center bg-[var(--surface)] text-[var(--primary)] font-black text-xs tracking-wider">
-          AFH
-        </div>
+      {failed || !currentSrc ? (
+        <div
+          aria-label={`${alt} placeholder`}
+          className="w-full h-full bg-[var(--surface-2)]"
+        />
       ) : (
         <img
           ref={imgRef}
