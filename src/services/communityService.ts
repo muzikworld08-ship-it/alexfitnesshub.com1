@@ -926,6 +926,27 @@ export async function togglePostLike(
     const likeSnap = await getDoc(likeDocRef);
     recordFirestoreRead(`community_posts/${safePostId}/likes`, 1);
 
+    // Ensure post document exists in Firestore before liking/updating
+    const postSnap = await getDoc(postDocRef);
+    if (!postSnap.exists()) {
+      await setDoc(
+        postDocRef,
+        stripUndefinedDeep({
+          id: safePostId,
+          userId: postAuthorId || "system",
+          content: postSnippet || "",
+          category: "General",
+          visibility: "public",
+          status: "active",
+          likeCount: 0,
+          commentCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }),
+        { merge: true }
+      );
+    }
+
     if (likeSnap.exists()) {
       // Unlike: Delete like doc and decrement likeCount
       await deleteDoc(likeDocRef);

@@ -80,6 +80,8 @@ import {
   type ReportReason,
 } from "../services/communityModerationService";
 import { AudioRecorderManager, type AudioRecordingResult } from "../utils/audioRecorder";
+import AthleteMessagingPartnerModal from "./social/AthleteMessagingPartnerModal";
+import { triggerHapticImpact } from "../utils/haptics";
 
 const CATEGORIES: { label: string; value: CommunityCategory | "All" }[] = [
   { label: "All Feeds", value: "All" },
@@ -133,6 +135,7 @@ export default function CommunityView() {
 
   // Post Creation Studio State
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showPartnerModal, setShowPartnerModal] = useState(false);
   const [postContent, setPostContent] = useState("");
   const [postCategory, setPostCategory] = useState<CommunityCategory>("General Discussion");
   const [selectedChallengeId, setSelectedChallengeId] = useState<string>("");
@@ -924,6 +927,18 @@ export default function CommunityView() {
                   )}
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerHapticImpact();
+                  setShowPartnerModal(true);
+                }}
+                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-semibold text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl flex items-center gap-2 border border-white/10 transition-all active:scale-95"
+              >
+                <MessageSquare className="w-4 h-4 text-red-500" />
+                <span>Partners &amp; Messages</span>
+              </button>
 
               <button
                 type="button"
@@ -2085,6 +2100,7 @@ export default function CommunityView() {
           </div>
         </div>
       )}
+      <AthleteMessagingPartnerModal isOpen={showPartnerModal} onClose={() => setShowPartnerModal(false)} />
     </div>
   );
 }

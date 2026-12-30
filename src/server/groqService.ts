@@ -1,4 +1,4 @@
-import fetch from "node-fetch";
+// Using native global fetch
 
 export interface GroqChatMessage {
   role: "system" | "user" | "assistant";

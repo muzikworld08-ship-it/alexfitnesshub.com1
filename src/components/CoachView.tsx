@@ -22,6 +22,7 @@ import {
   type NutritionEntry,
 } from "../services/nutritionService";
 import { buildClientTimeContextPayload, resolveUserTimeZone } from "../services/dateTimeService";
+import AiCoachSummaryReportCard from "./coach/AiCoachSummaryReportCard";
 
 interface InspirationItem {
   id: string;
@@ -478,6 +479,7 @@ export default function CoachView() {
       {/* CONTENT AREA: Tab Conditional Rendering */}
       {activeTab === "lifestyle" && (
         <div className="flex-1 overflow-y-auto my-4 py-4 space-y-8 px-1 scrollbar-thin text-left">
+          <AiCoachSummaryReportCard userDisplayName={user?.displayName || user?.username} />
           <React.Suspense fallback={<div className="h-32 rounded-2xl bg-[var(--surface)] border border-[var(--line)] animate-pulse" />}>
             <LifestyleHabitsCard
               uid={user?.uid}
