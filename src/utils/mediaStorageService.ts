@@ -1,6 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, collection, getDocs, query, limit } from "firebase/firestore";
-import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth, isQuotaErrorObject, waitForVerifiedFirebaseUid } from "../lib/firebase";
+import { ensureFirebaseStorage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth, isQuotaErrorObject, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { recordFirestoreRead, recordFirestoreSuccess, recordFirestoreError } from "../lib/firestoreDiagnostics";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { isCustomExerciseId } from "./exerciseHydration";
@@ -151,8 +151,8 @@ export async function uploadMediaToCloudWithHash(
       ? `avatars/${cleanId.replace(/^avatar_/, "") || "athlete"}/${deterministicName}`
       : `exercises/${cleanId}/${deterministicName}`;
 
-  const tryDirectStorageUpload = async (pathToUpload: string): Promise<string> => {
-    const storageRef = ref(storage, pathToUpload);
+  const tryDirectStorageUpload = async (activeStorage: any, pathToUpload: string): Promise<string> => {
+    const storageRef = ref(activeStorage, pathToUpload);
     const uploadTask = uploadBytesResumable(storageRef, fileBlob as Blob, {
       contentType,
       cacheControl: "public,max-age=31536000"
@@ -182,7 +182,8 @@ export async function uploadMediaToCloudWithHash(
   };
 
   let directStorageErr: any = null;
-  if (storage) {
+  const activeStorage = await ensureFirebaseStorage();
+  if (activeStorage) {
     try {
       const { auth } = await import("../lib/firebase");
       const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
@@ -193,14 +194,14 @@ export async function uploadMediaToCloudWithHash(
       if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
       let downloadURL = "";
       try {
-        downloadURL = await tryDirectStorageUpload(storagePath);
+        downloadURL = await tryDirectStorageUpload(activeStorage, storagePath);
       } catch (firstErr: any) {
         const firstCode = String(firstErr?.code || "");
         const isAuthOrPerm = firstCode.includes("unauthorized") || firstCode.includes("unauthenticated");
         if (isAuthOrPerm && auth?.currentUser) {
           // Force-refresh ID token once in case custom claims or email_verified updated recently
           await auth.currentUser.getIdToken(true).catch(() => {});
-          downloadURL = await tryDirectStorageUpload(storagePath);
+          downloadURL = await tryDirectStorageUpload(activeStorage, storagePath);
         } else {
           throw firstErr;
         }

@@ -340,11 +340,12 @@ async function uploadProgramImageResilient(params: {
   const activeStorage = await ensureFirebaseStorage();
   if (activeStorage) {
     try {
-      const { waitForVerifiedFirebaseUid } = await import("../../lib/firebase");
+      const { auth, waitForVerifiedFirebaseUid } = await import("../../lib/firebase");
       const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
-      if (!verifiedUid) {
+      if (!verifiedUid || !auth?.currentUser) {
         throw Object.assign(new Error("Please sign in as an admin before uploading program media."), { code: "storage/unauthenticated" });
       }
+      await auth.currentUser.getIdToken(false).catch(() => {});
       onProgress?.(15);
       const url = await uploadBlobToStorageWithTimeout(
         primaryPath,
@@ -356,6 +357,26 @@ async function uploadProgramImageResilient(params: {
       return { url, storagePath: primaryPath, source: "storage" };
     } catch (err: any) {
       lastError = err;
+      const errCode = String(err?.code || "");
+      const isAuthOrPerm = errCode.includes("unauthorized") || errCode.includes("unauthenticated");
+      if (isAuthOrPerm) {
+        try {
+          const { auth } = await import("../../lib/firebase");
+          if (auth?.currentUser) {
+            await auth.currentUser.getIdToken(true).catch(() => {});
+            const retryPrimaryUrl = await uploadBlobToStorageWithTimeout(
+              primaryPath,
+              payload,
+              contentType,
+              onProgress,
+              15000
+            );
+            return { url: retryPrimaryUrl, storagePath: primaryPath, source: "storage" };
+          }
+        } catch (retryErr: any) {
+          lastError = retryErr;
+        }
+      }
       try {
         const fallbackUrl = await uploadBlobToStorageWithTimeout(
           fallbackStoragePath,

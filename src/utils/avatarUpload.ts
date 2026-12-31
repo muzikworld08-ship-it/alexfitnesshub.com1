@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { storage, isMockFirebase } from "../lib/firebase";
+import { ensureFirebaseStorage, isMockFirebase, logFirebaseError } from "../lib/firebase";
 import { uploadMediaToCloud } from "./mediaStorageService";
 
 export interface CompressedAvatarResult {
@@ -129,29 +129,46 @@ export async function compressAndUploadAvatar(
   const compressed = await compressAvatarToJpeg(file, 256, 40 * 1024);
   const safeUid = String(uid || "athlete").replace(/[^a-zA-Z0-9_-]+/g, "_");
 
-  if (!isMockFirebase && storage && safeUid) {
+  const activeStorage = !isMockFirebase && safeUid ? await ensureFirebaseStorage() : null;
+  if (activeStorage && safeUid) {
+    const storagePathForLog = `users/${safeUid}/profile/avatar.jpg`;
     try {
-      const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
-      const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2500);
-      if (!verifiedUid) {
-        throw new Error("Sign in required before uploading profile photo.");
+      const { auth, waitForVerifiedFirebaseUid } = await import("../lib/firebase");
+      const verifiedUid = await waitForVerifiedFirebaseUid(uid, 3000);
+      if (!verifiedUid || !auth?.currentUser) {
+        throw Object.assign(new Error("Sign in required before uploading profile photo."), { code: "storage/unauthenticated" });
       }
+      await auth.currentUser.getIdToken(false).catch(() => {});
       const storagePath = `users/${verifiedUid}/profile/avatar_${Date.now()}.jpg`;
-      const profileRef = ref(storage, storagePath);
-      const url = await Promise.race([
-        uploadBytes(profileRef, compressed.file, {
-          contentType: "image/jpeg",
-          cacheControl: "public,max-age=604800",
-        }).then((snap) => getDownloadURL(snap.ref)),
-        new Promise<string>((_, reject) =>
-          setTimeout(() => reject(new Error("Profile upload timeout")), 8000)
-        ),
-      ]);
+      const profileRef = ref(activeStorage, storagePath);
+      const attemptUpload = () =>
+        Promise.race([
+          uploadBytes(profileRef, compressed.file, {
+            contentType: "image/jpeg",
+            cacheControl: "public,max-age=604800",
+          }).then((snap) => getDownloadURL(snap.ref)),
+          new Promise<string>((_, reject) =>
+            setTimeout(() => reject(new Error("Profile upload timeout")), 8000)
+          ),
+        ]);
+      let url = "";
+      try {
+        url = await attemptUpload();
+      } catch (firstErr: any) {
+        const firstCode = String(firstErr?.code || "");
+        if ((firstCode.includes("unauthorized") || firstCode.includes("unauthenticated")) && auth?.currentUser) {
+          await auth.currentUser.getIdToken(true).catch(() => {});
+          url = await attemptUpload();
+        } else {
+          throw firstErr;
+        }
+      }
       if (url && url.startsWith("http")) {
         return { url, path: storagePath, compressed };
       }
-    } catch {
-      // Fall through to secondary cloud helper or inline data URL
+    } catch (err: any) {
+      logFirebaseError("storage", "avatarUpload", storagePathForLog, err);
+      // Fall through to secondary cloud helper or compact inline JPEG data URL
     }
   }
 

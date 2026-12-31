@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject, listAll } from "firebase/storage";
-import { storage, fetchWithFirebaseAuth, logFirebaseError, waitForVerifiedFirebaseUid } from "../lib/firebase";
+import { ensureFirebaseStorage, fetchWithFirebaseAuth, logFirebaseError, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { getMediaCdnUrl, MediaImageOptions } from "../utils/mediaCdn";
 
 export const MEDIA_BUCKET_NAME = "exercise_media";
@@ -63,7 +63,8 @@ export async function uploadAdminMedia(
   }
 
   let directStorageErr: any = null;
-  if (storage) {
+  const activeStorage = await ensureFirebaseStorage();
+  if (activeStorage) {
     try {
       const { auth } = await import("../lib/firebase");
       const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
@@ -73,7 +74,7 @@ export async function uploadAdminMedia(
       await auth.currentUser.getIdToken(false).catch(() => {});
       const ext = cleanPath.includes(".") ? cleanPath.split(".").pop() : (contentType.includes("gif") ? "gif" : "png");
       const storageKey = sha256 ? `${MEDIA_BUCKET_NAME}/shared/sha256_${sha256.slice(0, 24)}.${ext}` : `${MEDIA_BUCKET_NAME}/${cleanPath}`;
-      const storageRef = ref(storage, storageKey);
+      const storageRef = ref(activeStorage, storageKey);
       try {
         await uploadBytes(storageRef, file, { contentType, cacheControl: "public,max-age=31536000" });
       } catch (firstErr: any) {
@@ -196,8 +197,9 @@ export function resolveAdminMediaUrl(rawUrl?: string, options?: MediaImageOption
 
 export async function downloadMedia(pathName: string): Promise<Blob | null> {
   try {
-    if (storage) {
-      const url = await getDownloadURL(ref(storage, `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`));
+    const activeStorage = await ensureFirebaseStorage();
+    if (activeStorage) {
+      const url = await getDownloadURL(ref(activeStorage, `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`));
       const res = await fetch(url);
       if (res.ok) return await res.blob();
     }
@@ -209,8 +211,9 @@ export async function downloadMedia(pathName: string): Promise<Blob | null> {
 
 export async function deleteAdminMedia(pathName: string): Promise<boolean> {
   try {
-    if (storage) {
-      await deleteObject(ref(storage, `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`));
+    const activeStorage = await ensureFirebaseStorage();
+    if (activeStorage) {
+      await deleteObject(ref(activeStorage, `${MEDIA_BUCKET_NAME}/${pathName.replace(/^\/+/, "")}`));
       return true;
     }
   } catch (err: any) {
@@ -223,8 +226,9 @@ export const deleteMedia = deleteAdminMedia;
 
 export async function listAdminMedia(folder: string = ""): Promise<any[]> {
   try {
-    if (storage) {
-      const listRef = ref(storage, `${MEDIA_BUCKET_NAME}/${folder.replace(/^\/+/, "")}`);
+    const activeStorage = await ensureFirebaseStorage();
+    if (activeStorage) {
+      const listRef = ref(activeStorage, `${MEDIA_BUCKET_NAME}/${folder.replace(/^\/+/, "")}`);
       const res = await listAll(listRef);
       return res.items.map((item) => ({ name: item.name, fullPath: item.fullPath }));
     }

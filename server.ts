@@ -74,7 +74,7 @@ import {
 import { getWorkoutForProgramAndDay, normalizeProgramId } from "./src/data/challengeEngineDatabase";
 import { registerPrintablePdfRoutes } from "./src/server/printablePdfRoutes";
 import { registerNutritionRoutes, invalidateNutritionPremiumCache } from "./src/server/nutritionRoutes";
-import { callGroqAiChat, getGroqModel, GROQ_MODEL, isGroqConfigured } from "./src/server/groqService";
+import { callGroqAiChat, getGroqDiagnostic, getGroqModel, isGroqConfigured } from "./src/server/groqService";
 import {
   generateGroqWorkoutProgram,
   regenerateGroqWorkoutDay,
@@ -5835,6 +5835,25 @@ async function uploadFileToFirebaseStorageServer(
       }
     }
 
+    // Some Firebase Storage REST endpoints accept OAuth/ID tokens via Bearer when Firebase scheme returns 401/403
+    if (!attempt.res.ok && userToken && usedAuthScheme === "Firebase" && (attempt.res.status === 401 || attempt.res.status === 403)) {
+      const bearerRetry = await tryRestUpload(primaryObjectPath, userToken, "Bearer");
+      if (bearerRetry.res.ok) {
+        attempt = bearerRetry;
+        usedAuthScheme = "Bearer";
+        usedAuthToken = userToken;
+      }
+    }
+
+    let primaryFailure: { path: string; status: number; body: string } | null = null;
+    if (!attempt.res.ok) {
+      primaryFailure = {
+        path: attempt.objectPath,
+        status: attempt.res.status,
+        body: (await attempt.res.text().catch(() => "")).slice(0, 220),
+      };
+    }
+
     if (!attempt.res.ok && userToken && userUid && (attempt.res.status === 401 || attempt.res.status === 403)) {
       const candidatePaths = Array.from(
         new Set(
@@ -5851,12 +5870,19 @@ async function uploadFileToFirebaseStorageServer(
                 `users/${userUid}/${deterministicFilename}`,
               ]
         )
-      ).filter((candidate) => candidate !== attempt.objectPath);
+      ).filter((candidate) => candidate !== primaryObjectPath);
 
       usedAuthToken = userToken;
       usedAuthScheme = "Firebase";
       for (const candidatePath of candidatePaths) {
-        const nextAttempt = await tryRestUpload(candidatePath, usedAuthToken, usedAuthScheme);
+        let nextAttempt = await tryRestUpload(candidatePath, usedAuthToken, usedAuthScheme);
+        if (!nextAttempt.res.ok && (nextAttempt.res.status === 401 || nextAttempt.res.status === 403)) {
+          const bearerAttempt = await tryRestUpload(candidatePath, userToken, "Bearer");
+          if (bearerAttempt.res.ok) {
+            nextAttempt = bearerAttempt;
+            usedAuthScheme = "Bearer";
+          }
+        }
         attempt = nextAttempt;
         if (attempt.res.ok) break;
       }
@@ -5903,14 +5929,21 @@ async function uploadFileToFirebaseStorageServer(
       console.log(`[Server Cloud Storage OK] Uploaded ${attempt.objectPath} -> ${publicUrl}`);
       return { url: publicUrl, storagePath: attempt.objectPath, status: 200 };
     } else {
-      const errText = await attempt.res.text().catch(() => "");
+      const fallbackBody = attempt.objectPath === primaryFailure?.path
+        ? primaryFailure.body
+        : (await attempt.res.text().catch(() => "")).slice(0, 220);
+      const effectiveStatus = primaryFailure?.status === 403 || attempt.res.status === 403 ? 403 : attempt.res.status;
       const permHint =
-        attempt.res.status === 403
-          ? " Permission denied: ensure storage.rules is published in Firebase Console, App Check is not blocking uploads, contentType/size is valid, and the signed-in account owns this path (or is a verified admin)."
+        effectiveStatus === 403
+          ? ` Permission denied on bucket ${bucketName}: publish storage.rules in Firebase Console, ensure App Check is not enforcing Storage without a site key, and confirm your account owns this path (or has verified admin email/custom claims).`
           : "";
-      const realError = `Firebase Storage upload failed (HTTP ${attempt.res.status}) for ${attempt.objectPath}${errText ? `: ${errText.slice(0, 260)}` : ""}.${permHint}`;
+      const primarySummary =
+        primaryFailure && primaryFailure.path !== attempt.objectPath
+          ? ` Primary path ${primaryFailure.path} returned HTTP ${primaryFailure.status}${primaryFailure.body ? ` (${primaryFailure.body})` : ""}.`
+          : "";
+      const realError = `Firebase Storage upload failed (HTTP ${attempt.res.status}) for ${attempt.objectPath}${fallbackBody ? `: ${fallbackBody}` : ""}.${primarySummary}${permHint}`;
       console.error(`[Server Cloud Storage Error] ${realError}`);
-      return { url: null, storagePath: attempt.objectPath, status: attempt.res.status, error: realError };
+      return { url: null, storagePath: primaryFailure?.path || attempt.objectPath, status: effectiveStatus, error: realError };
     }
   } catch (err: any) {
     const realError = err?.message || "Firebase Storage upload request failed.";
@@ -5973,6 +6006,10 @@ const ALLOWED_MEDIA_MIME_TYPES = new Set([
   "video/mp4",
   "video/webm",
   "video/quicktime",
+  "video/x-m4v",
+  "video/3gpp",
+  "video/ogg",
+  "video/mpeg",
   "audio/mpeg",
   "audio/mp3",
   "audio/mp4",
@@ -5982,7 +6019,8 @@ const ALLOWED_MEDIA_MIME_TYPES = new Set([
   "audio/aac",
   "audio/m4a",
   "audio/x-m4a",
-  "audio/opus"
+  "audio/opus",
+  "application/pdf"
 ]);
 const MAX_MEDIA_UPLOAD_BYTES = 25 * 1024 * 1024;
 
@@ -6088,14 +6126,39 @@ app.post("/api/media/upload", async (req: any, res: any) => {
       : reqMediaType === "audio" || detectedMime.startsWith("audio/")
       ? "audio"
       : "images";
-    const isAdminCatalogFolder = ["programs", "challenge-media", "exercises", "exercise_media", "workout-media"].includes(requestedFolder);
+    const isAdminCatalogFolder = [
+      "programs",
+      "challenge-media",
+      "exercises",
+      "exercise_media",
+      "workout-media",
+      "products",
+      "product-images",
+      "pdf-products",
+      "recipes",
+      "daily-meals",
+      "thumbnails",
+      "banners",
+      "printable_pdfs",
+      "admin",
+    ].includes(requestedFolder);
+    const isUserScopedFolder = [
+      "avatars",
+      "progress_photos",
+      "progress-photos",
+      "meal-photos",
+      "coach-uploads",
+      "community",
+      "community_media",
+      "strength-evidence",
+      "photos",
+    ].includes(requestedFolder);
+    const normalizedUserFolder = requestedFolder === "progress-photos" ? "progress_photos" : requestedFolder;
     const resolvedFolder =
       requestedFolder === "posts"
         ? `posts/${decodedUser.uid}/${safePostId}/${postMediaSubfolder}`
-        : requestedFolder === "avatars"
-        ? `avatars/${decodedUser.uid}`
-        : requestedFolder === "progress_photos" || requestedFolder === "progress-photos"
-        ? `progress_photos/${decodedUser.uid}`
+        : isUserScopedFolder
+        ? `${normalizedUserFolder}/${decodedUser.uid}`
         : isAdminCatalogFolder && isUploaderAdmin
         ? requestedFolder
         : isUploaderAdmin
@@ -6216,6 +6279,10 @@ app.delete("/api/media/object", async (req: any, res: any) => {
       `avatars/${uid}/`,
       `progress_photos/${uid}/`,
       `progress-photos/${uid}/`,
+      `meal-photos/${uid}/`,
+      `coach-uploads/${uid}/`,
+      `strength-evidence/${uid}/`,
+      `photos/${uid}/`,
       `uploads/${uid}/`,
     ];
     if (!isAdmin && !ownerAllowedPrefixes.some((prefix) => rawPath.startsWith(prefix))) {
@@ -13026,7 +13093,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
         });
         if (checkGroq.ok && checkGroq.droppedUnverifiedCount === 0) {
           validated = checkGroq;
-          usedProviderModel = `groq/${groqRes.model || GROQ_MODEL}`;
+          usedProviderModel = `groq/${groqRes.model || getGroqModel()}`;
           break;
         }
         lastValidationError = checkGroq.error || "Generated week contained unverified exercises.";
@@ -13053,7 +13120,7 @@ app.post("/api/ai-challenges/generate-week", async (req: any, res: any) => {
 
     return res.json({
       success: true,
-      model: usedProviderModel || `groq/${GROQ_MODEL}`,
+      model: usedProviderModel || `groq/${getGroqModel()}`,
       plan: {
         planId,
         userId: authed.uid,
@@ -13158,7 +13225,7 @@ app.post("/api/groq/generate-workout-plan", async (req: any, res: any) => {
     return res.json({
       success: true,
       provider: "groq",
-      model: groqRes.model || GROQ_MODEL,
+      model: groqRes.model || getGroqModel(),
       plan: parsed,
     });
   } catch (err: any) {
@@ -13253,11 +13320,14 @@ app.post("/api/ai-challenges/substitute-exercise", async (req: any, res: any) =>
 });
 
 app.get("/api/admin/ai-status", requireAdmin, async (_req: any, res: any) => {
+  const groqDiag = getGroqDiagnostic();
   return res.json({
     success: true,
     provider: "groq",
-    groqConfigured: isGroqConfigured(),
-    groqModel: getGroqModel(),
+    groqConfigured: groqDiag.configured,
+    groqModel: groqDiag.model,
+    groqFallbackModel: groqDiag.fallbackModel,
+    groqMessage: groqDiag.message,
     geminiConfigured: Boolean(getGeminiClient()),
     storageBucket: firebaseConfig.storageBucket || "alex-project-777.firebasestorage.app",
     projectId: firebaseConfig.projectId || "alex-project-777",

@@ -6,14 +6,47 @@ export interface GroqChatMessage {
 }
 
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+export const DEFAULT_GROQ_FALLBACK_MODEL = "llama-3.3-70b-versatile";
 export const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+
+/**
+ * Reads GROQ_API_KEY dynamically (after dotenv.config()) and strips accidental surrounding quotes.
+ */
+export function getGroqApiKey(): string {
+  const raw = String(process.env.GROQ_API_KEY || "").trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"') && raw.length > 1) ||
+    (raw.startsWith("'") && raw.endsWith("'") && raw.length > 1)
+  ) {
+    return raw.slice(1, -1).trim();
+  }
+  return raw;
+}
 
 export function getGroqModel(): string {
   return process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
 }
 
 export function isGroqConfigured(): boolean {
-  return Boolean(process.env.GROQ_API_KEY?.trim());
+  return Boolean(getGroqApiKey());
+}
+
+export function getGroqDiagnostic(): {
+  configured: boolean;
+  model: string;
+  fallbackModel: string;
+  message: string;
+} {
+  const configured = isGroqConfigured();
+  const model = getGroqModel();
+  return {
+    configured,
+    model,
+    fallbackModel: DEFAULT_GROQ_FALLBACK_MODEL,
+    message: configured
+      ? `Groq is configured (model: ${model}).`
+      : "GROQ_API_KEY is missing in server environment variables. Add it in Settings → Secrets (or your host's environment settings) and restart the server.",
+  };
 }
 
 /**
@@ -72,16 +105,22 @@ export async function callGroqAiChat(options: {
   maxTokens?: number;
   temperature?: number;
   jsonMode?: boolean;
+  reasoningEffort?: "low" | "medium" | "high";
   timeoutMs?: number;
   maxRetries?: number;
   model?: string;
 }): Promise<{ ok: boolean; reply?: string; model?: string; status?: number; attempts?: number; error?: string }> {
-  const apiKey = process.env.GROQ_API_KEY?.trim() || "";
+  const apiKey = getGroqApiKey();
   if (!apiKey) {
-    return { ok: false, status: 503, error: "GROQ_API_KEY is not configured on the server." };
+    return {
+      ok: false,
+      status: 503,
+      error: "GROQ_API_KEY is not configured on the server. Add GROQ_API_KEY in Settings → Secrets (or your hosting environment) and restart the server.",
+    };
   }
 
-  const activeModel = options.model?.trim() || getGroqModel();
+  let activeModel = options.model?.trim() || getGroqModel();
+  let triedFallbackModel = false;
   const maxRetries = Math.max(1, Math.min(4, Math.round(options.maxRetries ?? 3)));
   const timeoutMs = Math.max(5000, Math.min(90000, options.timeoutMs || 35000));
 
@@ -110,6 +149,9 @@ export async function callGroqAiChat(options: {
   if (options.jsonMode) {
     bodyPayload.response_format = { type: "json_object" };
   }
+  if (activeModel.toLowerCase().includes("gpt-oss")) {
+    bodyPayload.reasoning_effort = options.reasoningEffort || "low";
+  }
 
   let lastError = "Groq request failed.";
   let lastStatus: number | undefined;
@@ -136,6 +178,26 @@ export async function callGroqAiChat(options: {
         const errMsg = data?.error?.message || data?.message || `Groq HTTP error ${response.status}`;
         lastError = errMsg;
 
+        if (response.status === 401) {
+          return {
+            ok: false,
+            model: activeModel,
+            status: 401,
+            attempts: attempt,
+            error: "Groq rejected GROQ_API_KEY (HTTP 401). Check that the key in your server secrets is valid and has no extra spaces.",
+          };
+        }
+
+        // If reasoning_effort is unsupported by the model, strip and retry
+        if (
+          response.status === 400 &&
+          bodyPayload.reasoning_effort &&
+          /reasoning_effort|reasoning/i.test(errMsg)
+        ) {
+          delete bodyPayload.reasoning_effort;
+          continue;
+        }
+
         // If response_format json_object is rejected by a specific model, retry once without strict response_format
         if (
           response.status === 400 &&
@@ -143,6 +205,21 @@ export async function callGroqAiChat(options: {
           /response_format|json_object|json mode/i.test(errMsg)
         ) {
           delete bodyPayload.response_format;
+          continue;
+        }
+
+        // If configured model is unavailable/decommissioned, retry once with fallback model
+        if (
+          !triedFallbackModel &&
+          activeModel !== DEFAULT_GROQ_FALLBACK_MODEL &&
+          (response.status === 404 ||
+            (response.status === 400 &&
+              /model_not_found|model_decommissioned|does not exist|not found|decommissioned/i.test(errMsg)))
+        ) {
+          triedFallbackModel = true;
+          activeModel = DEFAULT_GROQ_FALLBACK_MODEL;
+          bodyPayload.model = activeModel;
+          delete bodyPayload.reasoning_effort;
           continue;
         }
 
@@ -163,6 +240,10 @@ export async function callGroqAiChat(options: {
       if (!reply) {
         lastError = "Groq returned an empty response.";
         if (attempt < maxRetries) {
+          // If reasoning model consumed budget before answering, lower reasoning effort
+          if (bodyPayload.reasoning_effort && bodyPayload.reasoning_effort !== "low") {
+            bodyPayload.reasoning_effort = "low";
+          }
           await sleep(400 * attempt);
           continue;
         }

@@ -15,9 +15,9 @@ import {
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import {
   db,
+  ensureFirebaseStorage,
   handleFirestoreError,
   OperationType,
-  storage,
   waitForVerifiedFirebaseUid,
 } from "../lib/firebase";
 import { STRENGTH_EXERCISES_SEED } from "../data/strengthExercisesSeed";
@@ -137,7 +137,6 @@ export async function uploadStrengthEvidence(
   userId: string,
   file: File
 ): Promise<{ url: string; type: "image" | "video" }> {
-  if (!storage) throw new Error("Storage is not available right now.");
   const verifiedUid = await waitForVerifiedFirebaseUid(userId, 4000);
   if (!verifiedUid || verifiedUid !== userId) {
     throw new Error("Please sign in again before uploading evidence.");
@@ -161,7 +160,11 @@ export async function uploadStrengthEvidence(
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60) || "evidence";
   const path = `strength-evidence/${verifiedUid}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, path);
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
+    throw new Error("Firebase Storage is not initialized.");
+  }
+  const storageRef = ref(activeStorage, path);
   try {
     await uploadBytes(storageRef, file, { contentType });
     const url = await getDownloadURL(storageRef);

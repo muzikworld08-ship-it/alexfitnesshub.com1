@@ -1,5 +1,5 @@
 import { collection, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
-import { db, storage, getFirebaseIdToken, logFirebaseError, safeFirestoreSetDocWithResult, safeFirestoreDeleteDoc } from "../lib/firebase";
+import { db, ensureFirebaseStorage, getFirebaseIdToken, logFirebaseError, safeFirestoreSetDocWithResult, safeFirestoreDeleteDoc } from "../lib/firebase";
 
 export const MAX_PRODUCT_IMAGES = 6;
 export const MAX_RAW_PRODUCT_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -190,7 +190,8 @@ async function uploadBlobWithProgress(
   mimeType: string,
   onProgress?: (pct: number) => void
 ): Promise<string> {
-  if (!storage) {
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
     throw new Error("Firebase Storage is not initialized.");
   }
   const { ref, uploadBytesResumable, getDownloadURL } = await import("firebase/storage");
@@ -198,7 +199,7 @@ async function uploadBlobWithProgress(
   return new Promise((resolve, reject) => {
     let settled = false;
     let lastProgressAt = Date.now();
-    const storageRef = ref(storage, storagePath);
+    const storageRef = ref(activeStorage, storagePath);
 
     const task = uploadBytesResumable(storageRef, blob, {
       contentType: mimeType,
@@ -333,10 +334,13 @@ export async function deleteSingleProductMediaAsset(params: {
     return;
   }
 
-  if (storage && !storagePathOrRef.startsWith("http") && !storagePathOrRef.startsWith("data:")) {
+  const activeStorage = !storagePathOrRef.startsWith("http") && !storagePathOrRef.startsWith("data:")
+    ? await ensureFirebaseStorage()
+    : null;
+  if (activeStorage) {
     try {
       const { deleteObject, ref } = await import("firebase/storage");
-      await deleteObject(ref(storage, storagePathOrRef));
+      await deleteObject(ref(activeStorage, storagePathOrRef));
     } catch {}
   }
 }
@@ -349,7 +353,8 @@ export async function deleteAllProductMediaAssets(params: {
   const { firestoreCollection, productId, imagePaths = [] } = params;
 
   // 1. Delete all Storage files listed in imagePaths
-  if (storage && Array.isArray(imagePaths)) {
+  const activeStorage = Array.isArray(imagePaths) && imagePaths.length > 0 ? await ensureFirebaseStorage() : null;
+  if (activeStorage && Array.isArray(imagePaths)) {
     const validPaths = imagePaths.filter(
       (p) => p && !p.startsWith("firestore-img://") && !p.startsWith("http") && !p.startsWith("data:")
     );
@@ -358,7 +363,7 @@ export async function deleteAllProductMediaAssets(params: {
         const { deleteObject, ref } = await import("firebase/storage");
         for (const p of validPaths) {
           try {
-            await deleteObject(ref(storage, p));
+            await deleteObject(ref(activeStorage, p));
           } catch {}
         }
       } catch {}

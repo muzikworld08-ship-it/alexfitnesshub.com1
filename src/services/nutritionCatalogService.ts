@@ -12,7 +12,7 @@ import {
   type Timestamp,
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
-import { db, storage } from "../lib/firebase";
+import { db, ensureFirebaseStorage } from "../lib/firebase";
 import type { RecipeItem } from "../data/recipes";
 import type { HealthyMealIdea } from "../data/healthyMeals";
 
@@ -526,9 +526,6 @@ export async function uploadNutritionPhoto(
   slotIndex: number,
   onProgress?: (pct: number) => void
 ): Promise<string> {
-  if (!storage) {
-    throw new Error("Firebase Storage is not initialized. Please check Firebase config.");
-  }
   const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
   const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
   if (!verifiedUid) {
@@ -561,7 +558,11 @@ export async function uploadNutritionPhoto(
       .slice(0, 64) || `item_${Date.now()}`;
   const safeSlot = Math.min(MAX_NUTRITION_PHOTOS, Math.max(1, Math.floor(slotIndex) + 1));
   const storagePath = `${kind}/${safeId}/photo_${safeSlot}_${Date.now()}.${ext}`;
-  const storageRef = ref(storage, storagePath);
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
+    throw new Error("Firebase Storage is not initialized.");
+  }
+  const storageRef = ref(activeStorage, storagePath);
   const task = uploadBytesResumable(storageRef, file, {
     contentType,
     cacheControl: "public,max-age=31536000",

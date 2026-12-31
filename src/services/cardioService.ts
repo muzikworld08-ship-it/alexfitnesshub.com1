@@ -28,7 +28,7 @@ import {
   safeFirestoreBatchCommit,
   safeFirestoreDeleteDoc,
   safeFirestoreSetDocWithResult,
-  storage,
+  ensureFirebaseStorage,
   waitForVerifiedFirebaseUid
 } from "../lib/firebase";
 import {
@@ -247,9 +247,6 @@ export async function uploadCardioPhoto(
   activityId: string,
   visibility: "private" | "public"
 ): Promise<string> {
-  if (!storage) {
-    throw new Error("Cloud storage is currently unavailable.");
-  }
   const verifiedUid = (await waitForVerifiedFirebaseUid(uid, 2000)) || getVerifiedFirebaseUid();
   if (!verifiedUid) {
     throw new Error("Sign in to upload workout photos to cloud storage.");
@@ -274,7 +271,11 @@ export async function uploadCardioPhoto(
                   : "image/jpeg";
   const baseFolder = visibility === "public" ? "community" : "users";
   const path = `${baseFolder}/${verifiedUid}/cardio/${activityId}/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, path);
+  const activeStorage = await ensureFirebaseStorage();
+  if (!activeStorage) {
+    throw new Error("Firebase Storage is not initialized.");
+  }
+  const storageRef = ref(activeStorage, path);
   const uploadTask = uploadBytesResumable(storageRef, file, {
     contentType: inferredContentType,
     cacheControl: "public,max-age=31536000",
