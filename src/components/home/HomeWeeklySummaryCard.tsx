@@ -89,17 +89,22 @@ export default function HomeWeeklySummaryCard({
       }
     }
 
-    // Include cardio logs stored locally for today
+    // Include cardio logs stored locally
     try {
-      const rawCardio = localStorage.getItem(`alexfit_cardio_logs_${userId || "guest"}`);
-      const parsed = rawCardio ? JSON.parse(rawCardio) : [];
-      if (Array.isArray(parsed)) {
-        for (const c of parsed) {
-          const dk = extractLocalDateKey(c?.startedAt || c?.createdAt, activeTimeZone);
-          if (dk) {
-            dateSet.add(dk);
-            if (dk === todayKey) {
-              todayBurn += Math.max(0, Number(c?.caloriesBurned || c?.calories || 0));
+      const uids = [userId || "guest"];
+      if (userId && userId !== "guest") uids.push("guest");
+      for (const u of uids) {
+        const rawCardio = localStorage.getItem(`alexfit_cardio_activities_${u}`);
+        const parsed = rawCardio ? JSON.parse(rawCardio) : [];
+        if (Array.isArray(parsed)) {
+          for (const c of parsed) {
+            if (c?.discarded) continue;
+            const dk = extractLocalDateKey(c?.date || c?.startTime || c?.startedAt || c?.createdAt, activeTimeZone);
+            if (dk) {
+              dateSet.add(dk);
+              if (dk === todayKey) {
+                todayBurn += Math.max(0, Number(c?.caloriesBurned || c?.calories || 0));
+              }
             }
           }
         }

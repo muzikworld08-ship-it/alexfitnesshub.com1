@@ -49,13 +49,13 @@ export default function UnifiedBottomNav({
     <nav
       aria-label={ariaLabel}
       data-no-tab-swipe="true"
-      className={`afh-unified-bottom-nav fixed inset-x-0 bottom-0 ${zIndexClass} bg-[var(--nav)] border-t border-[var(--line)] shadow-[0_-4px_18px_rgba(0,0,0,0.08)]`}
+      className={`afh-unified-bottom-nav fixed inset-x-0 bottom-0 ${zIndexClass} overflow-hidden overscroll-none bg-[var(--nav)] border-t border-[var(--line)] shadow-[0_-4px_18px_rgba(0,0,0,0.08)]`}
       style={{
         paddingBottom: "var(--safe-bottom, env(safe-area-inset-bottom, 0px))"
       }}
     >
       <div
-        className={`max-w-lg mx-auto h-[var(--nav-h,60px)] px-1 grid ${gridColsClass} items-center`}
+        className={`w-full max-w-lg mx-auto h-[var(--nav-h,60px)] px-0.5 sm:px-1 grid ${gridColsClass} items-stretch overflow-hidden`}
       >
         {visibleItems.map((item) => {
           const IconComp = item.icon;
@@ -73,17 +73,17 @@ export default function UnifiedBottomNav({
                 onNavigate(item);
               }}
               aria-current={isActive ? "page" : undefined}
-              className={`relative min-w-0 min-h-[48px] px-1 flex flex-col items-center justify-center gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--nav-active)] cursor-pointer ${
+              className={`relative w-full min-w-0 h-full min-h-[48px] px-0.5 sm:px-1 overflow-hidden flex flex-col items-center justify-center gap-0.5 sm:gap-1 rounded-xl transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--nav-active)] cursor-pointer ${
                 isActive ? "bg-[var(--nav-active)]/10" : ""
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 inset-x-2.5 h-[2px] rounded-full bg-[var(--nav-active)]"
+                  className="absolute top-0 inset-x-2 h-[2px] rounded-full bg-[var(--nav-active)]"
                 />
               )}
-              <span className="relative inline-flex items-center justify-center">
+              <span className="relative inline-flex items-center justify-center shrink-0">
                 {item.customIconNode ? (
                   item.customIconNode
                 ) : (
@@ -100,7 +100,7 @@ export default function UnifiedBottomNav({
                 )}
               </span>
               <span
-                className={`text-[10px] leading-none tracking-tight truncate max-w-full ${
+                className={`text-[10px] leading-tight tracking-tight whitespace-nowrap truncate max-w-full ${
                   isActive
                     ? "font-bold text-[var(--nav-active)]"
                     : "font-medium text-[var(--fg-muted)]"

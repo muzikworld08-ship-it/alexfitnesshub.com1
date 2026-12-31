@@ -349,7 +349,7 @@ app.get(["/health", "/api/health", "/api/version"], async (req, res) => {
 });
 
 // Administrative Community Analytics & Cloud SQL Relational Reporting Endpoint
-app.get("/api/sql/community-analytics", async (_req, res) => {
+app.get("/api/sql/community-analytics", requireAdmin, async (_req: any, res: any) => {
   res.setHeader("Cache-Control", "no-store");
   try {
     const todayStr = getLocalDateKey(Date.now(), resolveServerTimeContext(_req).timeZone);
@@ -5776,7 +5776,28 @@ async function uploadFileToFirebaseStorageServer(
 
   const ext = filename.includes(".") ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
   const deterministicFilename = `sha256_${sha256.slice(0, 24)}.${ext}`;
-  const cleanMimeType = String(mimeType || "application/octet-stream").split(";")[0].trim().toLowerCase() || "application/octet-stream";
+  const rawMimeType = String(mimeType || "").split(";")[0].trim().toLowerCase();
+  const extLower = ext.toLowerCase();
+  const cleanMimeType =
+    rawMimeType && rawMimeType !== "application/octet-stream"
+      ? (rawMimeType === "image/jpg" ? "image/jpeg" : rawMimeType)
+      : extLower === "jpg" || extLower === "jpeg"
+        ? "image/jpeg"
+        : extLower === "png"
+          ? "image/png"
+          : extLower === "webp"
+            ? "image/webp"
+            : extLower === "gif"
+              ? "image/gif"
+              : extLower === "mp4"
+                ? "video/mp4"
+                : extLower === "webm"
+                  ? "video/webm"
+                  : extLower === "mov"
+                    ? "video/quicktime"
+                    : extLower === "pdf"
+                      ? "application/pdf"
+                      : "application/octet-stream";
   const cleanFolder = String(targetFolder || "uploads").replace(/[^a-zA-Z0-9_/-]/g, "").replace(/^\/+|\/+$/g, "") || "uploads";
   const primaryObjectPath = `${cleanFolder}/${deterministicFilename}`;
 
@@ -5883,7 +5904,11 @@ async function uploadFileToFirebaseStorageServer(
       return { url: publicUrl, storagePath: attempt.objectPath, status: 200 };
     } else {
       const errText = await attempt.res.text().catch(() => "");
-      const realError = `Firebase Storage upload failed (HTTP ${attempt.res.status}) for ${attempt.objectPath}${errText ? `: ${errText.slice(0, 260)}` : ""}`;
+      const permHint =
+        attempt.res.status === 403
+          ? " Permission denied: ensure storage.rules is published in Firebase Console, App Check is not blocking uploads, contentType/size is valid, and the signed-in account owns this path (or is a verified admin)."
+          : "";
+      const realError = `Firebase Storage upload failed (HTTP ${attempt.res.status}) for ${attempt.objectPath}${errText ? `: ${errText.slice(0, 260)}` : ""}.${permHint}`;
       console.error(`[Server Cloud Storage Error] ${realError}`);
       return { url: null, storagePath: attempt.objectPath, status: attempt.res.status, error: realError };
     }
@@ -6094,7 +6119,11 @@ app.post("/api/media/upload", async (req: any, res: any) => {
     );
 
     if (!cloudUpload.url || !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(cloudUpload.url)) {
-      return res.status(cloudUpload.status && cloudUpload.status >= 400 && cloudUpload.status < 600 ? 502 : 502).json({
+      const responseStatus =
+        cloudUpload.status === 401 || cloudUpload.status === 403 || cloudUpload.status === 400 || cloudUpload.status === 413
+          ? cloudUpload.status
+          : 502;
+      return res.status(responseStatus).json({
         success: false,
         storage: "firebase",
         error: cloudUpload.error || "Firebase Storage upload failed. Local disk fallback is disabled so files cannot disappear."

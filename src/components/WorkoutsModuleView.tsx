@@ -53,7 +53,7 @@ import {
 import HomeDailyCheckCard from "./home/HomeDailyCheckCard";
 import { PROGRAM_UNLOCKED_EVENT, getProgramWaitState } from "../utils/programWaitManager";
 import { getLocalDateKey, getUserTimeZone } from "../utils/timezone";
-import { triggerAppBack } from "../utils/backNavigation";
+import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { triggerHaptic } from "../platform/nativeBridge";
 
 type WorkoutsTabId = "today" | "programs" | "strength" | "progress" | "more";
@@ -62,8 +62,7 @@ const WORKOUTS_NAV_ITEMS: ModuleNavItem[] = [
   { id: "today", label: "Today", icon: CalendarCheck, route: "/workouts/today" },
   { id: "programs", label: "Plan", icon: Trophy, route: "/workouts/programs" },
   { id: "progress", label: "Progress", icon: Activity, route: "/workouts/progress" },
-  { id: "more", label: "More", icon: LayoutGrid, route: "/workouts/more" },
-  { id: "main-home", label: "Home", icon: Home, route: "/" }
+  { id: "more", label: "More", icon: LayoutGrid, route: "/workouts/more" }
 ];
 
 const TAB_ORDER: Record<WorkoutsTabId, number> = {
@@ -125,6 +124,14 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
   const { programs, loading: catalogLoading } = useProgramCatalog(false);
   const [activeTab, setActiveTab] = useState<WorkoutsTabId>(() => {
     if (typeof window === "undefined") return "programs";
+    const norm = window.location.pathname.replace(/\/+$/, "");
+    if (norm.startsWith("/workouts")) {
+      return resolveTabFromPathname(norm);
+    }
+    try {
+      const saved = window.sessionStorage.getItem("afh_subtab_workouts") as WorkoutsTabId | null;
+      if (saved && saved in TAB_ORDER) return saved;
+    } catch {}
     return resolveTabFromPathname(window.location.pathname);
   });
   const [slideDir, setSlideDir] = useState<number>(1);
@@ -137,6 +144,27 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     window.addEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
     return () => window.removeEventListener(DAILY_PROGRESS_UPDATED_EVENT, bump);
   }, []);
+
+  useEffect(() => {
+    if (!showPlanWizard) return;
+    return registerOverlayBackHandler("workouts-plan-wizard", () => {
+      setShowPlanWizard(false);
+      return true;
+    });
+  }, [showPlanWizard]);
+
+  useEffect(() => {
+    if (activeTab === "programs") return;
+    return registerOverlayBackHandler("workouts-subtab", () => {
+      setSlideDir(TAB_ORDER.programs >= TAB_ORDER[activeTab] ? 1 : -1);
+      setActiveTab("programs");
+      try {
+        window.sessionStorage.setItem("afh_subtab_workouts", "programs");
+      } catch {}
+      syncModuleRouteUrl("/workouts/programs", { view: "challenges", workoutsTab: "programs" }, true);
+      return true;
+    });
+  }, [activeTab]);
 
   // Sync tab on browser Back/Forward inside /workouts/*
   useEffect(() => {
@@ -152,6 +180,20 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  // Restore saved sub-tab scroll position when switching between Workouts sections
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const key = `afh_scroll_workouts_${activeTab}`;
+    try {
+      const savedY = Number(window.sessionStorage.getItem(key));
+      if (Number.isFinite(savedY) && savedY > 0) {
+        const t = window.setTimeout(() => window.scrollTo({ top: savedY, behavior: "auto" }), 90);
+        return () => window.clearTimeout(t);
+      }
+    } catch {}
+    return undefined;
+  }, [activeTab]);
 
   // Tick countdown display and react immediately to auto-unlock while viewing Today tab
   useEffect(() => {
@@ -179,13 +221,21 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
         return;
       }
       const nextTab = item.id as WorkoutsTabId;
-      if (nextTab === activeTab) return;
+      if (nextTab === activeTab) {
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
+      }
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(`afh_scroll_workouts_${activeTab}`, String(Math.round(window.scrollY)));
+          window.sessionStorage.setItem("afh_subtab_workouts", nextTab);
+        } catch {}
+      }
       setSlideDir(TAB_ORDER[nextTab] >= TAB_ORDER[activeTab] ? 1 : -1);
       setActiveTab(nextTab);
       syncModuleRouteUrl(item.route, { view: "challenges", workoutsTab: nextTab }, true);
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "auto" });
-      }
     },
     [activeTab, setView]
   );

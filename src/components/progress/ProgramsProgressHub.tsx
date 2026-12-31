@@ -203,10 +203,19 @@ export default function ProgramsProgressHub({ setView }: ProgramsProgressHubProp
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-4 space-y-1">
           <div className="flex items-center justify-between text-[var(--fg-muted)]">
-            <span className="text-[10px] font-bold uppercase tracking-wider">Enrolled</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">Active Plan</span>
             <Target className="w-4 h-4 text-[var(--primary)]" />
           </div>
-          <p className="text-xl font-black text-[var(--fg)] tabular-nums">{enrolledList.length}</p>
+          <div className="flex items-baseline gap-1.5">
+            <p className="text-xl font-black text-[var(--fg)] tabular-nums">
+              {enrolledList.length > 0 ? 1 : 0}
+            </p>
+            {enrolledList.length > 1 && (
+              <span className="text-[10px] font-bold text-[var(--fg-muted)]">
+                +{enrolledList.length - 1} saved
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-[var(--fg-muted)] truncate">
             {enrolledList[0]?.programTitle || "No active challenge"}
           </p>

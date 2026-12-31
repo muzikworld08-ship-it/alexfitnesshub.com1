@@ -386,6 +386,40 @@ export function collectAllCompletedDates(activityLogs: Array<{ date: string }> =
     });
   }
 
+  // 6. Include logged cardio activities from localStorage
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      const uids = ["guest"];
+      if (auth?.currentUser?.uid) uids.push(auth.currentUser.uid);
+      for (const u of uids) {
+        const raw = localStorage.getItem(`alexfit_cardio_activities_${u}`);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((c: any) => {
+            if (c?.discarded) return;
+            const dStr = normalizeDateToLocalDateStr(c?.date || c?.startTime || c?.startedAt);
+            if (dStr) {
+              dateSet.add(dStr);
+              if (!recordsByDate[dStr]) recordsByDate[dStr] = [];
+              if (!recordsByDate[dStr].some((r) => r.id === c.id)) {
+                recordsByDate[dStr].push({
+                  id: c.id || `cardio_${dStr}`,
+                  programId: "cardio_session",
+                  programTitle: "Cardio Run / Walk",
+                  workoutName: c.type ? `${String(c.type).toUpperCase()} Session` : "Cardio Workout",
+                  completedAt: new Date(c.startTime || c.date || Date.now()).getTime(),
+                  completedDateStr: dStr,
+                  source: "activity_log"
+                });
+              }
+            }
+          });
+        }
+      }
+    } catch {}
+  }
+
   return { dateSet, recordsByDate };
 }
 

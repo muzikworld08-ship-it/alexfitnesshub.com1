@@ -328,8 +328,38 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         r.ingredients.some((i) => i.name.toLowerCase().includes(ingLower))
       );
     }
+
+    // Always sort local (Nigerian/African) recipes first unless explicit non-African search or area filter
+    if (!searchInput.trim() && (!selectedArea || selectedArea.toLowerCase() === "african" || selectedArea.toLowerCase() === "nigerian")) {
+      const isAfrican = (r: RecipeItem) => {
+        const text = `${r.title} ${r.area || ""} ${(r.tags || []).join(" ")} ${(r.dietary || []).join(" ")} ${r.description || ""}`.toLowerCase();
+        return (
+          text.includes("nigeria") ||
+          text.includes("african") ||
+          text.includes("suya") ||
+          text.includes("jollof") ||
+          text.includes("moi moi") ||
+          text.includes("pepper soup") ||
+          text.includes("plantain") ||
+          text.includes("egusi")
+        );
+      };
+      list = [...list].sort((a, b) => (isAfrican(b) ? 1 : 0) - (isAfrican(a) ? 1 : 0));
+    }
+
     return list;
-  }, [displayedRecipes, activeTab, favoriteIds, savedIds, recentRecipes, selectedIngredient]);
+  }, [displayedRecipes, activeTab, favoriteIds, savedIds, recentRecipes, selectedIngredient, searchInput, selectedArea]);
+
+  const [visibleCount, setVisibleCount] = useState(16);
+
+  useEffect(() => {
+    setVisibleCount(16);
+  }, [activeTab, activeQuery, selectedMealCategory, selectedArea, selectedIngredient]);
+
+  const visibleRecipes = useMemo(
+    () => tabFilteredRecipes.slice(0, visibleCount),
+    [tabFilteredRecipes, visibleCount]
+  );
 
   const toggleFavorite = (recipe: RecipeItem) => {
     const next = favoriteIds.includes(recipe.id)
@@ -769,14 +799,20 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         </div>
       )}
 
-      {mealDbLoading && (
-        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fg-muted)] px-1">
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" />
-          <span>Searching online recipes...</span>
+      {mealDbLoading && tabFilteredRecipes.length === 0 ? (
+        <div className="space-y-2.5" aria-label="Loading recipes">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex gap-3 animate-pulse">
+              <div className="w-16 h-16 rounded-xl bg-[var(--surface-2)] shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-24 rounded bg-[var(--surface-2)]" />
+                <div className="h-4 w-2/3 rounded bg-[var(--surface-2)]" />
+                <div className="h-3 w-1/2 rounded bg-[var(--surface-2)]" />
+              </div>
+            </div>
+          ))}
         </div>
-      )}
-
-      {tabFilteredRecipes.length === 0 && !mealDbLoading ? (
+      ) : tabFilteredRecipes.length === 0 && !mealDbLoading ? (
         <EmptyStateCard
           icon={Search}
           title={activeTab === "favorites" ? "No favorite recipes yet" : activeTab === "saved" ? "No saved recipes yet" : activeTab === "recent" ? "No recent recipes viewed yet" : "No matching recipes found"}
@@ -786,7 +822,7 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
         />
       ) : (
         <div className="space-y-2.5">
-          {tabFilteredRecipes.map((recipe) => {
+          {visibleRecipes.map((recipe) => {
             const inList = shoppingIds.includes(recipe.id);
             const isFav = favoriteIds.includes(recipe.id);
             const isSaved = savedIds.includes(recipe.id);
@@ -937,6 +973,15 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
               </SwipeableRow>
             );
           })}
+          {tabFilteredRecipes.length > visibleRecipes.length && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + 16)}
+              className="w-full min-h-[44px] rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer active:scale-[0.99]"
+            >
+              Load More Recipes ({tabFilteredRecipes.length - visibleRecipes.length} remaining)
+            </button>
+          )}
         </div>
       )}
 

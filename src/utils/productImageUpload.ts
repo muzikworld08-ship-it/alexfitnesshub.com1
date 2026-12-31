@@ -287,6 +287,11 @@ export async function uploadProductImageFile(params: {
 
   // 1. Primary path: Firebase Storage
   try {
+    const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
+    const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
+    if (!verifiedUid) {
+      throw Object.assign(new Error("Please sign in as an admin before uploading product images."), { code: "storage/unauthenticated" });
+    }
     await getFirebaseIdToken().catch(() => null);
     const downloadUrl = await uploadBlobWithProgress(
       storagePath,

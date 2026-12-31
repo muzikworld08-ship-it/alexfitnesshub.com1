@@ -31,6 +31,7 @@ import { RefreshCw, Sparkles } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { resetWorkoutFocusActive } from "./utils/workoutFocusSignal";
 import { isCapacitorNative, getNativePlatform } from "./platform/apiClient";
+import { exitCapacitorApp } from "./platform/nativeBridge";
 import {
   consumeNextNavigationReplace,
   dismissTopOverlay,
@@ -57,7 +58,7 @@ const SwUpdateToast = lazyWithRetry(() => import("./components/SwUpdateToast").t
 const InstallAppSheet = lazyWithRetry(() => import("./components/InstallAppSheet"), "InstallAppSheet");
 const InstallAppPage = lazyWithRetry(() => import("./components/InstallAppPage"), "InstallAppPage");
 const ForegroundNotificationToast = lazyWithRetry(() => import("./components/ForegroundNotificationToast"), "ForegroundNotificationToast");
-const SocialLinksBar = lazyWithRetry(() => import("./components/SocialLinksBar"), "SocialLinksBar");
+import SocialLinksBar from "./components/SocialLinksBar";
 import AppScreen from "./components/AppScreen";
 const QuickInspectorModal = lazyWithRetry(() => import("./components/QuickInspectorModal"), "QuickInspectorModal");
 
@@ -731,7 +732,7 @@ function FitnessAppContent() {
     if (isCapacitorNative() && getNativePlatform() === "android") {
       const now = Date.now();
       if (now - lastBackPressTimeRef.current < 2000) {
-        void import("./platform/nativeBridge").then((m) => m.exitCapacitorApp());
+        void exitCapacitorApp();
       } else {
         lastBackPressTimeRef.current = now;
         setShowBackExitToast(true);
@@ -944,21 +945,28 @@ function FitnessAppContent() {
       return;
     }
 
+    const fromTabIdx = getPrimaryTabIndex(currentView);
+    const toTabIdx = getPrimaryTabIndex(decision.targetView);
+    const isTabSwitch =
+      fromTabIdx !== -1 &&
+      toTabIdx !== -1 &&
+      (["home", "challenges", "training-hub", "nutrition", "cardio", "profile"].includes(decision.targetView));
+
     if (typeof window !== "undefined" && decision.targetView !== currentView) {
       try {
         sessionStorage.setItem(`afh_scroll_${currentView}`, String(Math.round(window.scrollY)));
       } catch {}
-      preserveSavedScrollRef.current = false;
+      preserveSavedScrollRef.current = isTabSwitch;
     }
 
-    const fromTabIdx = getPrimaryTabIndex(currentView);
-    const toTabIdx = getPrimaryTabIndex(decision.targetView);
     if (fromTabIdx !== -1 && toTabIdx !== -1 && fromTabIdx !== toTabIdx) {
       setNavDirection(toTabIdx > fromTabIdx ? 1 : -1);
     }
 
     setView(decision.targetView);
-    safeScrollToTop();
+    if (!isTabSwitch) {
+      safeScrollToTop();
+    }
   }, [user, currentView, setView]);
 
   const handleSwipeTab = React.useCallback(
@@ -1049,9 +1057,7 @@ function FitnessAppContent() {
 
               <div className="pt-2">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-[#666666] dark:text-slate-500 block mb-2">Connect (@alex.fitnesshub)</span>
-                <React.Suspense fallback={null}>
-                  <SocialLinksBar />
-                </React.Suspense>
+                <SocialLinksBar />
               </div>
 
             </div>
@@ -1122,6 +1128,7 @@ function FitnessAppContent() {
   const usesModuleShell = isModuleShellView(currentView);
   const isStartFlowView = currentView === "start";
   const isCoachFullView = currentView === "coach";
+  const isAdminUser = Boolean(user?.role === "admin" || (user?.email && isEmailAdmin(user.email)));
   const hideBottomClearance =
     currentView === "admin" ||
     currentView === "onboarding" ||
@@ -1216,7 +1223,11 @@ function FitnessAppContent() {
                 <WorkoutLibrary setView={handleSetView} />
               )}
               {currentView === "workout-generator" && (
-                <AdminWorkoutEditor />
+                isAdminUser ? (
+                  <AdminWorkoutEditor />
+                ) : (
+                  <WorkoutLibrary setView={handleSetView} />
+                )
               )}
               {currentView === "nutrition" && (
                 <NutritionView setView={handleSetView} />
@@ -1358,7 +1369,11 @@ function FitnessAppContent() {
               )}
 
               {currentView === "admin" && (
-                <AdminDashboard />
+                isAdminUser ? (
+                  <AdminDashboard />
+                ) : (
+                  <HomeView setView={handleSetView} onOpenAuth={() => handleSetView("login")} />
+                )
               )}
 
               {/* Friendly error / not-found fallback so broken routes never go blank */}
@@ -1561,19 +1576,20 @@ function FitnessAppContent() {
         </React.Suspense>
       )}
 
-      {/* Floating "Show Me" Edge Tab (Ahead of Tawk.to chat button) */}
+      {/* Floating "Show Me" Edge Tab (clearly separated above Tawk.to chat button) */}
       {user && !isStartFlowView && !isCoachFullView && !["login", "signin", "signup", "register", "auth", "onboarding", "start", "admin", "coach"].includes(currentView) && (
         <button
           type="button"
           onClick={() => setIsQuickInspectorOpen(true)}
           aria-label="Show Me Overview"
           title="Show Me Overview"
-          className="fixed right-0 z-20 w-7 h-14 rounded-l-2xl bg-[#E10600] text-white shadow-md flex flex-col items-center justify-center gap-1 hover:opacity-95 active:scale-95 transition cursor-pointer"
+          data-edge-tab="show-me"
+          className="fixed right-0 z-20 w-[28px] h-[56px] rounded-[28px_0_0_28px] bg-[#141418] text-amber-400 border border-r-0 border-amber-400/50 shadow-md flex flex-col items-center justify-center gap-1 hover:bg-[#1E1E24] active:scale-95 transition cursor-pointer"
           style={{
-            bottom: "calc(var(--nav-h, 3.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 5.5rem)"
+            bottom: "calc(var(--nav-h, 3.75rem) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 9.5rem)"
           }}
         >
-          <Sparkles className="w-4 h-4 text-white" strokeWidth={2.2} />
+          <Sparkles className="w-4 h-4 text-amber-400" strokeWidth={2.2} />
         </button>
       )}
 

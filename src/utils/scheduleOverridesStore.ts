@@ -149,19 +149,6 @@ export async function refreshScheduleOverridesFromServer(forceFresh = false): Pr
     isHydratingFromServer = false;
   }
 
-  // Last-resort bundled fallback ONLY when cache is empty and server fetch failed
-  if (!memoryOverrides || Object.keys(memoryOverrides).length === 0) {
-    try {
-      const mod = await import("../data/program_schedule_overrides.json");
-      const bundled = (mod?.default || mod || {}) as Record<string, any>;
-      if (bundled && typeof bundled === "object" && Object.keys(bundled).length > 0) {
-        memoryOverrides = bundled;
-        currentSource = "bundled";
-        notifySubscribers();
-      }
-    } catch {}
-  }
-
   return getScheduleOverrides();
 }
 

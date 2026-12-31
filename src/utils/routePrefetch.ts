@@ -44,7 +44,7 @@ export function prefetchRoute(routeId?: string | null): void {
 }
 
 export function prefetchCoreRoutes(): void {
-  ["cardio", "profile", "pricing", "home", "challenges", "nutrition", "community", "progress-tracker"].forEach(
+  ["home", "challenges", "nutrition", "cardio", "profile", "pricing", "community", "progress-tracker"].forEach(
     (id) => prefetchRoute(id)
   );
 }

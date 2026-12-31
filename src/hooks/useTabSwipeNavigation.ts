@@ -59,17 +59,20 @@ export function useTabSwipeNavigation({
     const node = containerRef.current;
     if (!enabled || !isAuthenticated || !node) return;
 
-    const currentIdx = PRIMARY_MEMBER_TABS.indexOf(
-      currentView as (typeof PRIMARY_MEMBER_TABS)[number]
-    );
+    const currentIdx = getPrimaryTabIndex(currentView);
     if (currentIdx === -1) return;
 
+    let clearTimer: number | null = null;
     const resetDragTransform = () => {
       node.style.transition = "transform 160ms cubic-bezier(0.22, 1, 0.36, 1)";
       node.style.transform = "";
-      window.setTimeout(() => {
-        if (node) node.style.transition = "";
-      }, 170);
+      if (clearTimer) window.clearTimeout(clearTimer);
+      clearTimer = window.setTimeout(() => {
+        if (node) {
+          node.style.transition = "";
+          node.style.transform = "";
+        }
+      }, 175);
     };
 
     const onTouchStart = (e: TouchEvent) => {
@@ -167,6 +170,7 @@ export function useTabSwipeNavigation({
     node.addEventListener("touchend", onTouchEnd, { passive: true });
     node.addEventListener("touchcancel", onTouchCancel, { passive: true });
     return () => {
+      if (clearTimer) window.clearTimeout(clearTimer);
       node.style.transform = "";
       node.style.transition = "";
       node.removeEventListener("touchstart", onTouchStart);

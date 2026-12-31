@@ -10,13 +10,14 @@ import {
   User as UserIcon,
   Utensils
 } from "lucide-react";
-import { isModuleShellView } from "../constants/routes";
 import { useAuthUser } from "../context/AppContext";
 import { safeScrollToTop } from "../utils/iosCompat";
 import {
   CAMERA_ACTIVE_EVENT,
+  CARDIO_LIVE_EVENT,
   WORKOUT_FOCUS_EVENT,
   isCameraActive,
+  isCardioLiveActive,
   isWorkoutFocusActive
 } from "../utils/workoutFocusSignal";
 import UnifiedBottomNav, { type UnifiedNavItem } from "./UnifiedBottomNav";
@@ -57,6 +58,10 @@ const WORKOUT_VIEWS = new Set([
   "saved-exercises",
   "challenges",
   "training-hub",
+  "progress-tracker",
+  "tracker",
+  "activity-tracker",
+  "strength",
   "immortal-90",
   "immortal_90",
   "90-day-immortal",
@@ -103,9 +108,6 @@ const PROFILE_VIEWS = new Set([
   "pricing",
   "community",
   "success-stories",
-  "progress-tracker",
-  "tracker",
-  "activity-tracker",
   "weight-trajectory",
   "weekly-reports",
   "daily-habit-tracker",
@@ -127,17 +129,22 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const { user } = useAuthUser();
   const [isWorkoutActive, setIsWorkoutActive] = useState<boolean>(() => isWorkoutFocusActive());
   const [isCameraOpen, setIsCameraOpen] = useState<boolean>(() => isCameraActive());
+  const [isCardioLive, setIsCardioLive] = useState<boolean>(() => isCardioLiveActive());
 
   useEffect(() => {
     const syncFocus = () => setIsWorkoutActive(isWorkoutFocusActive());
     const syncCamera = () => setIsCameraOpen(isCameraActive());
+    const syncCardio = () => setIsCardioLive(isCardioLiveActive());
     syncFocus();
     syncCamera();
+    syncCardio();
     window.addEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
     window.addEventListener(CAMERA_ACTIVE_EVENT, syncCamera as EventListener);
+    window.addEventListener(CARDIO_LIVE_EVENT, syncCardio as EventListener);
     return () => {
       window.removeEventListener(WORKOUT_FOCUS_EVENT, syncFocus as EventListener);
       window.removeEventListener(CAMERA_ACTIVE_EVENT, syncCamera as EventListener);
+      window.removeEventListener(CARDIO_LIVE_EVENT, syncCardio as EventListener);
     };
   }, []);
 
@@ -148,18 +155,21 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
   const isHidden =
     HIDDEN_VIEWS.has(currentView) ||
     isStartPath ||
-    isModuleShellView(currentView) ||
     isGuestWelcome ||
     isWorkoutActive ||
-    isCameraOpen;
+    isCameraOpen ||
+    isCardioLive;
 
   if (isHidden) {
     return null;
   }
 
-  const navigateTo = (targetView: string) => {
+  const navigateTo = (targetView: string, currentActiveTabId?: string) => {
+    if (currentActiveTabId && targetView === currentActiveTabId && currentView === targetView) {
+      safeScrollToTop();
+      return;
+    }
     setView(targetView);
-    safeScrollToTop();
   };
 
   if (!user) {
@@ -186,9 +196,9 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
       <UnifiedBottomNav
         items={publicTabs}
         activeId={publicActiveTab}
-        onNavigate={(item) => navigateTo(item.id)}
+        onNavigate={(item) => navigateTo(item.id, publicActiveTab)}
         ariaLabel="Public Bottom Navigation"
-        zIndexClass="z-30"
+        zIndexClass="z-40"
       />
     );
   }
@@ -232,9 +242,9 @@ function MobileBottomNav({ currentView, setView }: MobileBottomNavProps) {
     <UnifiedBottomNav
       items={mainTabs}
       activeId={activeTabId}
-      onNavigate={(item) => navigateTo(item.id)}
+      onNavigate={(item) => navigateTo(item.id, activeTabId)}
       ariaLabel="Main Bottom Navigation"
-      zIndexClass="z-30"
+      zIndexClass="z-40"
     />
   );
 }

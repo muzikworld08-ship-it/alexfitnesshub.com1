@@ -225,6 +225,8 @@ export async function uploadCommunityMediaWithPath(
   mediaType: "image" | "video" | "audio",
   onProgress?: (percentage: number, status: string) => void
 ): Promise<{ url: string; path: string }> {
+  const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
+  await waitForVerifiedFirebaseUid(userId || undefined, 3000);
   const currentUser = auth?.currentUser || null;
   const authoritativeUid = currentUser?.uid ? sanitizeId(currentUser.uid) : "";
   const requestedUid = sanitizeId(userId || "");
@@ -232,7 +234,7 @@ export async function uploadCommunityMediaWithPath(
     throw new Error("Signed-in session mismatch. Please refresh and sign in again.");
   }
   const safeUid = authoritativeUid || requestedUid;
-  if (!safeUid) {
+  if (!safeUid || !currentUser) {
     throw new Error("Please sign in to upload media.");
   }
   const safePostId = sanitizeId(postId || `post_${Date.now()}`);

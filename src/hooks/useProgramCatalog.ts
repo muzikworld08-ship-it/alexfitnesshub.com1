@@ -121,6 +121,14 @@ function pickPreferredMediaUrl(
   return fallback;
 }
 
+function isExplicitlyDeletedMedia(candidate: unknown, previousDeleted?: boolean): boolean {
+  if (typeof candidate === "string") {
+    const clean = candidate.trim();
+    return clean === "" || clean.startsWith("data:") || clean.startsWith("blob:");
+  }
+  return Boolean(previousDeleted);
+}
+
 export interface UseProgramCatalogResult {
   programs: ProgramCatalogEntry[];
   allProgramsIncludingHidden: ProgramCatalogEntry[];
@@ -315,14 +323,15 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category || existing.category,
           audience: data.audience || existing.audience,
         });
-        const nextThumb = pickPreferredMediaUrl(
-          data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl,
-          existing.thumbnailUrl || ""
-        );
-        const nextHero = pickPreferredMediaUrl(
-          data.heroImageUrl !== undefined ? data.heroImageUrl : (data.imageUrl !== undefined ? data.imageUrl : data.thumbnailUrl),
-          existing.heroImageUrl || ""
-        );
+        const rawThumbCandidate = data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl;
+        const rawHeroCandidate =
+          data.heroImageUrl !== undefined
+            ? data.heroImageUrl
+            : data.imageUrl !== undefined
+              ? data.imageUrl
+              : data.thumbnailUrl;
+        const nextThumb = pickPreferredMediaUrl(rawThumbCandidate, existing.thumbnailUrl || "");
+        const nextHero = pickPreferredMediaUrl(rawHeroCandidate, existing.heroImageUrl || "");
         mergedMap.set(normalizedKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -376,6 +385,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailDeleted: isExplicitlyDeletedMedia(rawThumbCandidate, existing.thumbnailDeleted),
+          heroImageDeleted: isExplicitlyDeletedMedia(rawHeroCandidate, existing.heroImageDeleted),
           thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : existing.thumbnailStoragePath,
           heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : existing.heroImageStoragePath,
           customWorkouts: Array.isArray(data.workouts) ? data.workouts : existing.customWorkouts,
@@ -451,14 +462,15 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           category: data.category || existing.category,
           audience: data.audience || existing.audience,
         });
-        const nextThumb = pickPreferredMediaUrl(
-          data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl,
-          existing.thumbnailUrl || ""
-        );
-        const nextHero = pickPreferredMediaUrl(
-          data.heroImageUrl !== undefined ? data.heroImageUrl : (data.imageUrl !== undefined ? data.imageUrl : data.thumbnailUrl),
-          existing.heroImageUrl || ""
-        );
+        const rawThumbCandidate = data.thumbnailUrl !== undefined ? data.thumbnailUrl : data.imageUrl;
+        const rawHeroCandidate =
+          data.heroImageUrl !== undefined
+            ? data.heroImageUrl
+            : data.imageUrl !== undefined
+              ? data.imageUrl
+              : data.thumbnailUrl;
+        const nextThumb = pickPreferredMediaUrl(rawThumbCandidate, existing.thumbnailUrl || "");
+        const nextHero = pickPreferredMediaUrl(rawHeroCandidate, existing.heroImageUrl || "");
         mergedMap.set(targetKey, {
           ...existing,
           title: typeof data.title === "string" && data.title.trim() ? data.title.trim() : existing.title,
@@ -512,6 +524,8 @@ export function useProgramCatalog(includeUnpublished: boolean = false): UseProgr
           sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : existing.sortOrder,
           thumbnailUrl: nextThumb,
           heroImageUrl: nextHero,
+          thumbnailDeleted: isExplicitlyDeletedMedia(rawThumbCandidate, existing.thumbnailDeleted),
+          heroImageDeleted: isExplicitlyDeletedMedia(rawHeroCandidate, existing.heroImageDeleted),
           thumbnailStoragePath: typeof data.thumbnailStoragePath === "string" ? data.thumbnailStoragePath : existing.thumbnailStoragePath,
           heroImageStoragePath: typeof data.heroImageStoragePath === "string" ? data.heroImageStoragePath : existing.heroImageStoragePath,
           customWorkouts: Array.isArray(data.customWorkouts) ? data.customWorkouts : existing.customWorkouts,

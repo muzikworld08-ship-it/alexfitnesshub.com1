@@ -369,13 +369,18 @@ export function formatWhyThisFitsYou(
     parts.push(`Matched to your ${profile.goal.toLowerCase()} goal`);
   }
 
-  parts.push(
-    profile.location === "home"
-      ? profile.noEquipment
+  const progEnv = resolveProgramEnvironment(program);
+  if (progEnv === "home" || profile.location === "home") {
+    parts.push(
+      profile.noEquipment || progEnv === "home"
         ? "zero-equipment home workouts"
         : "home setup"
-      : "gym workouts"
-  );
+    );
+  } else if (progEnv === "both") {
+    parts.push("flexible home or gym setup");
+  } else {
+    parts.push("gym workouts");
+  }
   parts.push(`${profile.daysPerWeek} days/week`);
 
   return `${parts.join(", ")}.`;
@@ -597,7 +602,9 @@ export function recommendTrainingForUser(
     profile.experienceLabel,
     profile.locationLabel,
     `${profile.daysPerWeek}d/wk`,
-    profile.noEquipment ? "No Equipment" : profile.equipment[0] || "Gym Gear",
+    profile.location === "home" || profile.noEquipment
+      ? (profile.equipment[0] || "No Equipment")
+      : (profile.equipment[0] || "Gym Gear"),
   ];
 
   return {

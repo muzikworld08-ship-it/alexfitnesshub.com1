@@ -42,6 +42,20 @@ export type NutritionEntryType =
   | "targets";
 export type MealSlot = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
+export function reconcileMacrosAndCalories<T extends { calories?: number; proteinG?: number; carbsG?: number; fatG?: number }>(item: T): T {
+  const p = Math.max(0, Number(item.proteinG) || 0);
+  const c = Math.max(0, Number(item.carbsG) || 0);
+  const f = Math.max(0, Number(item.fatG) || 0);
+  const stated = Math.round(Number(item.calories) || 0);
+  const macroCal = Math.round(p * 4 + c * 4 + f * 9);
+  if (macroCal > 0) {
+    if (stated <= 0 || (Math.abs(stated - macroCal) > 35 && Math.abs(stated - macroCal) / macroCal > 0.15)) {
+      return { ...item, calories: macroCal };
+    }
+  }
+  return item;
+}
+
 export interface NutritionEntry {
   id: string;
   userId: string;
@@ -435,6 +449,8 @@ function sanitizeEntryForFirestore(entry: NutritionEntry): Record<string, any> {
   return cleanFirestoreData(allowedBase);
 }
 
+const inFlightRangeQueries = new Map<string, Promise<{ entries: NutritionEntry[]; syncWarning?: string }>>();
+
 export async function loadNutritionEntriesRange(
   uid: string,
   startDate: string,
@@ -447,54 +463,65 @@ export async function loadNutritionEntriesRange(
     return { entries: cached };
   }
 
-  const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2000);
-  if (!verifiedUid) {
-    return { entries: cached };
-  }
+  const dedupeKey = `${uid}::${startDate}::${endDate}::${limitCount}`;
+  const existingReq = inFlightRangeQueries.get(dedupeKey);
+  if (existingReq) return existingReq;
 
-  try {
-    const q = query(
-      collection(db, "nutrition_entries"),
-      where("userId", "==", verifiedUid),
-      where("date", ">=", startDate),
-      where("date", "<=", endDate),
-      orderBy("date", "desc"),
-      limit(limitCount)
-    );
-    const snap = await getDocs(q);
-    const remote: NutritionEntry[] = [];
-    snap.forEach((d) => {
-      const data = d.data() as NutritionEntry;
-      remote.push({ ...data, id: data.id || d.id });
-    });
+  const task = (async (): Promise<{ entries: NutritionEntry[]; syncWarning?: string }> => {
+    const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2000);
+    if (!verifiedUid) {
+      return { entries: cached };
+    }
 
-    // Merge remote + any unsynced local cache items cleanly
-    const map = new Map<string, NutritionEntry>();
-    cached.forEach((e) => map.set(e.id, e));
-    remote.forEach((e) => map.set(e.id, e));
-    const merged = Array.from(map.values()).sort((a, b) =>
-      (b.createdAt || b.date).localeCompare(a.createdAt || a.date)
-    );
+    try {
+      const q = query(
+        collection(db, "nutrition_entries"),
+        where("userId", "==", verifiedUid),
+        where("date", ">=", startDate),
+        where("date", "<=", endDate),
+        orderBy("date", "desc"),
+        limit(limitCount)
+      );
+      const snap = await getDocs(q);
+      const remote: NutritionEntry[] = [];
+      snap.forEach((d) => {
+        const data = d.data() as NutritionEntry;
+        remote.push({ ...data, id: data.id || d.id });
+      });
 
-    // Update whole local cache gently
-    const allLocal = readLocalCache(uid);
-    const allMap = new Map<string, NutritionEntry>();
-    allLocal.forEach((e) => allMap.set(e.id, e));
-    remote.forEach((e) => allMap.set(e.id, e));
-    writeLocalCache(uid, Array.from(allMap.values()));
+      // Merge remote + any unsynced local cache items cleanly
+      const map = new Map<string, NutritionEntry>();
+      cached.forEach((e) => map.set(e.id, e));
+      remote.forEach((e) => map.set(e.id, e));
+      const merged = Array.from(map.values()).sort((a, b) =>
+        (b.createdAt || b.date).localeCompare(a.createdAt || a.date)
+      );
 
-    return { entries: merged };
-  } catch (err: any) {
-    const classified = classifyFirestoreError(err, "nutrition_entries");
-    if (classified.isQuota) markFirestoreQuotaExhausted();
-    handleFirestoreError(err, OperationType.LIST, "nutrition_entries");
-    return {
-      entries: cached,
-      syncWarning: classified.code === "permission-denied"
-        ? "Using device cache until Firestore rules are published."
-        : classified.message
-    };
-  }
+      // Update whole local cache gently
+      const allLocal = readLocalCache(uid);
+      const allMap = new Map<string, NutritionEntry>();
+      allLocal.forEach((e) => allMap.set(e.id, e));
+      remote.forEach((e) => allMap.set(e.id, e));
+      writeLocalCache(uid, Array.from(allMap.values()));
+
+      return { entries: merged };
+    } catch (err: any) {
+      const classified = classifyFirestoreError(err, "nutrition_entries");
+      if (classified.isQuota) markFirestoreQuotaExhausted();
+      handleFirestoreError(err, OperationType.LIST, "nutrition_entries");
+      return {
+        entries: cached,
+        syncWarning: classified.code === "permission-denied"
+          ? "Using device cache until Firestore rules are published."
+          : classified.message
+      };
+    }
+  })().finally(() => {
+    inFlightRangeQueries.delete(dedupeKey);
+  });
+
+  inFlightRangeQueries.set(dedupeKey, task);
+  return task;
 }
 
 export interface DiaryPageResult {
@@ -792,10 +819,15 @@ export function readCachedMealPlanLocal(uid: string, dateKey: string): CountryMe
   }
 }
 
+export const MEAL_PLAN_UPDATED_EVENT = "afh:meal-plan-updated";
+
 export function writeCachedMealPlanLocal(uid: string, plan: CountryMealPlan): void {
   try {
     if (typeof localStorage === "undefined" || !uid || !plan?.dateKey) return;
     localStorage.setItem(`${MEAL_PLAN_CACHE_PREFIX}${uid}_${plan.dateKey}`, JSON.stringify(plan));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(MEAL_PLAN_UPDATED_EVENT, { detail: { uid, plan } }));
+    }
   } catch {}
 }
 
@@ -830,7 +862,8 @@ export function enrichPlanWithLiveNextMeal(
   const loggedSlots = new Set(
     (opts.loggedToday || []).map((m) => String(m.mealSlot || "").toLowerCase())
   );
-  const meals = Array.isArray(plan.meals) ? plan.meals : [];
+  const rawMeals = Array.isArray(plan.meals) ? plan.meals : [];
+  const meals = rawMeals.map(reconcileMacrosAndCalories);
   const exactSlotMeal = meals.find((m) => m.slot.toLowerCase() === slot.toLowerCase());
   const firstUnloggedMeal = meals.find((m) => !loggedSlots.has(m.slot.toLowerCase()));
   const chosen = (!loggedSlots.has(slot.toLowerCase()) && exactSlotMeal) || exactSlotMeal || firstUnloggedMeal || meals[0];
@@ -882,6 +915,8 @@ export function enrichPlanWithLiveNextMeal(
   };
 }
 
+const inFlightMealPlanRequests = new Map<string, Promise<{ ok: boolean; plan?: CountryMealPlan; premiumRequired?: boolean; error?: string }>>();
+
 export async function requestCountryMealPlan(
   uid: string,
   payload: {
@@ -921,34 +956,45 @@ export async function requestCountryMealPlan(
     }
   }
 
-  try {
-    const res = await fetchWithFirebaseAuth("/api/nutrition/meal-plan", {
-      method: "POST",
-      body: JSON.stringify({
-        ...payload,
-        dateKey,
-        clientTimeContext: buildClientTimeContextPayload(tz)
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 403 && data?.premiumRequired) {
-      return { ok: false, premiumRequired: true, error: data?.error || "Premium subscription required." };
+  const dedupeKey = `${uid}::${dateKey}::${payload.forceRegenerate ? "regen" : "load"}`;
+  const existingReq = inFlightMealPlanRequests.get(dedupeKey);
+  if (existingReq) return existingReq;
+
+  const task = (async (): Promise<{ ok: boolean; plan?: CountryMealPlan; premiumRequired?: boolean; error?: string }> => {
+    try {
+      const res = await fetchWithFirebaseAuth("/api/nutrition/meal-plan", {
+        method: "POST",
+        body: JSON.stringify({
+          ...payload,
+          dateKey,
+          clientTimeContext: buildClientTimeContextPayload(tz)
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data?.premiumRequired) {
+        return { ok: false, premiumRequired: true, error: data?.error || "Premium subscription required." };
+      }
+      if (!res.ok || !data?.plan) {
+        return { ok: false, error: data?.error || "Could not load today's meal plan." };
+      }
+      const enriched = enrichPlanWithLiveNextMeal(data.plan as CountryMealPlan, {
+        timeZone: tz,
+        loggedToday: payload.loggedToday,
+        remainingTargets: payload.remainingTargets,
+        isWorkoutDay: payload.isWorkoutDay,
+        workoutTitle: payload.workoutTitle
+      });
+      writeCachedMealPlanLocal(uid, enriched);
+      return { ok: true, plan: enriched };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || "Network unavailable while loading meal plan." };
     }
-    if (!res.ok || !data?.plan) {
-      return { ok: false, error: data?.error || "Could not load today's meal plan." };
-    }
-    const enriched = enrichPlanWithLiveNextMeal(data.plan as CountryMealPlan, {
-      timeZone: tz,
-      loggedToday: payload.loggedToday,
-      remainingTargets: payload.remainingTargets,
-      isWorkoutDay: payload.isWorkoutDay,
-      workoutTitle: payload.workoutTitle
-    });
-    writeCachedMealPlanLocal(uid, enriched);
-    return { ok: true, plan: enriched };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || "Network unavailable while loading meal plan." };
-  }
+  })().finally(() => {
+    inFlightMealPlanRequests.delete(dedupeKey);
+  });
+
+  inFlightMealPlanRequests.set(dedupeKey, task);
+  return task;
 }
 
 export interface MacroMealFitCandidate {
@@ -1014,7 +1060,7 @@ export function pickBestMacroFitMeal<T extends MacroMealFitCandidate>(
     }
   }
 
-  const chosen = best || meals[0];
+  const chosen = reconcileMacrosAndCalories(best || meals[0]);
   let fitLabel = "";
   if (remCal > 0) {
     if (chosen.calories <= remCal + 40 && remProt > 0) {

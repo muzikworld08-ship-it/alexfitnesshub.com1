@@ -22,6 +22,7 @@ import {
   type PlannedMealItem
 } from "../../services/nutritionService";
 import { getNowTimeContext, resolveUserTimeZone } from "../../services/dateTimeService";
+import { FoodPhotoThumb } from "../../utils/foodPhotos";
 
 const QUICK_COUNTRIES = [
   { country: "Nigeria", currency: "NGN" },
@@ -300,18 +301,24 @@ export default function TodayMealPlanSection({
               <span>Log Next Meal</span>
             </button>
           </div>
-          <div>
-            <div className="text-sm font-black text-[var(--text)] dark:text-white">
-              {activePlan.nextMealSuggestion.dishName}
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
-              {activePlan.nextMealSuggestion.reason}
-            </p>
-            {activePlan.trainingDayNote && (
-              <p className="text-[11px] text-amber-700 dark:text-amber-300/90 mt-1">
-                {activePlan.trainingDayNote}
+          <div className="flex items-start gap-3">
+            <FoodPhotoThumb
+              name={activePlan.nextMealSuggestion.dishName}
+              className="w-14 h-14 rounded-2xl shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-black text-[var(--text)] dark:text-white">
+                {activePlan.nextMealSuggestion.dishName}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] dark:text-neutral-300 mt-0.5">
+                {activePlan.nextMealSuggestion.reason}
               </p>
-            )}
+              {activePlan.trainingDayNote && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300/90 mt-1">
+                  {activePlan.trainingDayNote}
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)] dark:text-neutral-300">
             <span>

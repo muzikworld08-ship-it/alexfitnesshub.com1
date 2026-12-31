@@ -24,30 +24,30 @@ export const AppScreen: React.FC<AppScreenProps> = ({
     reducedMotion
       ? {
           enter: { opacity: 0 },
-          center: { opacity: 1 },
+          center: { opacity: 1, transitionEnd: { transform: "none" } },
           exit: { opacity: 0 }
         }
       : kind === "tab"
         ? slideTabs
           ? {
               enter: (dir: number) => ({ x: dir >= 0 ? "18%" : "-18%", opacity: 0.72 }),
-              center: { x: 0, opacity: 1 },
+              center: { x: 0, opacity: 1, transitionEnd: { transform: "none" } },
               exit: (dir: number) => ({ x: dir >= 0 ? "-14%" : "14%", opacity: 0.08 })
             }
           : {
               enter: { opacity: 0 },
-              center: { opacity: 1 },
+              center: { opacity: 1, transitionEnd: { transform: "none" } },
               exit: { opacity: 0 }
             }
         : kind === "sheet"
           ? {
               enter: { y: "100%", opacity: 0.85 },
-              center: { y: 0, opacity: 1 },
+              center: { y: 0, opacity: 1, transitionEnd: { transform: "none" } },
               exit: { y: "100%", opacity: 0 }
             }
           : {
               enter: (dir: number) => ({ x: dir >= 0 ? "100%" : "-22%", opacity: 0.85 }),
-              center: { x: 0, opacity: 1 },
+              center: { x: 0, opacity: 1, transitionEnd: { transform: "none" } },
               exit: (dir: number) => ({ x: dir >= 0 ? "-22%" : "100%", opacity: 0.08 })
             };
 
@@ -68,7 +68,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
       data-screen-view={view}
       data-screen-kind={kind}
       data-screen-title={meta.title}
-      className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip transform-gpu will-change-transform"
+      className="w-full max-w-full flex-grow flex flex-col min-w-0 overflow-x-clip"
     >
       {children}
     </motion.div>

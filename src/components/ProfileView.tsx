@@ -38,8 +38,11 @@ import ChallengePlanWizardModal from "./ChallengePlanWizardModal";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import {
   DAILY_PROGRESS_UPDATED_EVENT,
-  getUnifiedDailySnapshot
+  dispatchDailyProgressUpdated,
+  getUnifiedDailySnapshot,
+  resolveCanonicalWeightKg
 } from "../utils/dailyProgressSourceOfTruth";
+import { readLocalNutritionEntries } from "../services/nutritionService";
 import { TikTokProfileSection } from "./social/UserSocialProfileModal";
 
 interface ProfileViewProps {
@@ -56,7 +59,8 @@ export default function ProfileView({ setView }: ProfileViewProps) {
     programProgress,
     activeProgramId,
     setActiveTrainingProgram,
-    activityLogs
+    activityLogs,
+    weightLogs
   } = useApp();
   const [showPlanWizard, setShowPlanWizard] = useState(false);
   const [progressTick, setProgressTick] = useState(0);
@@ -79,7 +83,12 @@ export default function ProfileView({ setView }: ProfileViewProps) {
 
   const [usernameInput, setUsernameInput] = useState<string>(() => user?.username || "");
   const [usernameError, setUsernameError] = useState<string | null>(null);
-  const [weight, setWeight] = useState<string>(() => (user?.weight ? String(user.weight) : ""));
+  const canonicalWeight = resolveCanonicalWeightKg(
+    user,
+    weightLogs,
+    readLocalNutritionEntries(user?.uid || "guest")
+  ) ?? (user?.weight ? Number(user.weight) : null);
+  const [weight, setWeight] = useState<string>(() => (canonicalWeight ? String(canonicalWeight) : ""));
   const [height, setHeight] = useState<string>(() => (user?.height ? String(user.height) : ""));
   const [gender, setGender] = useState<string>(() => normalizeUserGender(user?.gender || user?.workoutTrack || ""));
   const [fitnessGoals, setFitnessGoals] = useState<string>(() => user?.fitnessGoals || "");
@@ -91,11 +100,16 @@ export default function ProfileView({ setView }: ProfileViewProps) {
 
   useEffect(() => {
     setUsernameInput(user?.username || "");
-    setWeight(user?.weight ? String(user.weight) : "");
+    const cWeight = resolveCanonicalWeightKg(
+      user,
+      weightLogs,
+      readLocalNutritionEntries(user?.uid || "guest")
+    ) ?? (user?.weight ? Number(user.weight) : null);
+    setWeight(cWeight ? String(cWeight) : "");
     setHeight(user?.height ? String(user.height) : "");
     setGender(normalizeUserGender(user?.gender || user?.workoutTrack || ""));
     setFitnessGoals(user?.fitnessGoals || "");
-  }, [user?.username, user?.weight, user?.height, user?.gender, user?.workoutTrack, user?.fitnessGoals]);
+  }, [user?.username, user?.weight, user?.height, user?.gender, user?.workoutTrack, user?.fitnessGoals, weightLogs]);
 
   useEffect(() => {
     let active = true;
@@ -226,6 +240,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
             : undefined,
         fitnessGoals: fitnessGoals.trim() || undefined
       });
+      dispatchDailyProgressUpdated();
       setStatsNotice("Personal profile details saved.");
       window.setTimeout(() => setStatsNotice(null), 3000);
     } catch {
@@ -252,6 +267,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
   const unifiedSnapshot = getUnifiedDailySnapshot({
     user,
     activityLogs,
+    weightLogs,
     programProgress,
     activeProgramId,
     isPaidMember: isPremium

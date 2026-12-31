@@ -4048,16 +4048,18 @@ export default function WorkoutLibrary({ setView }: { setView?: (view: string) =
                   Reset Search & Filters
                 </button>
 
-                <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 max-w-sm mx-auto">
-                  <p className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono uppercase mb-2 font-bold">Authoritative Workout Architect:</p>
-                  <button
-                    onClick={() => setView?.("workout-generator")}
-                    className="w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-95 duration-150 transition-all font-mono cursor-pointer"
-                  >
-                    <Dumbbell className="w-4 h-4 text-white" />
-                    Open Workout Management Desk & Schedule Architect
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div className="mt-6 pt-4 border-t border-[#E5E5E5] dark:border-neutral-800 max-w-sm mx-auto">
+                    <p className="text-[10px] text-[#9A7B1C] dark:text-[#D4AF37] font-mono uppercase mb-2 font-bold">Authoritative Workout Architect:</p>
+                    <button
+                      onClick={() => setView?.("workout-generator")}
+                      className="w-full py-2.5 bg-[#E53935] hover:bg-[#C62828] text-white text-[10px] font-bold uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-95 duration-150 transition-all font-mono cursor-pointer"
+                    >
+                      <Dumbbell className="w-4 h-4 text-white" />
+                      Open Workout Management Desk & Schedule Architect
+                    </button>
+                  </div>
+                )}
               </div>
             )
           ) : selectedCategory === "All" ? (

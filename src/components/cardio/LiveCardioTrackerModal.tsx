@@ -84,6 +84,7 @@ interface LiveCardioTrackerModalProps {
   userWeightKg?: number;
   initialActivityType: CardioActivityType;
   initialDraft?: CardioActivityDraft | null;
+  initialPermissionGranted?: boolean;
   workoutContext?: CardioWorkoutContext;
   onFinishSession: (completionDraft: CardioCompletionDraft) => void;
   onDiscard: () => void;
@@ -103,6 +104,7 @@ export default function LiveCardioTrackerModal({
   userWeightKg = 72,
   initialActivityType,
   initialDraft,
+  initialPermissionGranted = false,
   workoutContext,
   onFinishSession,
   onDiscard
@@ -417,8 +419,30 @@ export default function LiveCardioTrackerModal({
           return;
         }
         if (permStatus.state === "prompt") {
-          setGatePhase("need_prompt");
-          return;
+          if (initialPermissionGranted) {
+            const confirmPerm = await requestLocationPermission();
+            if (!active) return;
+            if (confirmPerm.precision) setPermPrecision(confirmPerm.precision);
+            if (!confirmPerm.granted) {
+              if (confirmPerm.unavailable) {
+                setPermStateLabel("unavailable");
+                setGpsStatus("unavailable");
+                setGpsDetail(confirmPerm.message || "Device location is turned off.");
+                setGatePhase("gps_off");
+                return;
+              }
+              if (confirmPerm.state === "denied") {
+                setPermStateLabel("denied");
+                setGpsStatus("denied");
+                setGpsDetail(confirmPerm.message || "Location permission blocked.");
+                setGatePhase("denied");
+                return;
+              }
+            }
+          } else {
+            setGatePhase("need_prompt");
+            return;
+          }
         }
         if (permStatus.isCoarseOnly) {
           // On Android WebView/Capacitor, coarse permission can be upgraded by explicitly requesting ACCESS_FINE_LOCATION

@@ -529,7 +529,25 @@ export async function uploadNutritionPhoto(
   if (!storage) {
     throw new Error("Firebase Storage is not initialized. Please check Firebase config.");
   }
-  if (!file.type || !file.type.startsWith("image/")) {
+  const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
+  const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
+  if (!verifiedUid) {
+    throw new Error("Please sign in as an admin before uploading recipe or daily meal photos.");
+  }
+  const rawExt = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const ext = ["jpg", "jpeg", "png", "webp", "gif"].includes(rawExt) ? rawExt : "jpg";
+  const rawMime = String(file.type || "").split(";")[0].trim().toLowerCase();
+  const contentType =
+    rawMime && rawMime !== "application/octet-stream" && rawMime.startsWith("image/")
+      ? (rawMime === "image/jpg" ? "image/jpeg" : rawMime)
+      : ext === "png"
+        ? "image/png"
+        : ext === "webp"
+          ? "image/webp"
+          : ext === "gif"
+            ? "image/gif"
+            : "image/jpeg";
+  if (!/^image\/(jpeg|jpg|png|webp|gif|heic|heif|avif|bmp)$/i.test(contentType)) {
     throw new Error("Only image files (JPG, PNG, WebP, GIF) are allowed.");
   }
   if (file.size <= 0 || file.size > MAX_PHOTO_BYTES) {
@@ -541,13 +559,12 @@ export async function uploadNutritionPhoto(
       .trim()
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .slice(0, 64) || `item_${Date.now()}`;
-  const rawExt = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const ext = ["jpg", "jpeg", "png", "webp", "gif"].includes(rawExt) ? rawExt : "jpg";
   const safeSlot = Math.min(MAX_NUTRITION_PHOTOS, Math.max(1, Math.floor(slotIndex) + 1));
   const storagePath = `${kind}/${safeId}/photo_${safeSlot}_${Date.now()}.${ext}`;
   const storageRef = ref(storage, storagePath);
   const task = uploadBytesResumable(storageRef, file, {
-    contentType: file.type || "image/jpeg",
+    contentType,
+    cacheControl: "public,max-age=31536000",
   });
 
   return new Promise<string>((resolve, reject) => {
@@ -558,7 +575,14 @@ export async function uploadNutritionPhoto(
           onProgress(Math.round((snap.bytesTransferred / Math.max(snap.totalBytes, 1)) * 100));
         }
       },
-      (err) => reject(err),
+      (err: any) => {
+        const code = String(err?.code || "").toLowerCase();
+        if (code.includes("unauthorized")) {
+          reject(new Error("Upload blocked by Firebase Storage rules (HTTP 403). Sign in as a verified admin and publish storage.rules in Firebase Console."));
+          return;
+        }
+        reject(err);
+      },
       async () => {
         try {
           const url = await getDownloadURL(task.snapshot.ref);

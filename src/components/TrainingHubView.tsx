@@ -208,7 +208,7 @@ export default function TrainingHubView({
             <div className="relative w-full aspect-[16/9] bg-[var(--surface-2)] overflow-hidden">
               <ProgramThumbnailImage
                 src={activeEntry.heroImageUrl || activeEntry.thumbnailUrl}
-                fallbackSrc={getProgramFallbackArtwork(activeEntry, "hero")}
+                fallbackSrc={activeEntry.heroImageDeleted ? "" : getProgramFallbackArtwork(activeEntry, "hero")}
                 alt={activeEntry.title}
                 sizeClassName="w-full h-full"
               />

@@ -7,7 +7,6 @@ export const NAV_MODE_CHANGE_EVENT = "afh:nav-mode-change";
 export const PRIMARY_MEMBER_TABS = [
   "home",
   "challenges",
-  "progress-tracker",
   "nutrition",
   "cardio",
   "profile",
@@ -15,15 +14,20 @@ export const PRIMARY_MEMBER_TABS = [
 
 export type PrimaryMemberTabId = (typeof PRIMARY_MEMBER_TABS)[number];
 
-/** Canonical mapping from any view ID to its parent primary tab index, or -1 if outside primary tabs. */
+/** Canonical mapping from any view ID to its parent primary tab index (0..4), or -1 if outside primary tabs. */
 export function getPrimaryTabIndex(view: string): number {
   if (view === "home") return 0;
   if (
     [
       "challenges",
+      "training-hub",
       "library",
       "workout-videos",
       "saved-exercises",
+      "progress-tracker",
+      "tracker",
+      "activity-tracker",
+      "strength",
       "immortal-90",
       "immortal_90",
       "90-day-immortal",
@@ -52,21 +56,8 @@ export function getPrimaryTabIndex(view: string): number {
   ) {
     return 1;
   }
-  if (
-    [
-      "progress-tracker",
-      "tracker",
-      "activity-tracker",
-      "weight-trajectory",
-      "weekly-reports",
-      "daily-habit-tracker",
-      "daily-calibration-desk",
-    ].includes(view)
-  ) {
-    return 2;
-  }
-  if (view === "nutrition") return 3;
-  if (view === "cardio") return 4;
+  if (view === "nutrition") return 2;
+  if (view === "cardio") return 3;
   if (
     [
       "profile",
@@ -77,13 +68,18 @@ export function getPrimaryTabIndex(view: string): number {
       "handbook",
       "coach",
       "bmiCalculator",
+      "calculator",
       "my-digital-products",
       "pricing",
       "community",
       "success-stories",
+      "weight-trajectory",
+      "weekly-reports",
+      "daily-habit-tracker",
+      "daily-calibration-desk",
     ].includes(view)
   ) {
-    return 5;
+    return 4;
   }
   return -1;
 }

@@ -126,8 +126,7 @@ const CARDIO_NAV_ITEMS: ModuleNavItem[] = [
   { id: "home", label: "Track", icon: Footprints, route: "/cardio/home" },
   { id: "maps", label: "Maps", icon: MapIcon, route: "/cardio/maps" },
   { id: "workout", label: "Workout", icon: Timer, route: "/cardio/workout" },
-  { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" },
-  { id: "main-home", label: "Home", icon: Home, route: "/" }
+  { id: "you", label: "You", icon: UserIcon, route: "/cardio/you" }
 ];
 
 const CARDIO_TAB_ORDER: Record<CardioTabId, number> = {
@@ -211,6 +210,12 @@ export default function CardioView({ setView }: CardioViewProps) {
 
   const [activeTab, setActiveTab] = useState<CardioTabId>(() => {
     if (typeof window === "undefined") return "home";
+    const norm = window.location.pathname.replace(/\/+$/, "");
+    if (norm.startsWith("/cardio/")) return resolveCardioTabFromPath(norm);
+    try {
+      const saved = window.sessionStorage.getItem("afh_subtab_cardio") as CardioTabId | null;
+      if (saved && saved in CARDIO_TAB_ORDER) return saved;
+    } catch {}
     return resolveCardioTabFromPath(window.location.pathname);
   });
   const [cardioFocus, setCardioFocus] = useState<string>(() => {
@@ -244,14 +249,22 @@ export default function CardioView({ setView }: CardioViewProps) {
         return;
       }
       const nextTab = item.id as CardioTabId;
-      if (nextTab === activeTab && activeSection === "main") return;
+      if (nextTab === activeTab && activeSection === "main") {
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
+      }
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(`afh_scroll_cardio_${activeTab}`, String(Math.round(window.scrollY)));
+          window.sessionStorage.setItem("afh_subtab_cardio", nextTab);
+        } catch {}
+      }
       setSlideDir(CARDIO_TAB_ORDER[nextTab] >= CARDIO_TAB_ORDER[activeTab] ? 1 : -1);
       setActiveTab(nextTab);
       setActiveSection("main");
       syncModuleRouteUrl(item.route, { view: "cardio", cardioTab: nextTab }, true);
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "auto" });
-      }
     },
     [activeTab, activeSection, setView]
   );
@@ -263,6 +276,26 @@ export default function CardioView({ setView }: CardioViewProps) {
     },
     [handleCardioTabNavigate]
   );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || activeSection !== "main") return;
+    try {
+      const savedY = Number(window.sessionStorage.getItem(`afh_scroll_cardio_${activeTab}`));
+      if (Number.isFinite(savedY) && savedY > 0) {
+        const t = window.setTimeout(() => window.scrollTo({ top: savedY, behavior: "auto" }), 90);
+        return () => window.clearTimeout(t);
+      }
+    } catch {}
+    return undefined;
+  }, [activeTab, activeSection]);
+
+  useEffect(() => {
+    if (activeSection !== "main" || activeTab === "home") return;
+    return registerOverlayBackHandler("cardio-subtab", () => {
+      switchCardioTab("home");
+      return true;
+    });
+  }, [activeSection, activeTab, switchCardioTab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -322,6 +355,7 @@ export default function CardioView({ setView }: CardioViewProps) {
   );
   const [liveTrackerOpen, setLiveTrackerOpen] = useState<boolean>(false);
   const [liveInitialDraft, setLiveInitialDraft] = useState<CardioActivityDraft | null>(null);
+  const [permissionPregranted, setPermissionPregranted] = useState<boolean>(false);
 
   const [detailActivity, setDetailActivity] = useState<CardioActivityRecord | null>(null);
   const [sharePayload, setSharePayload] = useState<{
@@ -332,6 +366,11 @@ export default function CardioView({ setView }: CardioViewProps) {
   // History Filters
   const [historyFilter, setHistoryFilter] = useState<CardioActivityType | "all">("all");
   const [historySearch, setHistorySearch] = useState<string>("");
+  const [historyVisibleCount, setHistoryVisibleCount] = useState<number>(15);
+
+  useEffect(() => {
+    setHistoryVisibleCount(15);
+  }, [historyFilter, historySearch]);
 
   // Goal Creator Form
   const [goalTitle, setGoalTitle] = useState<string>("");
@@ -425,9 +464,10 @@ export default function CardioView({ setView }: CardioViewProps) {
       return true;
     });
     const unsubPerm = subscribeLocationPermissionChange((nextState) => {
-      if (nextState === "granted" && permModal.type !== "prompt") {
+      if (nextState === "granted") {
         setSelectedActivityType(permModal.sport);
         setLiveInitialDraft(null);
+        setPermissionPregranted(true);
         setPermModal(null);
         setMoreSportsOpen(false);
         setLiveTrackerOpen(true);
@@ -620,9 +660,10 @@ export default function CardioView({ setView }: CardioViewProps) {
     }
   };
 
-  const openTrackerDirectly = (type: CardioActivityType) => {
+  const openTrackerDirectly = (type: CardioActivityType, pregranted = false) => {
     setSelectedActivityType(type);
     setLiveInitialDraft(null);
+    setPermissionPregranted(pregranted);
     setPermModal(null);
     setMoreSportsOpen(false);
     setLiveTrackerOpen(true);
@@ -632,7 +673,7 @@ export default function CardioView({ setView }: CardioViewProps) {
     setMoreSportsOpen(false);
     const cfg = getActivityConfig(type);
     if (!cfg.usesGps) {
-      openTrackerDirectly(type);
+      openTrackerDirectly(type, false);
       return;
     }
 
@@ -641,7 +682,7 @@ export default function CardioView({ setView }: CardioViewProps) {
       if (permStatus.isCoarseOnly) {
         await requestLocationPermission();
       }
-      openTrackerDirectly(type);
+      openTrackerDirectly(type, true);
       return;
     }
     if (permStatus.state === "denied") {
@@ -670,7 +711,7 @@ export default function CardioView({ setView }: CardioViewProps) {
   const handlePermissionModalAllow = async (sport: CardioActivityType) => {
     const res = await requestLocationPermission();
     if (res.granted) {
-      openTrackerDirectly(sport);
+      openTrackerDirectly(sport, true);
       return;
     }
     if (res.timedOut) {
@@ -1792,20 +1833,35 @@ export default function CardioView({ setView }: CardioViewProps) {
               </div>
             </div>
 
-            {filteredHistory.length === 0 ? (
+            {loadingInitial && filteredHistory.length === 0 ? (
+              <div className="space-y-2.5" aria-label="Loading cardio history">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 flex items-center justify-between gap-3 animate-pulse">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--surface-2)] shrink-0" />
+                      <div className="space-y-1.5 flex-1">
+                        <div className="h-3.5 w-32 rounded bg-[var(--surface-2)]" />
+                        <div className="h-2.5 w-24 rounded bg-[var(--surface-2)]" />
+                      </div>
+                    </div>
+                    <div className="h-4 w-20 rounded bg-[var(--surface-2)]" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredHistory.length === 0 ? (
               <div className="p-8 text-center rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] text-xs text-neutral-400">
                 No matching cardio activities found.
               </div>
             ) : (
               <div className="space-y-2.5">
-                {filteredHistory.map((act) => {
+                {filteredHistory.slice(0, historyVisibleCount).map((act) => {
                   const cfg = getActivityConfig(act.activityType);
                   const Icon = getActivityIcon(act.activityType);
                   return (
                     <div
                       key={act.id}
                       onClick={() => setDetailActivity(act)}
-                      className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
+                      className="p-4 rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 hover:border-[#E10600] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer afh-card-select-none"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -1858,6 +1914,16 @@ export default function CardioView({ setView }: CardioViewProps) {
                     </div>
                   );
                 })}
+
+                {filteredHistory.length > historyVisibleCount && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryVisibleCount((prev) => prev + 15)}
+                    className="w-full min-h-[44px] rounded-2xl bg-[var(--surface)] dark:bg-[#19191F] border border-[var(--border)] dark:border-white/10 text-xs font-black uppercase cursor-pointer"
+                  >
+                    Show More ({filteredHistory.length - historyVisibleCount} more loaded)
+                  </button>
+                )}
 
                 {hasMoreHistory && (
                   <button
@@ -2354,10 +2420,15 @@ export default function CardioView({ setView }: CardioViewProps) {
           userWeightKg={user?.weight || 72}
           initialActivityType={selectedActivityType}
           initialDraft={liveInitialDraft}
-          onFinishSession={handleFinishLiveSession}
+          initialPermissionGranted={permissionPregranted}
+          onFinishSession={(draft) => {
+            setPermissionPregranted(false);
+            handleFinishLiveSession(draft);
+          }}
           onDiscard={() => {
             setLiveTrackerOpen(false);
             setLiveInitialDraft(null);
+            setPermissionPregranted(false);
             setResumableActiveDraft(null);
           }}
         />

@@ -76,22 +76,63 @@ function toLocalKeyFromRecord(raw: unknown, timeZone: string): string {
 
 export function resolveCanonicalWeightKg(
   user?: UserProfile | null,
-  weightLogs: WeightGoalLog[] = []
+  weightLogs: WeightGoalLog[] = [],
+  nutritionEntries: NutritionEntry[] = []
 ): number | null {
-  if (Array.isArray(weightLogs) && weightLogs.length > 0) {
-    const sorted = [...weightLogs]
-      .filter((w) => typeof (w.weight ?? (w as any).weightKg) === "number" && Number(w.weight ?? (w as any).weightKg) > 0)
-      .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-    if (sorted.length > 0) {
-      const latest = Number(sorted[0].weight ?? (sorted[0] as any).weightKg);
-      if (Number.isFinite(latest) && latest > 0) return Math.round(latest * 10) / 10;
-    }
+  interface WeightCandidate {
+    weightKg: number;
+    timestamp: number;
   }
+  const candidates: WeightCandidate[] = [];
+
+  // 1. Profile weight
   const profileWeight = Number(user?.weight);
   if (Number.isFinite(profileWeight) && profileWeight > 0) {
-    return Math.round(profileWeight * 10) / 10;
+    const rawUpdated = (user as any)?.updatedAt || (user as any)?.createdAt;
+    const ts = rawUpdated ? new Date(rawUpdated).getTime() : 1;
+    candidates.push({
+      weightKg: profileWeight,
+      timestamp: Number.isNaN(ts) ? 1 : ts,
+    });
   }
-  return null;
+
+  // 2. Weight logs
+  if (Array.isArray(weightLogs)) {
+    for (const w of weightLogs) {
+      const val = Number(w.weight ?? (w as any).weightKg);
+      if (Number.isFinite(val) && val > 0) {
+        const ts = w.date ? new Date(w.date).getTime() : 0;
+        candidates.push({
+          weightKg: val,
+          timestamp: Number.isNaN(ts) ? 0 : ts,
+        });
+      }
+    }
+  }
+
+  // 3. Nutrition diary weight entries
+  if (Array.isArray(nutritionEntries)) {
+    for (const e of nutritionEntries) {
+      if (e.type === "weight") {
+        const val = Number((e as any).weightKg ?? (e as any).value ?? e.calories);
+        if (Number.isFinite(val) && val > 0 && val < 500) {
+          const ts = (e as any).createdAt
+            ? new Date((e as any).createdAt).getTime()
+            : e.date
+            ? new Date(e.date).getTime()
+            : 0;
+          candidates.push({
+            weightKg: val,
+            timestamp: Number.isNaN(ts) ? 0 : ts,
+          });
+        }
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.timestamp - a.timestamp);
+  return Math.round(candidates[0].weightKg * 10) / 10;
 }
 
 export function resolveCanonicalCalorieAndWaterTargets(
@@ -287,7 +328,7 @@ export function getUnifiedDailySnapshot(
       ? Math.max(0, Math.round(nutritionWaterGlasses))
       : Math.max(0, Math.round(resolvedWaterMl / 250));
 
-  const currentWeightKg = resolveCanonicalWeightKg(user, weightLogs);
+  const currentWeightKg = resolveCanonicalWeightKg(user, weightLogs, nutritionEntries);
   const rawTargetWeight = Number(user?.targetWeight);
   const targetWeightKg =
     Number.isFinite(rawTargetWeight) && rawTargetWeight > 0

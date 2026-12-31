@@ -669,6 +669,12 @@ async function getOfflineMergedActivities(uid: string): Promise<CardioActivityRe
   );
 }
 
+const inFlightCardioActivityLoads = new Map<string, Promise<{
+  items: CardioActivityRecord[];
+  lastDoc: QueryDocumentSnapshot | null;
+  hasMore: boolean;
+}>>();
+
 export async function loadUserCardioActivitiesPage(
   uid: string,
   pageSize: number = 25,
@@ -678,6 +684,17 @@ export async function loadUserCardioActivitiesPage(
   lastDoc: QueryDocumentSnapshot | null;
   hasMore: boolean;
 }> {
+  const dedupeKey = !cursor ? `${uid}::${pageSize}` : null;
+  if (dedupeKey) {
+    const existingReq = inFlightCardioActivityLoads.get(dedupeKey);
+    if (existingReq) return existingReq;
+  }
+
+  const run = (async (): Promise<{
+    items: CardioActivityRecord[];
+    lastDoc: QueryDocumentSnapshot | null;
+    hasMore: boolean;
+  }> => {
   const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
   const verifiedUid = isOffline
     ? null
@@ -816,6 +833,13 @@ export async function loadUserCardioActivitiesPage(
     const mergedOffline = cursor ? [] : await getOfflineMergedActivities(uid);
     return { items: mergedOffline, lastDoc: null, hasMore: false };
   }
+  })();
+
+  if (dedupeKey) {
+    inFlightCardioActivityLoads.set(dedupeKey, run);
+    run.finally(() => inFlightCardioActivityLoads.delete(dedupeKey));
+  }
+  return run;
 }
 
 export async function loadActivityRoutePoints(activityId: string): Promise<GpsRoutePoint[]> {
@@ -953,23 +977,35 @@ export async function deleteCardioActivityById(
 // GOALS & PACE ZONES
 // =========================================================================
 
+const inFlightCardioGoalsLoads = new Map<string, Promise<CardioGoal[]>>();
+
 export async function loadCardioGoals(uid?: string | null): Promise<CardioGoal[]> {
   const cached = readJson<CardioGoal[]>(getCardioGoalsCacheKey(uid), []);
   if (!uid || !db) return cached;
-  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
-  if (!verifiedUid) return cached;
+  const existingReq = inFlightCardioGoalsLoads.get(uid);
+  if (existingReq) return existingReq;
 
-  try {
-    const snap = await getDocs(
-      query(collection(db, "cardio_goals"), where("userId", "==", verifiedUid), limit(30))
-    );
-    const items = snap.docs.map((d) => d.data() as CardioGoal);
-    writeJson(getCardioGoalsCacheKey(uid), items);
-    return items;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, "cardio_goals");
-    return cached;
-  }
+  const task = (async () => {
+    const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+    if (!verifiedUid) return cached;
+
+    try {
+      const snap = await getDocs(
+        query(collection(db, "cardio_goals"), where("userId", "==", verifiedUid), limit(30))
+      );
+      const items = snap.docs.map((d) => d.data() as CardioGoal);
+      writeJson(getCardioGoalsCacheKey(uid), items);
+      return items;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, "cardio_goals");
+      return cached;
+    }
+  })().finally(() => {
+    inFlightCardioGoalsLoads.delete(uid);
+  });
+
+  inFlightCardioGoalsLoads.set(uid, task);
+  return task;
 }
 
 export async function saveCardioGoal(goal: CardioGoal): Promise<boolean> {
@@ -1001,26 +1037,38 @@ export async function deleteCardioGoal(uid: string, goalId: string): Promise<boo
   return await safeFirestoreDeleteDoc(doc(db, "cardio_goals", goalId));
 }
 
+const inFlightCardioPaceLoads = new Map<string, Promise<CardioPaceProfile>>();
+
 export async function loadCardioPaceProfile(uid?: string | null): Promise<CardioPaceProfile> {
   const fallback = buildDefaultPaceProfile(uid || "guest");
   const cached = readJson<CardioPaceProfile | null>(getCardioPaceProfileCacheKey(uid), null);
   if (!uid || !db) return cached || fallback;
 
-  const verifiedUid = await waitForVerifiedFirebaseUid(uid);
-  if (!verifiedUid) return cached || fallback;
+  const existingReq = inFlightCardioPaceLoads.get(uid);
+  if (existingReq) return existingReq;
 
-  try {
-    const snap = await getDoc(doc(db, "cardio_pace_profiles", verifiedUid));
-    if (snap.exists()) {
-      const profile = snap.data() as CardioPaceProfile;
-      writeJson(getCardioPaceProfileCacheKey(uid), profile);
-      return profile;
+  const task = (async () => {
+    const verifiedUid = await waitForVerifiedFirebaseUid(uid);
+    if (!verifiedUid) return cached || fallback;
+
+    try {
+      const snap = await getDoc(doc(db, "cardio_pace_profiles", verifiedUid));
+      if (snap.exists()) {
+        const profile = snap.data() as CardioPaceProfile;
+        writeJson(getCardioPaceProfileCacheKey(uid), profile);
+        return profile;
+      }
+      return cached || fallback;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `cardio_pace_profiles/${verifiedUid}`);
+      return cached || fallback;
     }
-    return cached || fallback;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `cardio_pace_profiles/${verifiedUid}`);
-    return cached || fallback;
-  }
+  })().finally(() => {
+    inFlightCardioPaceLoads.delete(uid);
+  });
+
+  inFlightCardioPaceLoads.set(uid, task);
+  return task;
 }
 
 export async function saveCardioPaceProfile(profile: CardioPaceProfile): Promise<boolean> {

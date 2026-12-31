@@ -21,6 +21,8 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<HealthyMealIdea | null>(null);
   const [adminMeals, setAdminMeals] = useState<HealthyMealIdea[]>([]);
+  const [visibleCount, setVisibleCount] = useState(16);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,11 +38,18 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
         if (active) {
           setCatalogError("Live daily meals could not be loaded right now. Showing built-in meals.");
         }
+      })
+      .finally(() => {
+        if (active) setLoadingCatalog(false);
       });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    setVisibleCount(16);
+  }, [region, mealType, query]);
 
   const allMeals = useMemo(
     () => [...adminMeals, ...HEALTHY_MEAL_IDEAS],
@@ -61,6 +70,11 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
       );
     });
   }, [allMeals, region, mealType, query]);
+
+  const visibleMeals = useMemo(
+    () => filtered.slice(0, visibleCount),
+    [filtered, visibleCount]
+  );
 
   return (
     <section className="space-y-4">
@@ -124,7 +138,20 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {loadingCatalog && filtered.length === 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label="Loading meals">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex gap-3 animate-pulse">
+              <div className="w-20 h-20 rounded-xl bg-[var(--surface-2)] shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-24 rounded bg-[var(--surface-2)]" />
+                <div className="h-4 w-3/4 rounded bg-[var(--surface-2)]" />
+                <div className="h-3 w-full rounded bg-[var(--surface-2)]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyStateCard
           icon={Utensils}
           title="No matching meals"
@@ -137,14 +164,15 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
           }}
         />
       ) : (
+        <div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {filtered.map((meal) => {
+          {visibleMeals.map((meal) => {
             const firstPhoto = meal.photos && meal.photos.length > 0 ? meal.photos[0] : null;
             const isExpanded = selected?.id === meal.id;
             return (
               <div
                 key={meal.id}
-                className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col justify-between gap-3"
+                className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col justify-between gap-3 afh-card-select-none"
               >
                 <div className="space-y-2">
                   <div className="flex items-start gap-3">
@@ -153,6 +181,7 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
                         <img
                           src={firstPhoto}
                           alt={meal.name}
+                          loading="lazy"
                           className="w-20 h-20 rounded-xl object-cover border border-[var(--line)]"
                         />
                       ) : (
@@ -265,6 +294,16 @@ export default function HealthyMealsPanel({ onQuickLog }: HealthyMealsPanelProps
               </div>
             );
           })}
+        </div>
+        {filtered.length > visibleMeals.length && (
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + 16)}
+            className="w-full min-h-[44px] rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] cursor-pointer active:scale-[0.99]"
+          >
+            Show More Meals ({filtered.length - visibleMeals.length} remaining)
+          </button>
+        )}
         </div>
       )}
     </section>

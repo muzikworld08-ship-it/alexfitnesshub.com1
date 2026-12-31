@@ -1,6 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, collection, getDocs, query, limit } from "firebase/firestore";
-import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth, isQuotaErrorObject } from "../lib/firebase";
+import { storage, db, isMockFirebase, logFirebaseError, safeFirestoreSetDoc, fetchWithFirebaseAuth, isQuotaErrorObject, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { recordFirestoreRead, recordFirestoreSuccess, recordFirestoreError } from "../lib/firestoreDiagnostics";
 import { AssetManifestService } from "../services/AssetManifestService";
 import { isCustomExerciseId } from "./exerciseHydration";
@@ -99,6 +99,13 @@ export async function uploadMediaToCloudWithHash(
   if (!fileBlob) {
     throw new Error("Invalid media payload supplied for upload.");
   }
+  if (fileBlob.size <= 0) {
+    throw new Error("Selected media file is empty.");
+  }
+  const maxAllowedBytes = mediaType === "video" ? 50 * 1024 * 1024 : 25 * 1024 * 1024;
+  if (fileBlob.size > maxAllowedBytes) {
+    throw new Error(`Media file is too large. Maximum allowed size for ${mediaType} is ${Math.round(maxAllowedBytes / (1024 * 1024))} MB.`);
+  }
 
   // 0. SHA-256 Content Deduplication Check — reuse existing GIF/video if identical bytes already exist
   if (onProgress) onProgress(5, "Checking media deduplication index...");
@@ -178,9 +185,11 @@ export async function uploadMediaToCloudWithHash(
   if (storage) {
     try {
       const { auth } = await import("../lib/firebase");
-      if (auth?.currentUser) {
-        await auth.currentUser.getIdToken(false).catch(() => {});
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
+      if (!verifiedUid || !auth?.currentUser) {
+        throw Object.assign(new Error("Please sign in before uploading media."), { code: "storage/unauthenticated" });
       }
+      await auth.currentUser.getIdToken(false).catch(() => {});
       if (onProgress) onProgress(10, "Uploading directly to Firebase Cloud Storage...");
       let downloadURL = "";
       try {
@@ -271,9 +280,12 @@ export async function uploadMediaToCloudWithHash(
     console.warn("[MediaStorage] Server Firebase Storage upload warning:", srvErr);
   }
 
-  const directMsg = String(directStorageErr?.code || "").includes("unauthorized")
-    ? "Firebase Storage permission denied. Ensure you are signed in as a verified admin and storage.rules is published. "
-    : "";
+  const directCode = String(directStorageErr?.code || "");
+  const directMsg = directCode.includes("unauthenticated")
+    ? "Sign in required before uploading media. "
+    : directCode.includes("unauthorized")
+      ? "Firebase Storage permission denied (HTTP 403). Verify you are signed in with the right account, storage.rules is published in Firebase Console, and App Check is not blocking uploads. "
+      : "";
   throw new Error(`${directMsg}Firebase Storage upload failed: ${serverUploadError}`);
 }
 

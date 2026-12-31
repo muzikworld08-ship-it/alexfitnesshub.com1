@@ -340,6 +340,11 @@ async function uploadProgramImageResilient(params: {
   const activeStorage = await ensureFirebaseStorage();
   if (activeStorage) {
     try {
+      const { waitForVerifiedFirebaseUid } = await import("../../lib/firebase");
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
+      if (!verifiedUid) {
+        throw Object.assign(new Error("Please sign in as an admin before uploading program media."), { code: "storage/unauthenticated" });
+      }
       onProgress?.(15);
       const url = await uploadBlobToStorageWithTimeout(
         primaryPath,

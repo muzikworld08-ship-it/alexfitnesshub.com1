@@ -55,7 +55,7 @@ import {
 } from "../utils/nutritionTargets";
 import { setCameraActive } from "../utils/workoutFocusSignal";
 import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
-import { triggerAppBack } from "../utils/backNavigation";
+import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { FoodPhotoThumb } from "../utils/foodPhotos";
 import { dispatchDailyProgressUpdated, getUnifiedDailySnapshot } from "../utils/dailyProgressSourceOfTruth";
 import { LOCAL_NAIRA_MEALS, formatNaira, type LocalNairaMeal } from "../data/localNairaMeals";
@@ -88,11 +88,14 @@ import {
   analyzeMealPhotoWithServer,
   computeLoggingStreak,
   deleteNutritionEntry,
+  enrichPlanWithLiveNextMeal,
   getLocalDateKey,
   getWeekStartMonday,
   loadNutritionDiaryPage,
   loadNutritionEntriesRange,
+  MEAL_PLAN_UPDATED_EVENT,
   pickBestMacroFitMeal,
+  readCachedMealPlanLocal,
   resizeImageToJpegBase64,
   saveNutritionEntry,
   updateNutritionEntry,
@@ -145,10 +148,9 @@ type NutritionSubTab =
 
 const NUTRITION_NAV_ITEMS: ModuleNavItem[] = [
   { id: "home", label: "Today", icon: Utensils, route: "/nutrition/home" },
-  { id: "add", label: "Log", icon: PlusCircle, route: "/nutrition/home" },
   { id: "diary", label: "Diary", icon: BookOpen, route: "/nutrition/diary" },
-  { id: "more", label: "More", icon: Menu, route: "/nutrition/more" },
-  { id: "main-home", label: "Home", icon: Home, route: "/" }
+  { id: "charts", label: "Charts", icon: BarChart3, route: "/nutrition/charts" },
+  { id: "more", label: "More", icon: Menu, route: "/nutrition/more" }
 ];
 
 const NUTRITION_TAB_ORDER: Record<string, number> = {
@@ -309,6 +311,12 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   const [subTab, setSubTab] = useState<NutritionSubTab>(() => {
     const paid = hasPaidAccess(user);
     if (typeof window === "undefined") return paid ? "home" : "guide";
+    const norm = window.location.pathname.replace(/\/+$/, "");
+    if (norm.startsWith("/nutrition/")) return resolveNutritionTabFromPath(norm, paid);
+    try {
+      const saved = window.sessionStorage.getItem("afh_subtab_nutrition") as NutritionSubTab | null;
+      if (saved && saved in NUTRITION_TAB_ORDER) return saved;
+    } catch {}
     return resolveNutritionTabFromPath(window.location.pathname, paid);
   });
   const [slideDir, setSlideDir] = useState<number>(1);
@@ -316,17 +324,38 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
 
   const navigateNutritionTab = useCallback(
     (next: NutritionSubTab) => {
+      if (next === subTab) {
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
+      }
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(`afh_scroll_nutrition_${subTab}`, String(Math.round(window.scrollY)));
+          window.sessionStorage.setItem("afh_subtab_nutrition", next);
+        } catch {}
+      }
       setSlideDir(
         (NUTRITION_TAB_ORDER[next] ?? 0) >= (NUTRITION_TAB_ORDER[subTab] ?? 0) ? 1 : -1
       );
       setSubTab(next);
       syncModuleRouteUrl(getNutritionRouteForTab(next), { view: "nutrition", nutritionTab: next }, true);
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "auto" });
-      }
     },
     [subTab]
   );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedY = Number(window.sessionStorage.getItem(`afh_scroll_nutrition_${subTab}`));
+      if (Number.isFinite(savedY) && savedY > 0) {
+        const t = window.setTimeout(() => window.scrollTo({ top: savedY, behavior: "auto" }), 90);
+        return () => window.clearTimeout(t);
+      }
+    } catch {}
+    return undefined;
+  }, [subTab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -387,6 +416,13 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   const [showLegacySuite, setShowLegacySuite] = useState(false);
   const [swapSheetTarget, setSwapSheetTarget] = useState<{ slot: MealSlot; currentDishName?: string } | null>(null);
   const [swappedNextMeal, setSwappedNextMeal] = useState<PlannedMealItem | null>(null);
+  const [mealPlanTick, setMealPlanTick] = useState(0);
+
+  useEffect(() => {
+    const handlePlanUpdate = () => setMealPlanTick((t) => t + 1);
+    window.addEventListener(MEAL_PLAN_UPDATED_EVENT, handlePlanUpdate);
+    return () => window.removeEventListener(MEAL_PLAN_UPDATED_EVENT, handlePlanUpdate);
+  }, []);
 
   // Food Camera & Analysis State
   const mealVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1763,14 +1799,61 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   }, [subTab]);
 
   const shellActiveId =
-    subTab === "home" || subTab === "diary" ? subTab : "more";
+    subTab === "home" || subTab === "diary" || subTab === "charts" ? subTab : "more";
 
   const isMoreChildTab =
     subTab === "recipes" ||
     subTab === "weight" ||
     subTab === "meals" ||
     subTab === "macros" ||
-    subTab === "charts";
+    subTab === "guide" ||
+    subTab === "sugar" ||
+    subTab === "coach";
+
+  // Android hardware back closes open Nutrition dialogs first, then steps back through child tabs
+  useEffect(() => {
+    if (showAddMenu) return registerOverlayBackHandler("nut-add-menu", () => { setShowAddMenu(false); return true; });
+    return undefined;
+  }, [showAddMenu]);
+  useEffect(() => {
+    if (showFoodCameraFlow) return registerOverlayBackHandler("nut-camera", () => { setShowFoodCameraFlow(false); return true; });
+    return undefined;
+  }, [showFoodCameraFlow]);
+  useEffect(() => {
+    if (showBarcodeModal) return registerOverlayBackHandler("nut-barcode", () => { setShowBarcodeModal(false); return true; });
+    return undefined;
+  }, [showBarcodeModal]);
+  useEffect(() => {
+    if (showExerciseModal) return registerOverlayBackHandler("nut-ex-modal", () => { setShowExerciseModal(false); return true; });
+    return undefined;
+  }, [showExerciseModal]);
+  useEffect(() => {
+    if (showWeightModal) return registerOverlayBackHandler("nut-wt-modal", () => { setShowWeightModal(false); return true; });
+    return undefined;
+  }, [showWeightModal]);
+  useEffect(() => {
+    if (showTargetsModal) return registerOverlayBackHandler("nut-tgt-modal", () => { setShowTargetsModal(false); return true; });
+    return undefined;
+  }, [showTargetsModal]);
+  useEffect(() => {
+    if (editingEntry) return registerOverlayBackHandler("nut-edit-modal", () => { setEditingEntry(null); return true; });
+    return undefined;
+  }, [editingEntry]);
+  useEffect(() => {
+    if (swapSheetTarget) return registerOverlayBackHandler("nut-swap-sheet", () => { setSwapSheetTarget(null); return true; });
+    return undefined;
+  }, [swapSheetTarget]);
+  useEffect(() => {
+    if (subTab === "home") return undefined;
+    return registerOverlayBackHandler("nut-subtab", () => {
+      if (isMoreChildTab) {
+        navigateNutritionTab("more");
+      } else {
+        navigateNutritionTab("home");
+      }
+      return true;
+    });
+  }, [subTab, isMoreChildTab, navigateNutritionTab]);
 
   const weightEntries = useMemo(
     () =>
@@ -1827,19 +1910,34 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       direction={slideDir}
       hideBottomNav={showFoodCameraFlow}
       headerRight={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {isPaidMember && streakDays > 0 && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-[11px] font-bold tabular-nums">
+            <span className="hidden xs:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-[11px] font-bold tabular-nums">
               <Flame className="w-3.5 h-3.5" />
               {streakDays}d
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              if (!isPaidMember) {
+                redirectToUpgradePricing("Food Logging", setView);
+                return;
+              }
+              setShowAddMenu(true);
+            }}
+            aria-label="Log meal or water"
+            className="min-h-[34px] px-2.5 sm:px-3 rounded-xl bg-white text-[#E10600] hover:bg-white/90 text-[11px] sm:text-xs font-black flex items-center gap-1 shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Log</span>
+          </button>
           {isPaidMember && (
             <button
               type="button"
               onClick={() => openTargetsModal()}
               aria-label="Open calorie and macro targets"
-              className="min-h-[36px] px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] px-2 sm:px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Targets</span>
@@ -1848,7 +1946,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
         </div>
       }
     >
-      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 pb-4 space-y-3 w-full">
+      <div className="max-w-3xl mx-auto px-3 sm:px-5 pt-3 pb-6 space-y-3 w-full">
 
         {toastMsg && (
           <div className="p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/35 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
@@ -2206,9 +2304,9 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
 
             {/* Next Meal Card (Order: 1. Calories/Macros/Water -> 2. Next Meal Log & Swap -> 3. Logged Meals -> 4. Tabs) */}
             {(() => {
-              const hr = new Date().getHours();
-              const nextSlot: MealSlot =
-                hr < 11 ? "Breakfast" : hr < 15 ? "Lunch" : hr < 18 ? "Snack" : "Dinner";
+              void mealPlanTick;
+              const nowCtx = getNowTimeContext(userTimeZone);
+              const defaultSlot = (nowCtx.suggestedMealSlot || "Lunch") as MealSlot;
               const remainingMacros = {
                 calories: Math.max(0, Math.round(activeProfile.calorieTarget - dayTotals.foodCalories)),
                 proteinG: Math.max(0, Math.round(activeProfile.proteinTargetG - dayTotals.proteinG)),
@@ -2218,44 +2316,75 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
               const loggedTodayNames = dayEntries
                 .filter((e) => e.type === "food" && e.mealName)
                 .map((e) => e.mealName || "");
-              const activeSwapped = swappedNextMeal && swappedNextMeal.slot === nextSlot ? swappedNextMeal : null;
+
+              const loggedTodayBrief = dayEntries
+                .filter((e) => e.type === "food")
+                .map((e) => ({
+                  mealSlot: e.mealSlot,
+                  mealName: e.mealName,
+                  calories: e.calories || 0,
+                  proteinG: e.proteinG || 0,
+                  carbsG: e.carbsG || 0,
+                  fatG: e.fatG || 0,
+                }));
+
+              const cachedPlan = readCachedMealPlanLocal(uid, selectedDate || todayKey);
+              const enrichedPlan = cachedPlan
+                ? enrichPlanWithLiveNextMeal(cachedPlan, {
+                    timeZone: userTimeZone,
+                    loggedToday: loggedTodayBrief,
+                    remainingTargets: remainingMacros,
+                    isWorkoutDay: true,
+                  })
+                : null;
+              const cachedNext = enrichedPlan?.nextMealSuggestion;
+
+              const activeSlot: MealSlot = swappedNextMeal ? swappedNextMeal.slot : (cachedNext?.slot || defaultSlot);
+              const activeSwapped = swappedNextMeal && swappedNextMeal.slot === activeSlot ? swappedNextMeal : null;
+
               const bestLocal = pickBestMacroFitMeal(
                 LOCAL_NAIRA_MEALS,
                 remainingMacros,
-                nextSlot,
+                activeSlot,
                 loggedTodayNames
               );
               const suggestion = bestLocal.meal;
-              const activeName = activeSwapped?.dishName || suggestion?.name || `${nextSlot} Meal`;
-              const activeKcal = activeSwapped?.calories ?? suggestion?.calories ?? 0;
-              const activeProt = activeSwapped?.proteinG ?? suggestion?.proteinG ?? 0;
-              const activeCost = activeSwapped?.estimatedCost || (suggestion ? formatNaira(suggestion.priceNaira) : "");
+
+              const activeName = activeSwapped?.dishName || cachedNext?.dishName || suggestion?.name || `${activeSlot} Meal`;
+              const activeKcal = activeSwapped?.calories ?? cachedNext?.calories ?? suggestion?.calories ?? 0;
+              const activeProt = activeSwapped?.proteinG ?? cachedNext?.proteinG ?? suggestion?.proteinG ?? 0;
+              const activeCarbs = activeSwapped?.carbsG ?? cachedNext?.carbsG ?? suggestion?.carbsG ?? 0;
+              const activeFat = activeSwapped?.fatG ?? cachedNext?.fatG ?? suggestion?.fatG ?? 0;
+              const activeCost = activeSwapped?.estimatedCost || cachedNext?.estimatedCost || (suggestion ? formatNaira(suggestion.priceNaira) : "");
               const activeSub = activeSwapped
                 ? activeSwapped.localNote
-                : bestLocal.fitLabel;
+                : (cachedNext?.reason || bestLocal.fitLabel);
 
               return (
-                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 flex items-center justify-between gap-3 shadow-sm">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-[#E10600]">
-                      Next Meal · {nextSlot}
-                    </p>
-                    <p className="text-sm font-black text-[var(--fg)] truncate mt-0.5">
-                      {activeName}
-                    </p>
-                    <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
-                      {activeKcal} kcal · {activeProt}g P{activeCost ? ` · ${activeCost}` : ""}
-                    </p>
-                    {activeSub && (
-                      <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
-                        {activeSub}
+                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-3.5 flex items-center justify-between gap-3 shadow-sm select-none">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FoodPhotoThumb dishName={activeName} className="w-12 h-12 rounded-xl object-cover shrink-0 border border-[var(--line)] shadow-xs" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-[#E10600]">
+                        Next Meal · {activeSlot}
                       </p>
-                    )}
+                      <p className="text-sm font-black text-[var(--fg)] truncate mt-0.5">
+                        {activeName}
+                      </p>
+                      <p className="text-[11px] text-[var(--fg-muted)] tabular-nums truncate">
+                        {activeKcal} kcal · {activeProt}g P{activeCost ? ` · ${activeCost}` : ""}
+                      </p>
+                      {activeSub && (
+                        <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
+                          {activeSub}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setSwapSheetTarget({ slot: nextSlot, currentDishName: activeName })}
+                      onClick={() => setSwapSheetTarget({ slot: activeSlot, currentDishName: activeName })}
                       className="min-h-[44px] px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--line)] text-[11px] font-bold text-[var(--fg)] hover:border-[#E10600] cursor-pointer"
                     >
                       Swap
@@ -2263,26 +2392,32 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                     <button
                       type="button"
                       onClick={() => {
-                        if (activeSwapped) {
-                          void saveNutritionEntry(uid, {
-                            type: "food",
-                            date: selectedDate || todayKey,
-                            mealSlot: activeSwapped.slot,
-                            mealName: activeSwapped.dishName,
-                            calories: Math.round(activeSwapped.calories),
-                            proteinG: Math.round(activeSwapped.proteinG),
-                            carbsG: Math.round(activeSwapped.carbsG),
-                            fatG: Math.round(activeSwapped.fatG),
-                            notes: activeSwapped.localNote || "Logged from macro meal swap"
-                          }).then((saved) => {
-                            setRangeEntries((prev) => [saved.entry, ...prev]);
-                            dispatchDailyProgressUpdated();
-                            setSwappedNextMeal(null);
-                            showToast(`Logged ${saved.entry.mealName}`);
-                          });
-                        } else if (suggestion) {
-                          void handleLogLocalNairaMeal(suggestion);
-                        }
+                        const targetSlot = activeSwapped?.slot || cachedNext?.slot || activeSlot;
+                        const targetDish = activeSwapped?.dishName || cachedNext?.dishName || suggestion?.name || `${activeSlot} Meal`;
+                        const targetKcal = Math.round(activeSwapped?.calories ?? cachedNext?.calories ?? suggestion?.calories ?? 0);
+                        const targetProt = Math.round(activeSwapped?.proteinG ?? cachedNext?.proteinG ?? suggestion?.proteinG ?? 0);
+                        const targetCarbs = Math.round(activeSwapped?.carbsG ?? cachedNext?.carbsG ?? suggestion?.carbsG ?? 0);
+                        const targetFat = Math.round(activeSwapped?.fatG ?? cachedNext?.fatG ?? suggestion?.fatG ?? 0);
+                        const targetNotes = activeSwapped?.localNote || cachedNext?.reason || (suggestion ? `Logged from ${suggestion.name}` : "Next meal recommendation");
+                        const targetIngredients = activeSwapped?.ingredients || cachedNext?.ingredients || [];
+
+                        void saveNutritionEntry(uid, {
+                          type: "food",
+                          date: selectedDate || todayKey,
+                          mealSlot: targetSlot,
+                          mealName: targetDish,
+                          ingredients: targetIngredients,
+                          calories: targetKcal,
+                          proteinG: targetProt,
+                          carbsG: targetCarbs,
+                          fatG: targetFat,
+                          notes: targetNotes
+                        }).then((saved) => {
+                          setRangeEntries((prev) => [saved.entry, ...prev]);
+                          dispatchDailyProgressUpdated();
+                          setSwappedNextMeal(null);
+                          showToast(`Logged ${saved.entry.mealName}`);
+                        });
                       }}
                       className="min-h-[44px] px-3.5 rounded-xl bg-[#E10600] hover:bg-[#c50500] text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
                     >

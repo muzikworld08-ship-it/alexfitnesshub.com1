@@ -131,7 +131,12 @@ export async function compressAndUploadAvatar(
 
   if (!isMockFirebase && storage && safeUid) {
     try {
-      const storagePath = `users/${safeUid}/profile/avatar_${Date.now()}.jpg`;
+      const { waitForVerifiedFirebaseUid } = await import("../lib/firebase");
+      const verifiedUid = await waitForVerifiedFirebaseUid(uid, 2500);
+      if (!verifiedUid) {
+        throw new Error("Sign in required before uploading profile photo.");
+      }
+      const storagePath = `users/${verifiedUid}/profile/avatar_${Date.now()}.jpg`;
       const profileRef = ref(storage, storagePath);
       const url = await Promise.race([
         uploadBytes(profileRef, compressed.file, {

@@ -248,6 +248,20 @@ function clampConfidence(val: unknown): number {
   return Math.round(Math.max(0, Math.min(1, n)) * 100) / 100;
 }
 
+export function reconcileMacrosAndCalories<T extends { calories?: number; proteinG?: number; carbsG?: number; fatG?: number }>(item: T): T {
+  const p = Math.max(0, Number(item.proteinG) || 0);
+  const c = Math.max(0, Number(item.carbsG) || 0);
+  const f = Math.max(0, Number(item.fatG) || 0);
+  const stated = Math.round(Number(item.calories) || 0);
+  const macroCal = Math.round(p * 4 + c * 4 + f * 9);
+  if (macroCal > 0) {
+    if (stated <= 0 || (Math.abs(stated - macroCal) > 35 && Math.abs(stated - macroCal) / macroCal > 0.15)) {
+      return { ...item, calories: macroCal };
+    }
+  }
+  return item;
+}
+
 export function sanitizeMealAnalysisOutput(raw: any): SanitizedMealAnalysis {
   const mealName =
     typeof raw?.mealName === "string" && raw.mealName.trim().length > 0
@@ -261,7 +275,7 @@ export function sanitizeMealAnalysisOutput(raw: any): SanitizedMealAnalysis {
         .slice(0, 20)
     : [];
 
-  return {
+  const rawObj = {
     mealName,
     ingredients,
     calories: clampInt(raw?.calories, 0, 5000, 0),
@@ -271,6 +285,7 @@ export function sanitizeMealAnalysisOutput(raw: any): SanitizedMealAnalysis {
     fiberG: clampInt(raw?.fiberG, 0, 200, 0),
     confidence: clampConfidence(raw?.confidence)
   };
+  return reconcileMacrosAndCalories(rawObj);
 }
 
 function normalizePlannedSlot(slot: unknown, idx: number): "Breakfast" | "Lunch" | "Dinner" | "Snack" {
@@ -345,22 +360,25 @@ function buildNextMealSuggestionForPlan(
 
 function sanitizePlannedMeals(rawMeals: any[]): PlannedMealItem[] {
   if (!Array.isArray(rawMeals)) return [];
-  return rawMeals.slice(0, 6).map((m, idx) => ({
-    id: `plan_meal_${Date.now()}_${idx}`,
-    slot: normalizePlannedSlot(m?.slot, idx),
-    dishName: String(m?.dishName || `Whole-Food Meal ${idx + 1}`).trim().slice(0, 120),
-    localNote: String(m?.localNote || "Balanced whole-food preparation").trim().slice(0, 200),
-    ingredients: Array.isArray(m?.ingredients)
-      ? m.ingredients.map((i: unknown) => String(i || "").trim().slice(0, 60)).filter(Boolean).slice(0, 12)
-      : [],
-    estimatedCost: String(m?.estimatedCost || "Budget friendly").trim().slice(0, 48),
-    prepMinutes: clampInt(m?.prepMinutes, 5, 120, 25),
-    calories: clampInt(m?.calories, 80, 2000, 450),
-    proteinG: clampInt(m?.proteinG, 2, 180, 25),
-    carbsG: clampInt(m?.carbsG, 2, 250, 45),
-    fatG: clampInt(m?.fatG, 1, 120, 14),
-    calorieSource: "Estimated"
-  }));
+  return rawMeals.slice(0, 6).map((m, idx) => {
+    const rawItem: PlannedMealItem = {
+      id: `plan_meal_${Date.now()}_${idx}`,
+      slot: normalizePlannedSlot(m?.slot, idx),
+      dishName: String(m?.dishName || `Whole-Food Meal ${idx + 1}`).trim().slice(0, 120),
+      localNote: String(m?.localNote || "Balanced whole-food preparation").trim().slice(0, 200),
+      ingredients: Array.isArray(m?.ingredients)
+        ? m.ingredients.map((i: unknown) => String(i || "").trim().slice(0, 60)).filter(Boolean).slice(0, 12)
+        : [],
+      estimatedCost: String(m?.estimatedCost || "Budget friendly").trim().slice(0, 48),
+      prepMinutes: clampInt(m?.prepMinutes, 5, 120, 25),
+      calories: clampInt(m?.calories, 80, 2000, 450),
+      proteinG: clampInt(m?.proteinG, 2, 180, 25),
+      carbsG: clampInt(m?.carbsG, 2, 250, 45),
+      fatG: clampInt(m?.fatG, 1, 120, 14),
+      calorieSource: "Estimated"
+    };
+    return reconcileMacrosAndCalories(rawItem);
+  });
 }
 
 export function buildFallbackCountryMealPlan(params: {

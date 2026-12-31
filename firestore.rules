@@ -744,7 +744,7 @@ service cloud.firestore {
     // In-app Community Notifications
     match /community_notifications/{notificationId} {
       allow read: if isAdmin() || (isSignedIn() && (resource == null || resource.data.recipientId == request.auth.uid || resource.data.userId == request.auth.uid));
-      allow list: if isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.recipientId == request.auth.uid || resource.data.userId == request.auth.uid));
       allow create: if isSignedIn()
         && (request.resource.data.senderId == request.auth.uid || request.resource.data.actorId == request.auth.uid || request.resource.data.recipientId == request.auth.uid)
         && request.resource.data.keys().size() <= 20;

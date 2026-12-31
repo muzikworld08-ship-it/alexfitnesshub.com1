@@ -1,5 +1,5 @@
 import { ref, uploadBytes, getDownloadURL, deleteObject, listAll } from "firebase/storage";
-import { storage, fetchWithFirebaseAuth, logFirebaseError } from "../lib/firebase";
+import { storage, fetchWithFirebaseAuth, logFirebaseError, waitForVerifiedFirebaseUid } from "../lib/firebase";
 import { getMediaCdnUrl, MediaImageOptions } from "../utils/mediaCdn";
 
 export const MEDIA_BUCKET_NAME = "exercise_media";
@@ -35,6 +35,17 @@ export async function uploadAdminMedia(
                     ? "application/pdf"
                     : "image/png";
 
+  if (!file || file.size <= 0) {
+    throw new Error("Selected media file is empty.");
+  }
+  const maxBytes = contentType.startsWith("video/") ? 50 * 1024 * 1024 : 25 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(`File exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB upload limit.`);
+  }
+  if (!/^(image\/|video\/|application\/pdf$)/i.test(contentType)) {
+    throw new Error(`Unsupported file type (${contentType}). Upload an image, video, or PDF.`);
+  }
+
   const sha256 = await AssetManifestService.computeBlobSha256(file);
   if (sha256) {
     const localHit = AssetManifestService.findExistingUrlByHash(sha256);
@@ -51,12 +62,15 @@ export async function uploadAdminMedia(
     } catch {}
   }
 
+  let directStorageErr: any = null;
   if (storage) {
     try {
       const { auth } = await import("../lib/firebase");
-      if (auth?.currentUser) {
-        await auth.currentUser.getIdToken(false).catch(() => {});
+      const verifiedUid = await waitForVerifiedFirebaseUid(undefined, 3000);
+      if (!verifiedUid || !auth?.currentUser) {
+        throw Object.assign(new Error("Please sign in before uploading media."), { code: "storage/unauthenticated" });
       }
+      await auth.currentUser.getIdToken(false).catch(() => {});
       const ext = cleanPath.includes(".") ? cleanPath.split(".").pop() : (contentType.includes("gif") ? "gif" : "png");
       const storageKey = sha256 ? `${MEDIA_BUCKET_NAME}/shared/sha256_${sha256.slice(0, 24)}.${ext}` : `${MEDIA_BUCKET_NAME}/${cleanPath}`;
       const storageRef = ref(storage, storageKey);
@@ -77,6 +91,7 @@ export async function uploadAdminMedia(
       }
       return url;
     } catch (fbErr: any) {
+      directStorageErr = fbErr;
       logFirebaseError("storage", "uploadBytes", `${MEDIA_BUCKET_NAME}/${cleanPath}`, fbErr);
     }
   }
@@ -124,7 +139,13 @@ export async function uploadAdminMedia(
     typeof data.url !== "string" ||
     !/^https:\/\/firebasestorage\.googleapis\.com\//i.test(data.url)
   ) {
-    throw new Error(data.error || "Failed to upload media to Firebase Storage. Please try again.");
+    const directCode = String(directStorageErr?.code || "");
+    const hint = directCode.includes("unauthenticated")
+      ? "Sign in required before uploading media. "
+      : directCode.includes("unauthorized")
+        ? "Permission denied by Firebase Storage rules (check admin access, published storage.rules, and App Check). "
+        : "";
+    throw new Error(`${hint}${data.error || "Failed to upload media to Firebase Storage. Please try again."}`);
   }
   if (sha256) AssetManifestService.recordHashMapping(sha256, data.url);
   return data.url;
