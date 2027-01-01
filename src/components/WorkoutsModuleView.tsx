@@ -43,7 +43,8 @@ import {
   getProgramFallbackArtwork,
   type ProgramCatalogEntry
 } from "../constants/programCatalog";
-import { hasPaidAccess } from "../utils/accessControl";
+import { hasPaidAccess, redirectToUpgradePricing } from "../utils/accessControl";
+import PremiumPaywall from "./PremiumPaywall";
 import { resolveSingleActiveChallenge } from "../utils/trainingRecommendationEngine";
 import ChallengePlanWizardModal from "./ChallengePlanWizardModal";
 import {
@@ -469,6 +470,30 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
   );
 
   const meta = TAB_META[activeTab];
+
+  if (!isPaidMember) {
+    return (
+      <div className="min-h-screen w-full max-w-2xl mx-auto px-4 py-6">
+        <PremiumPaywall
+          title="Unlock Workouts & Training Hub"
+          subtitle="Subscribe from ₦6,999/month for personalized programs, daily checklists, exercise library, and progress tracking. Cardio Center remains free for everyone."
+          badge="Premium Members Only"
+          benefits={[
+            "Structured home & gym transformation plans",
+            "Daily workout schedule, streaks & cooldown tracking",
+            "Full exercise library & animated form drills",
+            "Strength rankings, PRs & progress history"
+          ]}
+          onSubscribe={() => redirectToUpgradePricing("Workouts & Training Hub", setView)}
+          onMaybeLater={() => setView("cardio")}
+          secondaryAction={{
+            label: "Open Free Cardio Center",
+            onClick: () => setView("cardio")
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <ModuleShell

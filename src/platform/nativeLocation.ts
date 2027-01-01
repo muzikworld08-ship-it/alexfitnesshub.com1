@@ -674,6 +674,35 @@ export async function startRealtimeGpsTracking(callbacks: {
       navigator.geolocation.clearWatch(webWatchId);
       webWatchId = null;
     }
+
+    // Fast one-shot coarse/cached fix so the map centers and UI responds right away
+    // while high-accuracy satellite lock is still warming up on Android/iOS.
+    if (!hasReceivedFirstFix) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (stopped || hasReceivedFirstFix) return;
+          processIncomingFix({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            alt: pos.coords.altitude ?? null,
+            accuracy: pos.coords.accuracy ?? null,
+            speed: pos.coords.speed ?? null,
+            heading: pos.coords.heading ?? null,
+            timestamp: pos.timestamp || Date.now(),
+            isNativeBackground: false
+          });
+        },
+        () => {
+          // Non-fatal: the continuous high-accuracy watchPosition below handles real errors.
+        },
+        {
+          enableHighAccuracy: false,
+          maximumAge: 60000,
+          timeout: 5000
+        }
+      );
+    }
+
     webWatchId = navigator.geolocation.watchPosition(
       (pos) => {
         processIncomingFix({
@@ -732,8 +761,8 @@ export async function startRealtimeGpsTracking(callbacks: {
       },
       {
         enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 25000
+        maximumAge: 3000,
+        timeout: 15000
       }
     );
   };

@@ -177,6 +177,7 @@ export default function LiveCardioTrackerModal({
   });
   const lastValidFixMsRef = useRef<number>(0);
   const wasSignalLostRef = useRef<boolean>(false);
+  const weakGpsOverrideRef = useRef<boolean>(false);
   const lockWaitSecondsRef = useRef<number>(0);
   lockWaitSecondsRef.current = lockWaitSeconds;
   const userTimeZone = useMemo(() => resolveDeviceTimeZone(), []);
@@ -266,7 +267,27 @@ export default function LiveCardioTrackerModal({
     });
   }, [settingsOpen, confirmFinishOpen, confirmDiscardOpen, onDiscard]);
 
-  // Wait timer while acquiring initial GPS lock
+  const startRecordingFromLock = useCallback((firstPoint?: GpsRoutePoint, opts?: { allowWeakGps?: boolean }) => {
+    if (opts?.allowWeakGps) {
+      weakGpsOverrideRef.current = true;
+    }
+    const now = Date.now();
+    setStartedAt(now);
+    lastClockTickRef.current = now;
+    movingMsRef.current = 0;
+    setMovingSeconds(0);
+    setElapsedSeconds(0);
+    lastMotionTimeRef.current = now;
+    warmupDiscardRemainingRef.current = opts?.allowWeakGps ? 0 : 2;
+    kalmanStateRef.current = null;
+    elevStateRef.current = createElevationSmootherState();
+    if (firstPoint) {
+      setPreviewCenter({ lat: firstPoint.lat, lng: firstPoint.lng });
+    }
+    setGatePhase("recording");
+  }, []);
+
+  // Wait timer while acquiring initial GPS lock — auto-starts timer at 15s so phones never stay stuck at 00:00
   useEffect(() => {
     if (gatePhase !== "acquiring_lock") {
       setLockWaitSeconds(0);
@@ -274,10 +295,16 @@ export default function LiveCardioTrackerModal({
     }
     const startWait = Date.now();
     const id = window.setInterval(() => {
-      setLockWaitSeconds(Math.floor((Date.now() - startWait) / 1000));
+      const elapsed = Math.floor((Date.now() - startWait) / 1000);
+      setLockWaitSeconds(elapsed);
+      if (elapsed >= 15 && gatePhaseRef.current === "acquiring_lock") {
+        setGpsStatus("weak");
+        setGpsDetail("Started with weak GPS — will lock tighter as signal improves.");
+        startRecordingFromLock(undefined, { allowWeakGps: true });
+      }
     }, 500);
     return () => window.clearInterval(id);
-  }, [gatePhase]);
+  }, [gatePhase, startRecordingFromLock]);
 
   // Timestamp-delta clocks (accurate even across backgrounding/throttling)
   useEffect(() => {
@@ -328,23 +355,6 @@ export default function LiveCardioTrackerModal({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [gatePhase, startedAt, isPaused, autoPaused, autoPauseEnabled, config.usesGps]);
-
-  const startRecordingFromLock = useCallback((firstPoint?: GpsRoutePoint) => {
-    const now = Date.now();
-    setStartedAt(now);
-    lastClockTickRef.current = now;
-    movingMsRef.current = 0;
-    setMovingSeconds(0);
-    setElapsedSeconds(0);
-    lastMotionTimeRef.current = now;
-    warmupDiscardRemainingRef.current = 2; // Discard first 2 GPS fixes after start
-    kalmanStateRef.current = null;
-    elevStateRef.current = createElevationSmootherState();
-    if (firstPoint) {
-      // Seed only map center preview if needed, keep points empty until post-warmup fixes settle
-    }
-    setGatePhase("recording");
-  }, []);
 
   // Listen for live browser permission changes + re-check on visibilitychange/focus
   useEffect(() => {
@@ -537,8 +547,14 @@ export default function LiveCardioTrackerModal({
             return;
           }
 
-          // Strict recording filter: count distance only from readings <= 25m
-          if (acc > GPS_LOCK_ACCURACY_M) {
+          // Once a tight fix (<=25m) arrives, snap back to strict high-accuracy filtering
+          if (acc <= GPS_LOCK_ACCURACY_M && weakGpsOverrideRef.current) {
+            weakGpsOverrideRef.current = false;
+          }
+
+          // Strict <= 25m normally; up to 100m when user/timeout started with weak GPS
+          const activeMaxAccM = weakGpsOverrideRef.current ? 100 : GPS_LOCK_ACCURACY_M;
+          if (acc > activeMaxAccM) {
             return;
           }
 
@@ -592,7 +608,7 @@ export default function LiveCardioTrackerModal({
             justResumedRef.current ? null : prevPoint,
             hrAttached,
             actType,
-            { maxAccuracyM: GPS_LOCK_ACCURACY_M }
+            { maxAccuracyM: activeMaxAccM }
           );
           if (!step.accepted) {
             return;
@@ -1327,12 +1343,12 @@ export default function LiveCardioTrackerModal({
                   <button
                     type="button"
                     onClick={() => {
-                      setGpsStatus("locked");
-                      startRecordingFromLock();
+                      setGpsStatus(bestLockAccuracyM !== null && bestLockAccuracyM <= GPS_LOCK_ACCURACY_M ? "locked" : "weak");
+                      startRecordingFromLock(undefined, { allowWeakGps: true });
                     }}
                     className="flex-1 min-h-[44px] rounded-xl bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer active:scale-95"
                   >
-                    Start Anyway {bestLockAccuracyM ? `(±${bestLockAccuracyM}m)` : ""}
+                    Start Now {bestLockAccuracyM ? `(±${bestLockAccuracyM}m)` : ""}
                   </button>
                   <button
                     type="button"
@@ -1600,7 +1616,7 @@ export default function LiveCardioTrackerModal({
                 {bestLockAccuracyM !== null && bestLockAccuracyM <= GPS_START_ANYWAY_MAX_ACCURACY_M && (
                   <button
                     type="button"
-                    onClick={() => startRecordingFromLock()}
+                    onClick={() => startRecordingFromLock(undefined, { allowWeakGps: true })}
                     className="w-full min-h-[40px] rounded-full bg-[#E10600] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
                   >
                     Start anyway (±{bestLockAccuracyM}m)

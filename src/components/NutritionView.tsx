@@ -1745,31 +1745,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
   };
 
   const isPaidMember = hasPaidAccess(user);
-
-  if (!isPaidMember) {
-    return (
-      <PremiumPaywall
-        title="Unlock Premium Nutrition Hub"
-        subtitle="Upgrade to Premium (from ₦6,999/month) for personalized targets, Groq AI daily meal plans, food diary, charts, and nutrition coaching. Cardio Center remains free for everyone."
-        badge="Premium Nutrition Hub"
-        benefits={[
-          "Personal calorie and macro targets from your profile",
-          "Groq AI daily meal plans built around your goals and budget",
-          "Photo food diary & detailed nutrition charts",
-          "Sugar limit & cut-sugar habit tracker",
-          "Healthy meals, recipes & barcode scanner",
-          "Full access to workouts, challenges & community feed"
-        ]}
-        disclaimer="Educational guidance, not medical advice."
-        onSubscribe={() => redirectToUpgradePricing("Premium Nutrition Hub", setView)}
-        onMaybeLater={() => setView("cardio")}
-        secondaryAction={{
-          label: "Open Free Cardio Center",
-          onClick: () => setView("cardio")
-        }}
-      />
-    );
-  }
+  const canUseNutritionHub = Boolean(user?.uid || isPaidMember);
 
   const nutritionTitle = useMemo(() => {
     switch (subTab) {
@@ -1863,16 +1839,37 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
     [rangeEntries]
   );
 
+  if (!isPaidMember) {
+    return (
+      <PremiumPaywall
+        title="Unlock Premium Nutrition Hub"
+        subtitle="Upgrade to Premium (from ₦6,999/month) for personalized targets, food diary, charts, recipes, and nutrition coaching. Cardio Center remains free for everyone."
+        badge="Premium Nutrition Hub"
+        benefits={[
+          "Personal calorie and macro targets from your profile",
+          "Daily Nigerian & African healthy meal plans",
+          "Photo food diary & detailed nutrition charts",
+          "Sugar limit & cut-sugar habit tracker",
+          "Healthy meals, recipes & barcode scanner",
+          "Full access to workouts, challenges & community feed"
+        ]}
+        disclaimer="Educational guidance, not medical advice."
+        onSubscribe={() => redirectToUpgradePricing("Premium Nutrition Hub", setView)}
+        onMaybeLater={() => setView("cardio")}
+        secondaryAction={{
+          label: "Open Free Cardio Center",
+          onClick: () => setView("cardio")
+        }}
+      />
+    );
+  }
+
   const handleModuleNavigate = (item: ModuleNavItem) => {
     if (item.id === "main-home") {
       setView("home");
       return;
     }
     if (item.id === "add") {
-      if (!isPaidMember) {
-        redirectToUpgradePricing("Food Logging", setView);
-        return;
-      }
       setShowAddMenu(true);
       return;
     }
@@ -1911,7 +1908,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
       hideBottomNav={showFoodCameraFlow}
       headerRight={
         <div className="flex items-center gap-1.5">
-          {isPaidMember && streakDays > 0 && (
+          {canUseNutritionHub && streakDays > 0 && (
             <span className="hidden xs:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-white text-[11px] font-bold tabular-nums">
               <Flame className="w-3.5 h-3.5" />
               {streakDays}d
@@ -1919,30 +1916,22 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
           )}
           <button
             type="button"
-            onClick={() => {
-              if (!isPaidMember) {
-                redirectToUpgradePricing("Food Logging", setView);
-                return;
-              }
-              setShowAddMenu(true);
-            }}
+            onClick={() => setShowAddMenu(true)}
             aria-label="Log meal or water"
             className="min-h-[34px] px-2.5 sm:px-3 rounded-xl bg-white text-[#E10600] hover:bg-white/90 text-[11px] sm:text-xs font-black flex items-center gap-1 shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Log</span>
           </button>
-          {isPaidMember && (
-            <button
-              type="button"
-              onClick={() => openTargetsModal()}
-              aria-label="Open calorie and macro targets"
-              className="min-h-[34px] px-2 sm:px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Targets</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => openTargetsModal()}
+            aria-label="Open calorie and macro targets"
+            className="min-h-[34px] px-2 sm:px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Targets</span>
+          </button>
         </div>
       }
     >
@@ -2448,13 +2437,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                       key: "barcode",
                       label: "Barcode",
                       Icon: Barcode,
-                      action: () => {
-                        if (!isPaidMember) {
-                          redirectToUpgradePricing("Barcode Scanner", setView);
-                          return;
-                        }
-                        setShowBarcodeModal(true);
-                      }
+                      action: () => setShowBarcodeModal(true)
                     }
                   ] as const
                 ).map(({ key, label, Icon, action }) => (

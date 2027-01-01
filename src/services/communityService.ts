@@ -68,6 +68,18 @@ export function stripUndefinedDeep<T>(value: T): T {
   return value;
 }
 
+/**
+ * Prevents huge base64 data: URLs from being copied into community posts, likes,
+ * or comments (keeps Firestore docs compact and avoids field-size rejections).
+ */
+export function sanitizeAvatarUrl(url?: string | null): string | undefined {
+  if (!url || typeof url !== "string") return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("data:") && trimmed.length > 900) return undefined;
+  return trimmed.slice(0, 1200);
+}
+
 const LOCAL_POSTS_CACHE_KEY = "afh_community_posts_cache_v2";
 const LOCAL_FOLLOWING_CACHE_KEY = "afh_community_following_v2_";
 const LOCAL_NOTIFS_CACHE_KEY = "afh_community_notifications_v2_";
@@ -690,12 +702,15 @@ export async function createCommunityPost(
   const safePostId = sanitizeId(newPost.id || `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
   const nowIso = new Date().toISOString();
 
+  const safePhotoUrl = sanitizeAvatarUrl(newPost.userPhotoUrl);
   const fullPost: CommunityPost = stripUndefinedDeep({
     ...newPost,
+    ...(safePhotoUrl ? { userPhotoUrl: safePhotoUrl } : { userPhotoUrl: undefined }),
     id: safePostId,
     likeCount: 0,
     commentCount: 0,
     sharesCount: 0,
+    repostsCount: 0,
     likes: [],
     comments: [],
     reports: [],
@@ -869,12 +884,13 @@ export async function repostCommunityPost(
     createdAt: originalPost.createdAt,
   };
 
+  const safeRepostPhoto = sanitizeAvatarUrl(currentUser.photoURL);
   const repostDoc: CommunityPost = {
     id: safePostId,
     userId: currentUser.uid,
     userDisplayName: currentUser.displayName || currentUser.username || "Athlete",
     ...(currentUser.username ? { userUsername: currentUser.username } : {}),
-    ...(currentUser.photoURL ? { userPhotoUrl: currentUser.photoURL } : {}),
+    ...(safeRepostPhoto ? { userPhotoUrl: safeRepostPhoto } : {}),
     userEmail: currentUser.email || "",
     authorVerified: Boolean(currentUser.isPremium || currentUser.role === "admin"),
     authorTier: currentUser.role === "admin" ? "admin" : currentUser.isPremium ? "premium" : "free",
@@ -1012,11 +1028,12 @@ export async function togglePostLike(
     throw new Error("Sample posts cannot be liked.");
   }
 
+  const safePhotoUrl = sanitizeAvatarUrl(userMeta.photoURL);
   const likeDocRef = doc(db, "community_posts", safePostId, "likes", safeUid);
   const postDocRef = doc(db, "community_posts", safePostId);
 
-  try {
-    const result = await runTransaction(db, async (tx) => {
+  const runLikeTx = async () =>
+    runTransaction(db!, async (tx) => {
       const postSnap = await tx.get(postDocRef);
       if (!postSnap.exists()) {
         throw new Error("This post no longer exists.");
@@ -1039,9 +1056,9 @@ export async function togglePostLike(
           likeDocRef,
           stripUndefinedDeep({
             userId: safeUid,
-            userDisplayName: userMeta.displayName || "Athlete",
-            ...(userMeta.username ? { userUsername: userMeta.username } : {}),
-            ...(userMeta.photoURL ? { userPhotoUrl: userMeta.photoURL } : {}),
+            userDisplayName: (userMeta.displayName || "Athlete").slice(0, 120),
+            ...(userMeta.username ? { userUsername: userMeta.username.slice(0, 60) } : {}),
+            ...(safePhotoUrl ? { userPhotoUrl: safePhotoUrl } : {}),
             createdAt: nowIso,
           })
         );
@@ -1052,6 +1069,19 @@ export async function togglePostLike(
         return { isLiked: true, newCount: nextCount };
       }
     });
+
+  try {
+    let result: { isLiked: boolean; newCount: number };
+    try {
+      result = await runLikeTx();
+    } catch (txErr: any) {
+      const code = String(txErr?.code || "");
+      if (code === "aborted" || code === "failed-precondition") {
+        result = await runLikeTx();
+      } else {
+        throw txErr;
+      }
+    }
 
     LIKED_STATUS_CACHE.set(`${safeUid}:${safePostId}`, {
       value: result.isLiked,
@@ -1068,7 +1098,7 @@ export async function togglePostLike(
         senderId: safeUid,
         senderName: userMeta.displayName || "Athlete",
         senderUsername: userMeta.username,
-        senderPhotoUrl: userMeta.photoURL,
+        senderPhotoUrl: safePhotoUrl,
         type: "like",
         postId: safePostId,
         postSnippet: postSnippet?.slice(0, 80),
@@ -1181,13 +1211,14 @@ export async function addPostComment(params: {
   const commentId = sanitizeId(`cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
   const nowIso = new Date().toISOString();
 
+  const safeCommentPhoto = sanitizeAvatarUrl(params.userMeta.photoURL);
   const commentItem: CommunityCommentItem = {
     id: commentId,
     postId: safePostId,
     userId: safeUid,
-    userDisplayName: params.userMeta.displayName || "Athlete",
-    ...(params.userMeta.username ? { userUsername: params.userMeta.username } : {}),
-    ...(params.userMeta.photoURL ? { userPhotoUrl: params.userMeta.photoURL } : {}),
+    userDisplayName: (params.userMeta.displayName || "Athlete").slice(0, 120),
+    ...(params.userMeta.username ? { userUsername: params.userMeta.username.slice(0, 60) } : {}),
+    ...(safeCommentPhoto ? { userPhotoUrl: safeCommentPhoto } : {}),
     content: params.content.trim().slice(0, 600),
     createdAt: nowIso,
     ...(params.parentId ? { parentId: params.parentId } : {}),

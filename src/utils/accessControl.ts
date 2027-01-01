@@ -93,8 +93,8 @@ export const GUEST_ALLOWED_VIEWS = new Set([
 
 /**
  * Free content pages available to signed-in users without an active subscription.
- * Cardio Center is the ONLY free page; billing/account/auth routes stay open so users
- * can subscribe, confirm payment, manage account settings, or sign out.
+ * Only Cardio Center is free; account, billing, and auth routes stay open so users
+ * can subscribe, manage settings, or sign out.
  */
 export const FREE_AUTHENTICATED_VIEWS = new Set([
   "cardio",
@@ -116,9 +116,16 @@ export const FREE_AUTHENTICATED_VIEWS = new Set([
 ]);
 
 /**
- * Legacy export kept empty: free users no longer get bypass tabs into challenges or nutrition.
+ * Top-level tabs that render an inline PremiumPaywall screen inside the tab
+ * (instead of redirecting away to /pricing) for free signed-in users.
  */
-export const PAYWALL_TAB_VIEWS = new Set<string>([]);
+export const PAYWALL_TAB_VIEWS = new Set<string>([
+  "home",
+  "community",
+  "challenges",
+  "training-hub",
+  "nutrition"
+]);
 
 export const PAID_GATED_PROGRAM_VIEWS: Record<string, string> = {
   "home": "Community Feed & Full App Access",
@@ -249,22 +256,35 @@ export function resolveGuardedNavigation(
     };
   }
 
+  const isAdminUser = Boolean(
+    user.role === "admin" || (user.email && isAdminEmailAddress(user.email))
+  );
+
+  // Strictly block non-admin users from admin views regardless of subscription
+  if (view === "admin" && !isAdminUser) {
+    return {
+      allowed: false,
+      targetView: "home",
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: "Admin Access Required"
+    };
+  }
+
+  const explicitGender = normalizeUserGender(
+    user.gender || user.workoutTrack || user.trainingPreferences?.workoutTrack
+  );
+  if (!isAdminUser && explicitGender === "Male" && view === "women-confidence") {
+    return {
+      allowed: true,
+      targetView: "training-hub",
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: null
+    };
+  }
+
   if (hasPaidAccess(user)) {
-    const isAdminUser = Boolean(
-      user.role === "admin" || (user.email && isAdminEmailAddress(user.email))
-    );
-    const explicitGender = normalizeUserGender(
-      user.gender || user.workoutTrack || user.trainingPreferences?.workoutTrack
-    );
-    if (!isAdminUser && explicitGender === "Male" && view === "women-confidence") {
-      return {
-        allowed: true,
-        targetView: "training-hub",
-        redirectedToAuth: false,
-        redirectedToPricing: false,
-        gatedFeatureLabel: null
-      };
-    }
     return {
       allowed: true,
       targetView: view,
@@ -286,6 +306,17 @@ export function resolveGuardedNavigation(
 
   const progId = options?.selectedProgramId ?? getSelectedCustomProgramId();
   const featureLabel = getGatedFeatureName(view, progId) || "Premium Membership";
+
+  if (options?.allowPaywallTab && PAYWALL_TAB_VIEWS.has(view)) {
+    return {
+      allowed: true,
+      targetView: view,
+      redirectedToAuth: false,
+      redirectedToPricing: false,
+      gatedFeatureLabel: featureLabel
+    };
+  }
+
   return {
     allowed: false,
     targetView: "pricing",
@@ -310,8 +341,8 @@ export function doesUserNeedOnboarding(
   return getOnboardingState(user, profileLoaded).needsOnboarding;
 }
 
-export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "pricing" {
-  return hasPaidAccess(user) ? "nutrition" : "pricing";
+export function getPostOnboardingDestination(user?: UserProfile | null): "nutrition" | "cardio" {
+  return hasPaidAccess(user) ? "nutrition" : "cardio";
 }
 
 /**

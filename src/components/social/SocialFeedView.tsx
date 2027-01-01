@@ -38,6 +38,13 @@ import {
   togglePostLike,
   unfollowCommunityUser,
 } from "../../services/communityService";
+import {
+  addCardioComment,
+  deleteCardioComment,
+  loadCardioComments,
+  loadUserKudoedActivityIds,
+  toggleCardioKudo,
+} from "../../services/cardioService";
 import { hasPaidAccess, redirectToUpgradePricing } from "../../utils/accessControl";
 import PremiumPaywall from "../PremiumPaywall";
 import {
@@ -80,10 +87,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   const [showSearchBar, setShowSearchBar] = useState(false);
 
   const [posts, setPosts] = useState<CommunityPost[]>(() =>
-    hasPaidAccess(user) ? loadCachedCommunityFeed(15) : []
+    hasPaidAccess(user) ? loadCachedCommunityFeed(15).filter((p) => !isSamplePost(p)) : []
   );
   const [loadingFeed, setLoadingFeed] = useState(() =>
-    hasPaidAccess(user) ? loadCachedCommunityFeed(15).length === 0 : false
+    hasPaidAccess(user) ? loadCachedCommunityFeed(15).filter((p) => !isSamplePost(p)).length === 0 : false
   );
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -153,20 +160,28 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
         lastVisibleDocRef.current = res.lastVisibleDoc;
         setHasMore(res.hasMore);
 
+        const realPosts = res.posts.filter((p) => !isSamplePost(p));
         if (append) {
           setPosts((prev) => {
             const existing = new Set(prev.map((p) => p.id));
-            return [...prev, ...res.posts.filter((p) => !existing.has(p.id))];
+            return [...prev, ...realPosts.filter((p) => !existing.has(p.id))];
           });
         } else {
-          setPosts(res.posts);
+          setPosts(realPosts);
         }
 
         if (user?.uid && res.posts.length > 0) {
-          const batchLiked = await batchCheckUserLikedPosts(res.posts, user.uid);
+          const hasCardioPosts = res.posts.some((p) => p.id.startsWith("cardio_") || Boolean(p.cardioMeta?.activityId));
+          const [batchLiked, kudoedIds] = await Promise.all([
+            batchCheckUserLikedPosts(res.posts, user.uid),
+            hasCardioPosts ? loadUserKudoedActivityIds(user.uid) : Promise.resolve(new Set<string>()),
+          ]);
           setLikedPostIds((prev) => {
             const next = append ? new Set(prev) : new Set<string>();
             for (const id of batchLiked) next.add(id);
+            for (const actId of kudoedIds) {
+              if (actId) next.add(`cardio_${actId}`);
+            }
             return next;
           });
         } else if (!append) {
@@ -183,7 +198,7 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     [feedTab, user?.uid, selectedCategory, searchQuery]
   );
 
-  // Initial load + filter/tab changes (premium/admin only)
+  // Initial load + filter/tab changes (paid/admin only)
   useEffect(() => {
     if (!isPaidMember) {
       setLoadingFeed(false);
@@ -280,6 +295,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
       redirectToUpgradePricing("Community Feed & Posting", setView);
       return;
     }
+    if (!user?.uid) {
+      notify("Please sign in to share a post.", "info");
+      return;
+    }
     window.dispatchEvent(
       new CustomEvent(OPEN_POST_COMPOSER_EVENT, {
         detail: { initialMode, postToEdit },
@@ -331,17 +350,54 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     );
 
     try {
-      await togglePostLike(
-        post.id,
-        user.uid,
-        {
-          displayName: user.displayName || user.username || "Athlete",
-          username: user.username,
-          photoURL: user.photoURL,
-        },
-        post.userId,
-        post.content
-      );
+      const isCardioPost = post.id.startsWith("cardio_") || Boolean(post.cardioMeta?.activityId);
+      if (isCardioPost) {
+        const activityId = post.cardioMeta?.activityId || post.id.replace(/^cardio_/, "");
+        const kudoRes = await toggleCardioKudo(
+          {
+            id: activityId,
+            userId: post.userId,
+            userDisplayName: post.userDisplayName || "Athlete",
+            kudosCount: post.likeCount ?? 0,
+            commentCount: post.commentCount ?? 0,
+          } as any,
+          user.uid,
+          user.displayName || user.username || "Athlete"
+        );
+        if (!kudoRes.ok) {
+          throw new Error(kudoRes.error || "Could not update kudos right now.");
+        }
+        setLikedPostIds((prev) => {
+          const next = new Set(prev);
+          if (kudoRes.hasKudo) next.add(post.id);
+          else next.delete(post.id);
+          return next;
+        });
+        setPosts((prev) =>
+          prev.map((p) => (p.id === post.id ? { ...p, likeCount: kudoRes.newCount } : p))
+        );
+      } else {
+        const res = await togglePostLike(
+          post.id,
+          user.uid,
+          {
+            displayName: user.displayName || user.username || "Athlete",
+            username: user.username,
+            photoURL: user.photoURL,
+          },
+          post.userId,
+          post.content
+        );
+        setLikedPostIds((prev) => {
+          const next = new Set(prev);
+          if (res.isLiked) next.add(post.id);
+          else next.delete(post.id);
+          return next;
+        });
+        setPosts((prev) =>
+          prev.map((p) => (p.id === post.id ? { ...p, likeCount: res.newCount } : p))
+        );
+      }
     } catch (err: any) {
       // Revert optimistic state
       setLikedPostIds((prev) => {
@@ -408,8 +464,25 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     setActiveCommentPost(post);
     setLoadingComments(true);
     try {
-      const list = await fetchPostComments(post.id);
-      setCommentsList(list.length > 0 ? list : post.comments || []);
+      if (post.id.startsWith("cardio_") || post.cardioMeta?.activityId) {
+        const activityId = post.cardioMeta?.activityId || post.id.replace(/^cardio_/, "");
+        const cardioComments = await loadCardioComments(activityId);
+        setCommentsList(
+          cardioComments.map((c) => ({
+            id: c.id,
+            postId: post.id,
+            userId: c.userId,
+            userDisplayName: c.userDisplayName,
+            userUsername: c.userUsername,
+            userPhotoUrl: c.userPhotoUrl,
+            content: c.text,
+            createdAt: c.createdAt,
+          }))
+        );
+      } else {
+        const list = await fetchPostComments(post.id);
+        setCommentsList(list.length > 0 ? list : post.comments || []);
+      }
     } catch {
       setCommentsList(post.comments || []);
     } finally {
@@ -424,21 +497,54 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
     if (!user || !activeCommentPost) return;
     setSubmittingComment(true);
     try {
-      const created = await addPostComment({
-        postId: activeCommentPost.id,
-        userId: user.uid,
-        userMeta: {
-          displayName: user.displayName || user.username || "Athlete",
-          username: user.username,
-          photoURL: user.photoURL,
-        },
-        content,
-        parentId: replyTo?.id,
-        replyToDisplayName: replyTo?.name,
-        postAuthorId: activeCommentPost.userId,
-        parentCommentAuthorId: replyTo?.userId,
-      });
-      setCommentsList((prev) => [...prev, created]);
+      const isCardioPost =
+        activeCommentPost.id.startsWith("cardio_") || Boolean(activeCommentPost.cardioMeta?.activityId);
+      if (isCardioPost) {
+        const activityId = activeCommentPost.cardioMeta?.activityId || activeCommentPost.id.replace(/^cardio_/, "");
+        const cardioCreated = await addCardioComment(
+          {
+            id: activityId,
+            userId: activeCommentPost.userId,
+            userDisplayName: activeCommentPost.userDisplayName || "Athlete",
+            commentCount: activeCommentPost.commentCount ?? 0,
+          } as any,
+          user.uid,
+          user.displayName || user.username || "Athlete",
+          user.photoURL,
+          content,
+          user.username
+        );
+        if (!cardioCreated) throw new Error("Failed to add comment.");
+        setCommentsList((prev) => [
+          ...prev,
+          {
+            id: cardioCreated.id,
+            postId: activeCommentPost.id,
+            userId: cardioCreated.userId,
+            userDisplayName: cardioCreated.userDisplayName,
+            userUsername: cardioCreated.userUsername,
+            userPhotoUrl: cardioCreated.userPhotoUrl,
+            content: cardioCreated.text,
+            createdAt: cardioCreated.createdAt,
+          },
+        ]);
+      } else {
+        const created = await addPostComment({
+          postId: activeCommentPost.id,
+          userId: user.uid,
+          userMeta: {
+            displayName: user.displayName || user.username || "Athlete",
+            username: user.username,
+            photoURL: user.photoURL,
+          },
+          content,
+          parentId: replyTo?.id,
+          replyToDisplayName: replyTo?.name,
+          postAuthorId: activeCommentPost.userId,
+          parentCommentAuthorId: replyTo?.userId,
+        });
+        setCommentsList((prev) => [...prev, created]);
+      }
       setPosts((prev) =>
         prev.map((p) =>
           p.id === activeCommentPost.id
@@ -454,9 +560,24 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   };
 
   const handleDeleteComment = async (commentId: string) => {
-    if (!activeCommentPost) return;
+    if (!activeCommentPost || !user) return;
     try {
-      await deletePostComment(activeCommentPost.id, commentId);
+      const isCardioPost =
+        activeCommentPost.id.startsWith("cardio_") || Boolean(activeCommentPost.cardioMeta?.activityId);
+      if (isCardioPost) {
+        const activityId = activeCommentPost.cardioMeta?.activityId || activeCommentPost.id.replace(/^cardio_/, "");
+        const res = await deleteCardioComment(
+          {
+            id: activityId,
+            commentCount: activeCommentPost.commentCount ?? commentsList.length,
+          } as any,
+          commentId,
+          user.uid
+        );
+        if (!res.ok) throw new Error(res.error || "Could not delete comment.");
+      } else {
+        await deletePostComment(activeCommentPost.id, commentId);
+      }
       setCommentsList((prev) => prev.filter((c) => c.id !== commentId));
       setPosts((prev) =>
         prev.map((p) =>
@@ -682,8 +803,8 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
           benefits={[
             "Share workout photos, videos & voice notes permanently",
             "Discover & follow verified athletes and coaches",
-            "Like, comment, repost & bookmark community updates",
-            "Full access to workouts, challenges & Groq AI daily meal plans"
+            "Like, comment, repost & bookmark real athlete updates",
+            "Full access to workouts, challenges & Nutrition Hub"
           ]}
           onSubscribe={() => redirectToUpgradePricing("Community Feed & Posting", setView)}
           onMaybeLater={() => setView("cardio")}

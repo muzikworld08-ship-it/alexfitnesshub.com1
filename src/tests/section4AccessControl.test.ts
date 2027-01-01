@@ -60,70 +60,53 @@ test("hasPaidAccess denies expired subscriptions", () => {
   );
 });
 
-test("Stage 6 matrix: Free users access Free Workout, Cardio, Home, Progress, Profile, Settings, Store, PDFs and Paywall tabs; Premium routes redirect to pricing", () => {
+test("Cardio-only free access with inline paywall tabs for Home, Workouts, and Nutrition while Admin stays strictly restricted", () => {
   const freeUser = baseUser();
   const premiumUser = baseUser({ subscriptionStatus: "premium", isPremium: true });
+  const adminUser = baseUser({ role: "admin", email: "admin@alexfitnesshub.com" });
 
   assert.equal(isFreeProgramId("free_foundation_workout"), true);
   assert.equal(isFreeProgramId("immortal_90"), false);
 
-  assert.equal(getGatedFeatureName("free-workout"), null);
-  assert.equal(getGatedFeatureName("custom-program", "free_foundation_workout"), null);
-  assert.ok(getGatedFeatureName("custom-program", "immortal_90"));
-  assert.ok(getGatedFeatureName("challenges"));
-  assert.ok(getGatedFeatureName("nutrition"));
-  assert.ok(getGatedFeatureName("coach"));
-  assert.ok(getGatedFeatureName("library"));
-  assert.ok(getGatedFeatureName("daily-plan"));
-
-  // Free user allowed views
-  for (const allowedView of [
-    "home",
-    "free-workout",
-    "cardio",
-    "progress-tracker",
-    "profile",
-    "settings",
-    "store",
-    "printable-pdfs"
-  ]) {
+  // Free user allowed views (Cardio + account/billing/auth only)
+  for (const allowedView of ["cardio", "pricing", "profile", "settings", "payment-success"]) {
+    assert.equal(getGatedFeatureName(allowedView), null, `${allowedView} should be free`);
     const decision = resolveGuardedNavigation(allowedView, freeUser);
     assert.equal(decision.allowed, true, `${allowedView} should be allowed for free user`);
     assert.equal(decision.targetView, allowedView);
   }
 
-  // Paywall tab views open inline paywall when allowPaywallTab = true
-  for (const tabView of ["challenges", "nutrition"]) {
+  // Inline paywall tabs mount their tab so the inline PremiumPaywall renders cleanly
+  for (const tabView of ["home", "community", "challenges", "training-hub", "nutrition"]) {
     const tabDecision = resolveGuardedNavigation(tabView, freeUser, { allowPaywallTab: true });
-    assert.equal(tabDecision.allowed, true);
+    assert.equal(tabDecision.allowed, true, `${tabView} should render inline paywall tab`);
     assert.equal(tabDecision.targetView, tabView);
+    assert.equal(tabDecision.redirectedToPricing, false);
 
     const strictDecision = resolveGuardedNavigation(tabView, freeUser, { allowPaywallTab: false });
-    assert.equal(strictDecision.allowed, false);
+    assert.equal(strictDecision.allowed, false, `${tabView} must block free user strictly`);
+    assert.equal(strictDecision.redirectedToPricing, true);
     assert.equal(strictDecision.targetView, "pricing");
   }
 
-  // Gated program / drill / daily plan / AI coach redirect free user to pricing
-  for (const gatedView of [
-    "library",
-    "daily-plan",
-    "coach",
-    "belly-fat-shred",
-    "immortal-90",
-    "lifestyle-academy",
-    "women-confidence",
-    "home-workout-challenge"
-  ]) {
-    const decision = resolveGuardedNavigation(gatedView, freeUser);
-    assert.equal(decision.allowed, false, `${gatedView} must be blocked for free user`);
+  // Non-tab premium routes always redirect free user to pricing
+  for (const gatedView of ["library", "daily-plan", "coach", "immortal-90", "belly-fat-shred"]) {
+    const decision = resolveGuardedNavigation(gatedView, freeUser, { allowPaywallTab: true });
+    assert.equal(decision.allowed, false, `${gatedView} must stay gated`);
     assert.equal(decision.redirectedToPricing, true);
     assert.equal(decision.targetView, "pricing");
     assert.equal(resolveGuardedNavigation(gatedView, premiumUser).allowed, true);
   }
+
+  // Admin view MUST stay strictly restricted to verified admins
+  assert.equal(resolveGuardedNavigation("admin", freeUser).allowed, false);
+  assert.equal(resolveGuardedNavigation("admin", premiumUser).allowed, false);
+  assert.equal(resolveGuardedNavigation("admin", adminUser).allowed, true);
+  assert.equal(resolveGuardedNavigation("admin", adminUser).targetView, "admin");
 });
 
-test("Stage 6 post-onboarding destination routes Premium to nutrition and Free to free-workout", () => {
-  assert.equal(getPostOnboardingDestination(baseUser()), "free-workout");
+test("Post-onboarding destination routes Premium/Admin to nutrition and free users to cardio", () => {
+  assert.equal(getPostOnboardingDestination(baseUser()), "cardio");
   assert.equal(
     getPostOnboardingDestination(baseUser({ subscriptionStatus: "premium", isPremium: true })),
     "nutrition"

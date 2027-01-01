@@ -164,11 +164,14 @@ export function SocialPostComposerModal({
     }
   };
 
-  // Register global opener event (premium/admin only)
+  // Register global opener event (paid members & admins only)
   useEffect(() => {
     const onOpen = (ev: Event) => {
+      if (!user?.uid) {
+        setErrorMsg("Please sign in to share a post.");
+        return;
+      }
       if (!hasPaidAccess(user)) {
-        setErrorMsg("Community posting is a Premium feature. Please subscribe to share posts.");
         return;
       }
       const detail = (ev as CustomEvent<OpenPostComposerDetail>).detail;
@@ -516,10 +519,6 @@ export function SocialPostComposerModal({
       setErrorMsg("Please sign in to publish a post.");
       return;
     }
-    if (!hasPaidAccess(user)) {
-      setErrorMsg("An active Premium subscription is required to publish photos or videos.");
-      return;
-    }
 
     const statsRes = validateAndNormalizeManualStats({
       tonnageKg: tonnageInput,
@@ -836,9 +835,27 @@ export function SocialPostComposerModal({
             ) : (
               <div className="p-4 space-y-4">
                 {errorMsg && (
-                  <div className="rounded-xl bg-[#E10600]/15 border border-[#E10600]/45 px-3 py-2.5 text-xs text-red-200 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E10600]" />
-                    <span>{errorMsg}</span>
+                  <div className="rounded-xl bg-[#E10600]/15 border border-[#E10600]/45 px-3 py-2.5 text-xs text-red-200 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E10600]" />
+                      <span className="leading-relaxed">{errorMsg}</span>
+                    </div>
+                    {(mediaItems.some((m) => Boolean(m.file)) || Boolean(recordedAudio)) &&
+                      (title.trim() || caption.trim()) &&
+                      /403|permission|storage|upload/i.test(errorMsg) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            revokeAllTempBlobs(mediaItems.filter((m) => !m.isExisting));
+                            setMediaItems((prev) => prev.filter((m) => m.isExisting));
+                            setRecordedAudio(null);
+                            setErrorMsg(null);
+                          }}
+                          className="w-full min-h-[34px] rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] cursor-pointer"
+                        >
+                          Remove pending media &amp; post text/stats now
+                        </button>
+                      )}
                   </div>
                 )}
 
