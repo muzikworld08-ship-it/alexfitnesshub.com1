@@ -148,9 +148,12 @@ export async function requestAndSaveWorkoutDayPrescription(params: {
 
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.success || !data?.plan) {
+    const rawMsg = String(data?.error || "").trim();
+    const isInternalConfigMsg = /groq_api_key|api[_\s]?key|not configured|env/i.test(rawMsg);
     throw new Error(
-      data?.error ||
-        "Could not generate AI sets, reps, and timers right now. Check GROQ_API_KEY and try again."
+      !isInternalConfigMsg && rawMsg
+        ? rawMsg
+        : "Smart AI tuning is taking a breather right now. You can train with the standard sets and timers below, or tap Retry AI."
     );
   }
 

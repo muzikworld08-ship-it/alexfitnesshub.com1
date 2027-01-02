@@ -116,8 +116,14 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleOpen = () => {
-      if (isCapacitorNative() || isStandalonePWA() || isInstalled) return;
+    const handleOpen = (e: Event) => {
+      if (isCapacitorNative() || isStandalonePWA()) return;
+      const detail = (e as CustomEvent<{ showSheetFirst?: boolean }>).detail;
+      if (detail?.showSheetFirst) {
+        setOpen(true);
+        return;
+      }
+      if (isInstalled) return;
       // Trigger automatic install directly when possible
       void install().then((ok) => {
         if (!ok) {
@@ -140,22 +146,24 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
       aria-label="Install AlexFitnessHub app"
     >
       <div
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[var(--background)] dark:bg-[#0D0D12] border border-[var(--border)] dark:border-white/15 p-5 space-y-4 text-[var(--text)] dark:text-white shadow-2xl"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}
+        className="w-full sm:max-w-md overflow-hidden rounded-t-3xl sm:rounded-3xl bg-[var(--background)] dark:bg-[#0D0D12] border border-[var(--border)] dark:border-white/15 text-[var(--text)] dark:text-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div
+          id="install-sheet-red-header"
+          className="bg-gradient-to-r from-[#E53935] via-[#D32F2F] to-[#B71C1C] px-5 py-4 text-white flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/icons/icon-192.png"
               alt="AlexFitnessHub"
-              className="w-12 h-12 rounded-2xl border border-[var(--border)] dark:border-white/15 shrink-0"
+              className="w-12 h-12 rounded-2xl border-2 border-white/30 shadow-md shrink-0 bg-black"
             />
-            <div>
-              <h2 className="text-base font-black uppercase tracking-tight text-[var(--text)] dark:text-white">
+            <div className="min-w-0">
+              <h2 className="text-base font-black uppercase tracking-tight text-white leading-tight">
                 Install App
               </h2>
-              <p className="text-xs text-[var(--text-muted)] dark:text-neutral-300">
+              <p className="text-xs text-white/90 font-medium mt-0.5 leading-snug">
                 1-tap Home Screen access &amp; offline workouts.
               </p>
             </div>
@@ -164,13 +172,18 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Close install dialog"
-            className="w-9 h-9 rounded-full bg-[var(--surface-2)] dark:bg-white/[0.08] hover:bg-neutral-200/70 dark:hover:bg-white/[0.15] text-[var(--text-muted)] dark:text-neutral-300 hover:text-[var(--text)] dark:hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer shrink-0 transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <InstallInstructionsContent compact onInstalled={() => setOpen(false)} />
+        <div
+          className="p-5 space-y-4"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}
+        >
+          <InstallInstructionsContent compact onInstalled={() => setOpen(false)} />
+        </div>
       </div>
     </div>
   );

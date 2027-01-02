@@ -36,7 +36,13 @@ import StrengthCenterView from "./strength/StrengthCenterView";
 import ProgressTrackerView from "./ProgressTrackerView";
 import ProgramThumbnailImage from "./ProgramThumbnailImage";
 import AssignedAiPlanCard from "./workouts/AssignedAiPlanCard";
+import { doc, setDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { isEmailAdmin, useApp } from "../context/AppContext";
+import {
+  fetchPublishedAiWorkoutPlansForUser,
+  type AiWorkoutPlanDoc
+} from "../services/aiWorkoutRulesService";
 import { useProgramCatalog } from "../hooks/useProgramCatalog";
 import {
   FREE_FOUNDATION_PROGRAM,
@@ -139,6 +145,79 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
   const [, setCooldownTick] = useState(0);
   const [progressTick, setProgressTick] = useState(0);
   const [showPlanWizard, setShowPlanWizard] = useState(false);
+  const [coachPlans, setCoachPlans] = useState<AiWorkoutPlanDoc[]>([]);
+  const [selectedPlanMode, setSelectedPlanMode] = useState<"my_plan" | "coach_plan">(() => {
+    if (typeof window === "undefined") return "my_plan";
+    try {
+      const uid = user?.uid || "guest";
+      const saved = window.localStorage.getItem(`afh_today_plan_mode_${uid}`);
+      if (saved === "coach_plan" || saved === "my_plan") return saved;
+    } catch {}
+    return "my_plan";
+  });
+
+  // Restore user's remembered switch preference when user profile loads (never auto-switch on new coach plan)
+  useEffect(() => {
+    if (!user?.uid) return;
+    try {
+      const savedLocal = window.localStorage.getItem(`afh_today_plan_mode_${user.uid}`);
+      if (savedLocal === "coach_plan" || savedLocal === "my_plan") {
+        setSelectedPlanMode(savedLocal);
+        return;
+      }
+    } catch {}
+    const remoteChoice = (user as any)?.todayWorkoutPlanView;
+    if (remoteChoice === "coach_plan" || remoteChoice === "my_plan") {
+      setSelectedPlanMode(remoteChoice);
+      try {
+        window.localStorage.setItem(`afh_today_plan_mode_${user.uid}`, remoteChoice);
+      } catch {}
+    } else {
+      setSelectedPlanMode("my_plan");
+    }
+  }, [user?.uid]);
+
+  // Fetch published coach-assigned plans without ever changing selectedPlanMode
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.uid) {
+      setCoachPlans([]);
+      return;
+    }
+    fetchPublishedAiWorkoutPlansForUser(user.uid)
+      .then((list) => {
+        if (!cancelled) setCoachPlans(list);
+      })
+      .catch(() => {
+        if (!cancelled) setCoachPlans([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  const hasCoachPlan = coachPlans.length > 0;
+  const effectivePlanMode: "my_plan" | "coach_plan" =
+    hasCoachPlan && selectedPlanMode === "coach_plan" ? "coach_plan" : "my_plan";
+
+  const handleSelectPlanMode = useCallback(
+    (mode: "my_plan" | "coach_plan") => {
+      setSelectedPlanMode(mode);
+      const uid = user?.uid;
+      if (!uid) return;
+      try {
+        window.localStorage.setItem(`afh_today_plan_mode_${uid}`, mode);
+      } catch {}
+      setDoc(
+        doc(db, "users", uid),
+        { todayWorkoutPlanView: mode },
+        { merge: true }
+      ).catch(() => {
+        // Non-blocking: local choice is already saved
+      });
+    },
+    [user?.uid]
+  );
 
   useEffect(() => {
     const bump = () => setProgressTick((n) => n + 1);
@@ -566,18 +645,61 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
             </div>
           </section>
 
-          {/* Coach Assigned AI Workout Plan */}
-          <AssignedAiPlanCard
-            onStartPlanDay={(plan, dayNum) => {
-              try {
-                window.sessionStorage.setItem("afh_selected_custom_program_id", plan.programId);
-                window.localStorage.setItem("afh_selected_custom_program_id", plan.programId);
-              } catch {}
-              setView("custom-program");
-            }}
-          />
+          {/* Switch shown ONLY when a coach has assigned a plan; defaults to My Plan */}
+          {hasCoachPlan && (
+            <div
+              role="tablist"
+              aria-label="Workout plan switcher"
+              className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)]"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="today-plan-switch-my"
+                aria-selected={effectivePlanMode === "my_plan"}
+                onClick={() => handleSelectPlanMode("my_plan")}
+                className={`min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                  effectivePlanMode === "my_plan"
+                    ? "bg-[var(--primary)] text-white shadow-sm"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                My Plan
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="today-plan-switch-coach"
+                aria-selected={effectivePlanMode === "coach_plan"}
+                onClick={() => handleSelectPlanMode("coach_plan")}
+                className={`min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                  effectivePlanMode === "coach_plan"
+                    ? "bg-[var(--primary)] text-white shadow-sm"
+                    : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                }`}
+              >
+                Coach Plan
+              </button>
+            </div>
+          )}
 
-          {/* Your One Matched Active Challenge */}
+          {/* Coach Assigned Plan — hidden completely unless user selects "Coach Plan" */}
+          {effectivePlanMode === "coach_plan" && (
+            <AssignedAiPlanCard
+              plans={coachPlans}
+              onStartPlanDay={(plan) => {
+                try {
+                  window.sessionStorage.setItem("afh_selected_custom_program_id", plan.programId);
+                  window.localStorage.setItem("afh_selected_custom_program_id", plan.programId);
+                } catch {}
+                setView("custom-program");
+              }}
+              onCoachDayCompleted={() => setProgressTick((n) => n + 1)}
+            />
+          )}
+
+          {/* Main Workout Plan (My Plan — default) */}
+          {effectivePlanMode === "my_plan" && (
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h3 className="text-xs font-black uppercase tracking-wider text-[var(--fg-muted)]">
@@ -671,6 +793,7 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
               );
             })()}
           </section>
+          )}
 
           {/* Today's Checklist & Weekly Summary (moved from Home feed to Workout page) */}
           <HomeDailyCheckCard setView={setView} />

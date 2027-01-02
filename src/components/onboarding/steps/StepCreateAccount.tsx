@@ -39,26 +39,30 @@ export default function StepCreateAccount({
   onChangeMarketingOptIn,
   onAuthComplete,
 }: StepCreateAccountProps) {
-  const { loginWithGoogle, signUpEmail, loginEmail } = useApp();
+  const { loginWithGoogle, loginWithApple, signUpEmail, loginEmail } = useApp();
 
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<"google" | "apple" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleGoogle = async () => {
+  const handleOAuth = async (provider: "google" | "apple") => {
     setError(null);
-    setGoogleBusy(true);
+    setOauthBusy(provider);
     try {
-      await loginWithGoogle();
+      if (provider === "google") {
+        await loginWithGoogle({ allowCreateAccount: true });
+      } else {
+        await loginWithApple({ allowCreateAccount: true });
+      }
       onAuthComplete();
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
-      setGoogleBusy(false);
+      setOauthBusy(null);
     }
   };
 
@@ -91,17 +95,19 @@ export default function StepCreateAccount({
     }
   };
 
+  const busy = submitting || oauthBusy !== null;
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* Google Sign-In button reusing existing loginWithGoogle */}
+    <div className="flex flex-col gap-3.5">
+      {/* Google Sign-Up / Sign-In button */}
       <button
         id="onboarding-google-auth-btn"
         type="button"
-        disabled={googleBusy || submitting}
-        onClick={handleGoogle}
+        disabled={busy}
+        onClick={() => handleOAuth("google")}
         className="w-full min-h-[52px] px-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--fg)] text-sm font-extrabold flex items-center justify-center gap-3 cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
       >
-        {googleBusy ? (
+        {oauthBusy === "google" ? (
           <span className="w-5 h-5 rounded-full border-2 border-[var(--fg-muted)]/40 border-t-[var(--fg)] animate-spin" />
         ) : (
           <>
@@ -128,6 +134,26 @@ export default function StepCreateAccount({
               />
             </svg>
             <span>Continue with Google</span>
+          </>
+        )}
+      </button>
+
+      {/* Apple Sign-Up / Sign-In button */}
+      <button
+        id="onboarding-apple-auth-btn"
+        type="button"
+        disabled={busy}
+        onClick={() => handleOAuth("apple")}
+        className="w-full min-h-[52px] px-4 rounded-2xl border border-neutral-800 bg-black hover:bg-[#18181D] text-white text-sm font-extrabold flex items-center justify-center gap-3 cursor-pointer active:scale-[0.98] transition disabled:opacity-60"
+      >
+        {oauthBusy === "apple" ? (
+          <span className="w-5 h-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+        ) : (
+          <>
+            <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current shrink-0" aria-hidden="true">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.85c.65-.8 1.1-1.92.98-3.04-1 .04-2.16.67-2.84 1.47-.58.67-1.1 1.77-.96 2.87 1.11.08 2.19-.57 2.82-1.3" />
+            </svg>
+            <span>Continue with Apple</span>
           </>
         )}
       </button>
@@ -216,7 +242,7 @@ export default function StepCreateAccount({
         <button
           id="onboarding-email-submit-btn"
           type="submit"
-          disabled={submitting || googleBusy}
+          disabled={busy}
           className="w-full min-h-[52px] px-6 rounded-2xl bg-[var(--primary)] text-white text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition disabled:opacity-60"
         >
           {submitting ? (

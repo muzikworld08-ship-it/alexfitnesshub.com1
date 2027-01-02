@@ -1233,16 +1233,21 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           </span>
         </div>
 
-        {/* Inline error + retry when Groq AI is unconfigured or fails */}
+        {/* Friendly fallback guidance + retry when AI tuning is unavailable */}
         {aiPrescriptionError && !aiPrescriptionLoading && (
-          <div className="rounded-xl border border-[#E10600]/35 bg-[#E10600]/10 px-3 py-2 flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-[var(--fg)] leading-snug line-clamp-2">
-              {aiPrescriptionError}
-            </p>
+          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 flex items-center justify-between gap-2.5">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[10px] font-black uppercase tracking-wider text-amber-500">
+                Standard Targets Active
+              </p>
+              <p className="text-[11px] font-medium text-[var(--fg)] leading-snug line-clamp-2">
+                {aiPrescriptionError}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setAiRefreshNonce((n) => n + 1)}
-              className="shrink-0 min-h-[30px] px-2.5 rounded-lg bg-[var(--primary)] text-white text-[10px] font-black uppercase tracking-wider cursor-pointer"
+              className="shrink-0 min-h-[38px] px-3 rounded-xl bg-[var(--primary)] text-white text-[10px] font-black uppercase tracking-wider cursor-pointer active:scale-95 transition"
             >
               Retry AI
             </button>

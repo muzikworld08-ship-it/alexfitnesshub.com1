@@ -87,6 +87,7 @@ import {
   type SpoonacularDailyPickIds,
 } from "./src/server/spoonacularRoutes";
 import { registerGroqWorkoutPrescriptionRoutes } from "./src/server/groqWorkoutPrescription";
+import { registerAuthGuardRoutes } from "./src/server/authGuardRoutes";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 import {
@@ -13933,6 +13934,11 @@ setSpoonacularPickIdStore({
 });
 registerSpoonacularRoutes(app);
 registerGroqWorkoutPrescriptionRoutes(app);
+registerAuthGuardRoutes(app, {
+  verifyFirebaseIdToken,
+  getUserDoc: (uid, userToken) => getServerFirestoreDoc("users", uid, userToken),
+  isServerAdminEmail,
+});
 
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {

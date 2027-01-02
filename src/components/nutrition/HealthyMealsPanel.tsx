@@ -360,39 +360,73 @@ export default function HealthyMealsPanel({ userGoal, onQuickLog }: HealthyMeals
       ) : spoonError ? (
         <div
           role="alert"
-          className="rounded-2xl border border-[#E10600]/35 bg-[#E10600]/8 p-5 text-center space-y-3"
+          className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 space-y-4"
         >
-          <div className="w-10 h-10 rounded-full bg-[#E10600]/15 text-[#E10600] mx-auto flex items-center justify-center">
-            <AlertCircle className="w-5 h-5" />
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h3 className="text-sm font-black text-[var(--fg)]">
+                {spoonError.code === "QUOTA_EXCEEDED"
+                  ? "Daily meal suggestions are paused"
+                  : "Live meal suggestions are taking a break"}
+              </h3>
+              <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+                {spoonError.code === "QUOTA_EXCEEDED"
+                  ? "Today's recipe lookup limit was reached. You can still stay on track with the balanced guide below or check Alex Fitness Kitchen."
+                  : "We couldn't pull fresh picks right now. Use the quick guide below for today's goal or tap Try again."}
+              </p>
+            </div>
           </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-black text-[var(--fg)]">
-              {spoonError.code === "QUOTA_EXCEEDED"
-                ? "Daily API Limit Reached"
-                : spoonError.code === "NOT_CONFIGURED"
-                  ? "Spoonacular Key Missing"
-                  : "Unable to Load Today's Meals"}
-            </h3>
-            <p className="text-xs text-[var(--fg-muted)] max-w-md mx-auto leading-relaxed">
-              {spoonError.message}
+
+          <div className="rounded-xl bg-[var(--surface)] border border-[var(--line)] p-3.5 space-y-2">
+            <p className="text-[11px] font-black uppercase tracking-wider text-[var(--primary)]">
+              Quick {selectedGoal === "weight_loss" ? "Weight Loss" : selectedGoal === "muscle_building" ? "Muscle Building" : "Lean Recomp"} Plate Guide
             </p>
+            <ul className="space-y-1.5 text-xs text-[var(--fg-muted)] leading-snug">
+              <li>
+                <strong className="text-[var(--fg)]">Breakfast:</strong>{" "}
+                {selectedGoal === "muscle_building"
+                  ? "3 eggs, oats with berries, and Greek yogurt (~35g protein)."
+                  : "2 boiled eggs or Greek yogurt with berries and chia (~25g protein)."}
+              </li>
+              <li>
+                <strong className="text-[var(--fg)]">Lunch:</strong>{" "}
+                {selectedGoal === "weight_loss"
+                  ? "Grilled chicken salad bowl with avocado and light vinaigrette."
+                  : "Grilled chicken, brown rice or quinoa, and roasted greens."}
+              </li>
+              <li>
+                <strong className="text-[var(--fg)]">Dinner:</strong>{" "}
+                {selectedGoal === "weight_loss"
+                  ? "Baked salmon or tofu with steamed broccoli and lemon."
+                  : "Lean steak or salmon with sweet potato and asparagus."}
+              </li>
+            </ul>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadSpoonacular(selectedGoal, false)}
-            className="min-h-[42px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Try again</span>
-          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadSpoonacular(selectedGoal, false)}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Try again</span>
+            </button>
+          </div>
         </div>
       ) : unifiedSpoonMeals.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] p-6 text-center space-y-3">
           <p className="text-sm font-bold text-[var(--fg)]">No meals returned for this goal today</p>
+          <p className="text-xs text-[var(--fg-muted)] max-w-sm mx-auto">
+            Try switching your goal filter above or refreshing to fetch new balanced options.
+          </p>
           <button
             type="button"
             onClick={() => void loadSpoonacular(selectedGoal, true)}
-            className="min-h-[40px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-bold cursor-pointer"
+            className="min-h-[44px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-black uppercase tracking-wider cursor-pointer active:scale-[0.98] transition"
           >
             Try again
           </button>

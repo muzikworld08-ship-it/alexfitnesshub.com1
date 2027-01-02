@@ -9,7 +9,7 @@
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0A0A0A",
-  "theme_color": "#168447",
+  "theme_color": "#E53935",
   "prefer_related_applications": false,
   "related_applications": [
     {

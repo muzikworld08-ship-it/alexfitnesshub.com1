@@ -1289,7 +1289,7 @@ function FitnessAppContent() {
                 <BodyStatsCalculatorView />
               )}
               {["login", "signin", "signup", "register", "auth"].includes(currentView) && (
-                <AuthView initialMode={currentView === "signup" || currentView === "register" ? "signup" : "signin"} />
+                <AuthView initialMode="signin" />
               )}
 
               {currentView === "store" && (

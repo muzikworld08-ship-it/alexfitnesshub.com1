@@ -204,7 +204,7 @@ export interface CommunityNotification {
   senderName: string;
   senderUsername?: string;
   senderPhotoUrl?: string;
-  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share";
+  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share" | "partner_ping" | "partner_ping_reply";
   postId?: string;
   postSnippet?: string;
   commentId?: string;

@@ -1557,7 +1557,7 @@ export async function createInAppNotification(params: {
   senderName: string;
   senderUsername?: string;
   senderPhotoUrl?: string;
-  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share";
+  type: "like" | "comment" | "reply" | "follow" | "repost" | "save" | "share" | "partner_ping" | "partner_ping_reply";
   postId?: string;
   postSnippet?: string;
   commentId?: string;
@@ -1594,6 +1594,97 @@ export async function createInAppNotification(params: {
     recordFirestoreSuccess();
   } catch (err: any) {
     recordFirestoreError("community_notifications", String(err?.code || "unknown"), String(err?.message || err), isQuotaErrorObject(err));
+  }
+}
+
+export const PARTNER_PING_COOLDOWN_MS = 60 * 60 * 1000; // 1 hour per partner
+
+export const PARTNER_PING_PRESETS = [
+  "Time to train! Ready for today's check-in?",
+  "Checking in — let's keep our streak alive today!",
+  "Just finished my session. Your turn!",
+] as const;
+
+function getPartnerPingStorageKey(senderId: string, recipientId: string): string {
+  return `afh_partner_ping_${sanitizeId(senderId)}_${sanitizeId(recipientId)}`;
+}
+
+export function getPartnerPingCooldownRemainingMs(
+  senderId: string,
+  recipientId: string,
+  nowMs: number = Date.now()
+): number {
+  if (!senderId || !recipientId) return 0;
+  try {
+    const raw = localStorage.getItem(getPartnerPingStorageKey(senderId, recipientId));
+    const lastMs = Number(raw || 0);
+    if (!Number.isFinite(lastMs) || lastMs <= 0) return 0;
+    return Math.max(0, lastMs + PARTNER_PING_COOLDOWN_MS - nowMs);
+  } catch {
+    return 0;
+  }
+}
+
+export async function sendTrainingPartnerPing(params: {
+  recipientId: string;
+  senderId: string;
+  senderName: string;
+  senderUsername?: string;
+  senderPhotoUrl?: string;
+  message?: string;
+  isReply?: boolean;
+}): Promise<{ ok: true } | { ok: false; reason: "self" | "cooldown" | "invalid" | "offline"; waitMinutes?: number }> {
+  const safeRecipient = sanitizeId(params.recipientId);
+  const safeSender = sanitizeId(params.senderId);
+  if (!safeRecipient || !safeSender) return { ok: false, reason: "invalid" };
+  if (safeRecipient === safeSender) return { ok: false, reason: "self" };
+
+  if (!params.isReply) {
+    const remaining = getPartnerPingCooldownRemainingMs(safeSender, safeRecipient);
+    if (remaining > 0) {
+      return { ok: false, reason: "cooldown", waitMinutes: Math.max(1, Math.ceil(remaining / 60000)) };
+    }
+  }
+
+  if (!db || isMockFirebase) {
+    return { ok: false, reason: "offline" };
+  }
+
+  const pingText = (params.message || PARTNER_PING_PRESETS[0]).trim().slice(0, 140);
+  const notifId = sanitizeId(`ping_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+  const record: CommunityNotification = {
+    id: notifId,
+    recipientId: safeRecipient,
+    senderId: safeSender,
+    senderName: params.senderName || "Athlete",
+    ...(params.senderUsername ? { senderUsername: params.senderUsername } : {}),
+    ...(params.senderPhotoUrl ? { senderPhotoUrl: params.senderPhotoUrl } : {}),
+    type: params.isReply ? "partner_ping_reply" : "partner_ping",
+    commentText: pingText,
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  try {
+    await setDoc(doc(db, "community_notifications", notifId), stripUndefinedDeep(record));
+    recordFirestoreWrite("community_notifications", 1);
+    recordFirestoreSuccess();
+    try {
+      if (!params.isReply) {
+        localStorage.setItem(getPartnerPingStorageKey(safeSender, safeRecipient), String(Date.now()));
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+    return { ok: true };
+  } catch (err: any) {
+    recordFirestoreError(
+      "community_notifications",
+      String(err?.code || "unknown"),
+      String(err?.message || err),
+      isQuotaErrorObject(err)
+    );
+    return { ok: false, reason: "offline" };
   }
 }
 

@@ -3,6 +3,9 @@ import { useApp } from "../context/AppContext";
 import { ArrowRight, ShoppingBag, FileText, Download, LogIn } from "lucide-react";
 import Logo from "./Logo";
 import SocialFeedView from "./social/SocialFeedView";
+import { usePWAInstall } from "../hooks/usePWAInstall";
+import { isCapacitorNative } from "../platform/apiClient";
+import { isStandalonePWA } from "../utils/iosCompat";
 
 const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
 const AuthSlideUpSheet = React.lazy(() => import("./auth/AuthSlideUpSheet"));
@@ -14,9 +17,11 @@ interface HomeViewProps {
 
 function HomeView({ setView }: HomeViewProps) {
   const { user } = useApp();
+  const { isInstalled } = usePWAInstall();
+  const hideInstallBtn = isCapacitorNative() || isStandalonePWA();
 
   const [isAuthSheetOpen, setIsAuthSheetOpen] = useState(false);
-  const [authSheetMode, setAuthSheetMode] = useState<"signin" | "signup">("signin");
+  const [authSheetMode] = useState<"signin">("signin");
 
   useEffect(() => {
     if (user) {
@@ -25,14 +30,17 @@ function HomeView({ setView }: HomeViewProps) {
     }
     const handleOpenAuthSheet = (e: Event) => {
       const detail = (e as CustomEvent<{ mode?: "signin" | "signup" }>).detail;
-      setAuthSheetMode(detail?.mode === "signup" ? "signup" : "signin");
+      if (detail?.mode === "signup") {
+        setView("start");
+        return;
+      }
       setIsAuthSheetOpen(true);
     };
     window.addEventListener("afh:open-get-started-auth", handleOpenAuthSheet);
     return () => {
       window.removeEventListener("afh:open-get-started-auth", handleOpenAuthSheet);
     };
-  }, [user]);
+  }, [user, setView]);
 
   if (user) {
     return <SocialFeedView setView={setView} />;
@@ -51,23 +59,31 @@ function HomeView({ setView }: HomeViewProps) {
       {/* Dark overlay for strong legibility over looping video */}
       <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/55 via-black/35 to-black/85 pointer-events-none" aria-hidden="true" />
 
-      {/* Top: Centered Logo + small top-right download icon (no menu button) */}
+      {/* Top: Brand Logo + Crimson Install Button */}
       <header
-        className="relative z-10 w-full px-5 flex items-center justify-center shrink-0"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        className="relative z-10 w-full px-4 flex items-center justify-between gap-2 shrink-0"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.85rem)" }}
       >
         <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
-        <button
-          type="button"
-          onClick={() => {
-            window.dispatchEvent(new CustomEvent("afh:open-install-sheet"));
-          }}
-          aria-label="Install app"
-          title="Install app"
-          className="absolute right-4 bottom-0 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 border border-[var(--border)] dark:border-white/20 text-white flex items-center justify-center backdrop-blur-md transition active:scale-95 cursor-pointer"
-        >
-          <Download className="w-4 h-4 text-[#F4D06F]" />
-        </button>
+        {!hideInstallBtn && (
+          <button
+            id="home-install-app-btn"
+            type="button"
+            onClick={() => {
+              window.dispatchEvent(
+                new CustomEvent("afh:open-install-sheet", {
+                  detail: { showSheetFirst: true },
+                })
+              );
+            }}
+            aria-label={isInstalled ? "App installed" : "Install app"}
+            title={isInstalled ? "App installed" : "Install app"}
+            className="min-h-[40px] px-3.5 rounded-full bg-[#E53935] hover:bg-[#c62828] border border-white/25 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-[0_6px_18px_rgba(229,57,53,0.45)] transition active:scale-95 cursor-pointer shrink-0"
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{isInstalled ? "Installed" : "Install"}</span>
+          </button>
+        )}
       </header>
 
       {/* Center: Headline + GET STARTED Crimson CTA */}
@@ -142,7 +158,6 @@ function HomeView({ setView }: HomeViewProps) {
           <button
             type="button"
             onClick={() => {
-              setAuthSheetMode("signin");
               setIsAuthSheetOpen(true);
             }}
             className="min-h-[96px] p-3 rounded-2xl bg-[#0D0D12]/85 hover:bg-[#15151D] border border-[var(--border)] dark:border-white/15 hover:border-[#E53935]/70 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center cursor-pointer active:scale-[0.97] transition"

@@ -62,6 +62,8 @@ import {
   followCommunityUser,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  PARTNER_PING_PRESETS,
+  sendTrainingPartnerPing,
   togglePostLike,
   unfollowCommunityUser,
   updateCommunityProfile,
@@ -194,6 +196,19 @@ export default function CommunityView() {
   const [reportsList, setReportsList] = useState<CommunityReportDoc[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
   const [blockingUserId, setBlockingUserId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: "delete_post" | "block_user";
+    postId?: string;
+    targetUserId?: string;
+    targetName?: string;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [openPostMenuId, setOpenPostMenuId] = useState<string | null>(null);
+
+  // Training Partner Check-In Pings State
+  const [showPartnerPingsModal, setShowPartnerPingsModal] = useState(false);
+  const [selectedPingPreset, setSelectedPingPreset] = useState<string>(PARTNER_PING_PRESETS[0]);
+  const [sendingPingToUid, setSendingPingToUid] = useState<string | null>(null);
 
   // Toasts & Feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -808,53 +823,111 @@ export default function CommunityView() {
     }
   };
 
-  const handleBlockAthlete = async (targetUserId: string, targetName: string) => {
+  const handleBlockAthlete = (targetUserId: string, targetName: string) => {
     if (!user) return;
-    const confirmBlock = window.confirm(
-      `Block ${targetName}? You will no longer see their posts or comments.`
-    );
-    if (!confirmBlock) return;
+    setOpenPostMenuId(null);
+    setConfirmAction({ type: "block_user", targetUserId, targetName });
+  };
 
+  const handleDeletePost = (postId: string) => {
+    if (!user) return;
+    setOpenPostMenuId(null);
+    setConfirmAction({ type: "delete_post", postId });
+  };
+
+  const handleConfirmModalAction = async () => {
+    if (!confirmAction || !user) return;
+    setConfirmBusy(true);
     try {
-      const nextBlocked = await blockCommunityUser({
-        uid: user.uid,
-        blockedUserId: targetUserId,
-        displayName: targetName,
-      });
-      setBlockedUsers(nextBlocked);
-      // Immediately remove blocked user's posts from view
-      setPosts((prev) => prev.filter((p) => p.userId !== targetUserId));
-      showToast(`Athlete ${targetName} blocked.`, "info");
-    } catch {
-      showToast("Failed to block user.", "error");
+      if (confirmAction.type === "block_user" && confirmAction.targetUserId) {
+        const targetId = confirmAction.targetUserId;
+        const targetName = confirmAction.targetName || "Athlete";
+        setBlockingUserId(targetId);
+        const nextBlocked = await blockCommunityUser({
+          uid: user.uid,
+          blockedUserId: targetId,
+          displayName: targetName,
+        });
+        setBlockedUsers(nextBlocked);
+        setPosts((prev) => prev.filter((p) => p.userId !== targetId));
+        showToast(`Athlete ${targetName} blocked.`, "info");
+      } else if (confirmAction.type === "delete_post" && confirmAction.postId) {
+        const postId = confirmAction.postId;
+        const targetPost = posts.find((p) => p.id === postId);
+        const mediaUrls = targetPost
+          ? [
+              ...(Array.isArray(targetPost.mediaUrls) ? targetPost.mediaUrls : []),
+              ...(targetPost.imageUrl ? [targetPost.imageUrl] : []),
+              ...(targetPost.videoUrl ? [targetPost.videoUrl] : []),
+              ...(targetPost.audioUrl ? [targetPost.audioUrl] : []),
+            ]
+          : [];
+        await deleteCommunityPost(
+          postId,
+          user.uid,
+          user.role === "admin",
+          targetPost?.mediaPaths,
+          mediaUrls
+        );
+        setPosts((prev) => prev.filter((p) => p.id !== postId));
+        showToast("Post deleted from community feed.", "success");
+      }
+      setConfirmAction(null);
+    } catch (err: any) {
+      showToast(
+        err?.message ||
+          (confirmAction.type === "block_user"
+            ? "Failed to block user."
+            : "Failed to delete post."),
+        "error"
+      );
+    } finally {
+      setBlockingUserId(null);
+      setConfirmBusy(false);
     }
   };
 
-  const handleDeletePost = async (postId: string) => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this post?");
-    if (!confirmDelete || !user) return;
-
+  const handleSendPartnerPing = async (
+    targetUserId: string,
+    targetName: string,
+    options?: { message?: string; isReply?: boolean }
+  ) => {
+    if (!user) {
+      showToast("Please sign in to send a check-in ping.", "error");
+      return;
+    }
+    setOpenPostMenuId(null);
+    setSendingPingToUid(targetUserId);
     try {
-      const targetPost = posts.find((p) => p.id === postId);
-      const mediaUrls = targetPost
-        ? [
-            ...(Array.isArray(targetPost.mediaUrls) ? targetPost.mediaUrls : []),
-            ...(targetPost.imageUrl ? [targetPost.imageUrl] : []),
-            ...(targetPost.videoUrl ? [targetPost.videoUrl] : []),
-            ...(targetPost.audioUrl ? [targetPost.audioUrl] : []),
-          ]
-        : [];
-      await deleteCommunityPost(
-        postId,
-        user.uid,
-        user.role === "admin",
-        targetPost?.mediaPaths,
-        mediaUrls
-      );
-      setPosts((prev) => prev.filter((p) => p.id !== postId));
-      showToast("Post deleted from community feed.", "success");
-    } catch (err: any) {
-      showToast(err?.message || "Failed to delete post.", "error");
+      const result = await sendTrainingPartnerPing({
+        recipientId: targetUserId,
+        senderId: user.uid,
+        senderName: user.displayName || user.username || "Athlete",
+        senderUsername: user.username,
+        senderPhotoUrl: user.photoURL,
+        message: options?.message || selectedPingPreset,
+        isReply: options?.isReply,
+      });
+      if (result.ok === true) {
+        void triggerHapticImpact();
+        showToast(
+          options?.isReply
+            ? `Checked in back with ${targetName}!`
+            : `Check-in ping sent to ${targetName}!`,
+          "success"
+        );
+      } else if (result.reason === "cooldown") {
+        showToast(
+          `Already pinged ${targetName}. Try again in ${result.waitMinutes || 60} min.`,
+          "info"
+        );
+      } else if (result.reason === "self") {
+        showToast("You cannot ping yourself.", "info");
+      } else {
+        showToast("Could not send check-in ping right now. Please try again.", "error");
+      }
+    } finally {
+      setSendingPingToUid(null);
     }
   };
 
@@ -1000,8 +1073,8 @@ export default function CommunityView() {
               )}
             </div>
 
-            {/* Actions: Notifications & Share Post Button */}
-            <div className="flex items-center gap-2.5">
+            {/* Actions: Notifications, Check-In Pings & Share Post Button */}
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {user && (
                 <button
                   type="button"
@@ -1011,7 +1084,7 @@ export default function CommunityView() {
                     markAllNotificationsAsRead(notifications).catch(() => {});
                     setUnreadNotifsCount(0);
                   }}
-                  className="relative p-2.5 rounded-xl bg-[#0D0D0E] border border-white/10 hover:border-white/25 text-neutral-300 hover:text-white transition-all"
+                  className="relative min-h-[42px] min-w-[42px] p-2.5 rounded-xl bg-[#0D0D0E] border border-white/10 hover:border-white/25 text-neutral-300 hover:text-white flex items-center justify-center transition-all cursor-pointer"
                   title="Community Notifications"
                 >
                   <Bell className="w-5 h-5" />
@@ -1024,16 +1097,21 @@ export default function CommunityView() {
               )}
 
               <button
+                id="community-partner-pings-btn"
                 type="button"
                 onClick={() => {
+                  if (!user) {
+                    showToast("Please sign in to ping training partners.", "error");
+                    return;
+                  }
                   void triggerHapticImpact();
-                  showToast("Real-time partner matching is not enabled yet.", "info");
+                  setShowPartnerPingsModal(true);
                 }}
-                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-400 font-semibold text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl flex items-center gap-2 border border-white/10 transition-all"
-                title="Direct partner messaging coming soon"
+                className="min-h-[42px] bg-[#0D0D0E] hover:bg-white/10 text-white font-semibold text-xs uppercase tracking-wider px-3.5 py-2.5 rounded-xl flex items-center gap-2 border border-[#E10600]/40 transition-all cursor-pointer active:scale-95"
+                title="Send a workout check-in ping to a training partner"
               >
-                <MessageSquare className="w-4 h-4 text-neutral-500" />
-                <span>Partners &amp; Messages</span>
+                <Sparkles className="w-4 h-4 text-[#E10600] shrink-0" />
+                <span>Check-In Pings</span>
               </button>
 
               <button
@@ -1045,9 +1123,9 @@ export default function CommunityView() {
                   }
                   setShowCreateModal(true);
                 }}
-                className="bg-[#E10600] hover:bg-red-700 text-white font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-lg transition-all active:scale-95"
+                className="min-h-[42px] flex-1 sm:flex-none justify-center bg-[#E10600] hover:bg-red-700 text-white font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-lg transition-all cursor-pointer active:scale-95"
               >
-                <PlusCircle className="w-4 h-4" />
+                <PlusCircle className="w-4 h-4 shrink-0" />
                 <span>Create Post</span>
               </button>
             </div>
@@ -1245,48 +1323,76 @@ export default function CommunityView() {
                           </button>
                         )}
 
-                        {/* More Menu Dropdown trigger */}
-                        <div className="relative group">
+                        {/* More Menu Dropdown trigger (tap-to-toggle for reliable mobile UX) */}
+                        <div className="relative">
                           <button
                             type="button"
                             aria-label="Post actions"
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5"
+                            aria-expanded={openPostMenuId === post.id}
+                            onClick={() =>
+                              setOpenPostMenuId((prev) => (prev === post.id ? null : post.id))
+                            }
+                            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 cursor-pointer"
                           >
                             <span className="text-lg leading-none">•••</span>
                           </button>
-                          <div className="absolute right-0 top-full mt-1 w-44 bg-[#0D0D0E] border border-white/15 rounded-xl shadow-2xl py-1 z-30 hidden group-hover:block hover:block">
-                            {isOwner || user?.role === "admin" ? (
+                          {openPostMenuId === post.id && (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => handleDeletePost(post.id)}
-                                className="w-full text-left px-3.5 py-2 text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-2"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Delete Post
-                              </button>
-                            ) : null}
+                                aria-label="Close menu"
+                                onClick={() => setOpenPostMenuId(null)}
+                                className="fixed inset-0 z-20 cursor-default"
+                              />
+                              <div className="absolute right-0 top-full mt-1 w-48 bg-[#0D0D0E] border border-white/15 rounded-xl shadow-2xl py-1 z-30">
+                                {isOwner || user?.role === "admin" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeletePost(post.id)}
+                                    className="w-full min-h-[40px] text-left px-3.5 py-2 text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                    Delete Post
+                                  </button>
+                                ) : null}
 
-                            {!isOwner && user && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenReportDialog(post)}
-                                  className="w-full text-left px-3.5 py-2 text-xs text-amber-400 hover:bg-amber-500/10 flex items-center gap-2"
-                                >
-                                  <AlertTriangle className="w-3.5 h-3.5" />
-                                  Report Post
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleBlockAthlete(post.userId, post.userDisplayName)}
-                                  className="w-full text-left px-3.5 py-2 text-xs text-neutral-300 hover:bg-white/5 flex items-center gap-2"
-                                >
-                                  <UserX className="w-3.5 h-3.5" />
-                                  Block Athlete
-                                </button>
-                              </>
-                            )}
-                          </div>
+                                {!isOwner && user && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={sendingPingToUid === post.userId}
+                                      onClick={() =>
+                                        void handleSendPartnerPing(post.userId, post.userDisplayName)
+                                      }
+                                      className="w-full min-h-[40px] text-left px-3.5 py-2 text-xs text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                                    >
+                                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                      Ping Check-In
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenPostMenuId(null);
+                                        handleOpenReportDialog(post);
+                                      }}
+                                      className="w-full min-h-[40px] text-left px-3.5 py-2 text-xs text-amber-400 hover:bg-amber-500/10 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                      Report Post
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBlockAthlete(post.userId, post.userDisplayName)}
+                                      className="w-full min-h-[40px] text-left px-3.5 py-2 text-xs text-neutral-300 hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <UserX className="w-3.5 h-3.5 shrink-0" />
+                                      Block Athlete
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2106,12 +2212,31 @@ export default function CommunityView() {
                           ? "saved your post."
                           : notif.type === "share"
                           ? "shared your post."
+                          : notif.type === "partner_ping"
+                          ? "sent you a training check-in ping!"
+                          : notif.type === "partner_ping_reply"
+                          ? "checked in back with you!"
                           : "started following you."}
                       </p>
                       {notif.commentText && (
-                        <p className="text-neutral-400 italic text-[11px] truncate">
+                        <p className="text-neutral-300 italic text-[11px] leading-snug">
                           "{notif.commentText}"
                         </p>
+                      )}
+                      {notif.type === "partner_ping" && user && (
+                        <button
+                          type="button"
+                          disabled={sendingPingToUid === notif.senderId}
+                          onClick={() =>
+                            void handleSendPartnerPing(notif.senderId, notif.senderName, {
+                              isReply: true,
+                              message: "I'm locked in! Checked in for today.",
+                            })
+                          }
+                          className="mt-1.5 min-h-[34px] px-3 rounded-lg bg-[#E10600] hover:bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                        >
+                          {sendingPingToUid === notif.senderId ? "Sending..." : "Check In Back"}
+                        </button>
                       )}
                       <span className="block text-[10px] text-neutral-500 font-mono">
                         {formatTimeAgo(notif.createdAt)}
@@ -2195,6 +2320,201 @@ export default function CommunityView() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* IN-APP CONFIRMATION MODAL (replaces window.confirm) */}
+      {/* =================================================================== */}
+      {confirmAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (!confirmBusy) setConfirmAction(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#171719] border border-white/15 rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
+                {confirmAction.type === "delete_post" ? (
+                  <Trash2 className="w-5 h-5" />
+                ) : (
+                  <UserX className="w-5 h-5" />
+                )}
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3 className="text-sm font-black text-white uppercase tracking-wide">
+                  {confirmAction.type === "delete_post" ? "Delete Post?" : "Block Athlete?"}
+                </h3>
+                <p className="text-xs text-neutral-300 leading-relaxed">
+                  {confirmAction.type === "delete_post"
+                    ? "This post will be removed from the community feed permanently."
+                    : `Block ${confirmAction.targetName || "this athlete"}? You will no longer see their posts or comments.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmAction(null)}
+                className="min-h-[42px] px-4 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => void handleConfirmModalAction()}
+                className="min-h-[42px] px-5 rounded-xl bg-[#E10600] hover:bg-red-700 text-white text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-60"
+              >
+                {confirmBusy
+                  ? "Working..."
+                  : confirmAction.type === "delete_post"
+                    ? "Delete"
+                    : "Block"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TRAINING PARTNER CHECK-IN PINGS MODAL */}
+      {/* =================================================================== */}
+      {showPartnerPingsModal && user && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[55] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setShowPartnerPingsModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#171719] border border-white/15 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[82vh] flex flex-col shadow-2xl overflow-hidden"
+          >
+            <div className="bg-gradient-to-r from-[#E10600] via-[#D32F2F] to-[#B71C1C] px-5 py-4 text-white flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className="w-5 h-5 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black uppercase tracking-wider leading-tight">
+                    Training Partner Check-In Pings
+                  </h3>
+                  <p className="text-[11px] text-white/90 leading-snug">
+                    Send a 1-tap accountability nudge for today&apos;s workout.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close partner pings"
+                onClick={() => setShowPartnerPingsModal(false)}
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              <div className="space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                  Pick a quick nudge message
+                </p>
+                <div className="space-y-1.5">
+                  {PARTNER_PING_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSelectedPingPreset(preset)}
+                      className={`w-full min-h-[40px] text-left px-3.5 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                        selectedPingPreset === preset
+                          ? "bg-[#E10600]/15 border-[#E10600] text-white"
+                          : "bg-[#0D0D0E] border-white/10 text-neutral-300 hover:border-white/25"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                  Ping an athlete from the feed
+                </p>
+                {(() => {
+                  const uniquePartners = Array.from(
+                    new Map(
+                      posts
+                        .filter((p) => p.userId && p.userId !== user.uid)
+                        .map((p) => [
+                          p.userId,
+                          {
+                            uid: p.userId,
+                            name: p.userDisplayName || "Athlete",
+                            photo: p.userPhotoUrl,
+                            isFollowing: followingIds.includes(p.userId),
+                          },
+                        ])
+                    ).values()
+                  );
+                  if (uniquePartners.length === 0) {
+                    return (
+                      <div className="p-4 rounded-xl bg-[#0D0D0E] border border-dashed border-white/10 text-xs text-neutral-400 text-center">
+                        No other athletes in this feed yet. Once athletes post, you can ping them right here.
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {uniquePartners.slice(0, 12).map((partner) => (
+                        <div
+                          key={partner.uid}
+                          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#0D0D0E] border border-white/10"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-full overflow-hidden bg-neutral-800 shrink-0 border border-white/10 flex items-center justify-center text-xs font-bold text-white">
+                              {partner.photo ? (
+                                <img
+                                  src={partner.photo}
+                                  alt={partner.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                partner.name[0]?.toUpperCase() || "A"
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">
+                                {partner.name}
+                              </p>
+                              <p className="text-[10px] text-neutral-400">
+                                {partner.isFollowing ? "Following" : "Community Athlete"}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={sendingPingToUid === partner.uid}
+                            onClick={() => void handleSendPartnerPing(partner.uid, partner.name)}
+                            className="shrink-0 min-h-[38px] px-3.5 rounded-xl bg-[#E10600] hover:bg-red-700 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                          >
+                            {sendingPingToUid === partner.uid ? "Sending..." : "Ping"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -11,7 +11,8 @@ import {
   signInWithPopup,
   updateProfile,
   signInWithRedirect,
-  getRedirectResult
+  getRedirectResult,
+  getAdditionalUserInfo
 } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, query, where, deleteDoc, onSnapshot, limit, runTransaction } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
@@ -20,7 +21,7 @@ import { recordFirestoreError, recordFirestoreRead, recordFirestoreSuccess, regi
 import { AssetManifestService } from "../services/AssetManifestService";
 import { resolveAthleteTier, persistAthleteTier } from "../utils/athleteContext";
 import { safeScrollToTop, safeStorageGet, safeStorageSet, safeStorageRemove, isIOSDevice, isStandalonePWA, isInCrossOriginFrame } from "../utils/iosCompat";
-import { isCapacitorNative, getNativePlatform } from "../platform/apiClient";
+import { isCapacitorNative, getNativePlatform, resolveApiUrl } from "../platform/apiClient";
 import type { NativeBillingPlan } from "../platform/nativeBilling";
 import { markNextNavigationReplace, triggerAppBack } from "../utils/backNavigation";
 import {
@@ -100,6 +101,12 @@ import {
   subscribeLocalMidnightRollover
 } from "../utils/timezone";
 import { normalizeProgramCatalogKey } from "../constants/programCatalog";
+
+export const NO_ACCOUNT_FOUND_MESSAGE = "No account found. Tap Get Started to join.";
+
+export interface AuthFlowOptions {
+  allowCreateAccount?: boolean;
+}
 
 export const DEFAULT_PROGRAM_PROGRESS: Record<string, ProgramProgressItem> = {
   "90_day_immortal": {
@@ -260,8 +267,8 @@ interface AppContextType {
   testimonials: Testimonial[];
   
   // Auth Functions
-  loginWithGoogle: () => Promise<void>;
-  loginWithApple: () => Promise<void>;
+  loginWithGoogle: (opts?: AuthFlowOptions) => Promise<void>;
+  loginWithApple: (opts?: AuthFlowOptions) => Promise<void>;
   signUpEmail: (email: string, pass: string, name: string, remember?: boolean, username?: string) => Promise<void>;
   loginEmail: (email: string, pass: string, remember?: boolean) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -651,6 +658,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resolvedTheme: ResolvedTheme = resolveTheme(themeMode, systemTheme);
   const theme = resolvedTheme;
   const hasExplicitThemeChangeRef = React.useRef(false);
+  const verifyingExistingAccountRef = React.useRef(false);
   const [savedWorkouts, setSavedWorkouts] = useState<string[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [weightLogs, setWeightLogs] = useState<WeightGoalLog[]>([]);
@@ -865,6 +873,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         break;
       case "auth/invalid-credential":
         message = "Your sign-in session expired or was invalid. Please try again.";
+        break;
+      case "auth/account-not-found":
+      case "auth/user-not-found":
+        message = NO_ACCOUNT_FOUND_MESSAGE;
         break;
       case "auth/too-many-requests":
         message = "Too many attempts. Please wait a few minutes before trying again.";
@@ -1880,8 +1892,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         case "auth/user-disabled":
           message = "This user account has been disabled. Please contact customer support.";
           break;
+        case "auth/account-not-found":
         case "auth/user-not-found":
-          message = "No account found with this email address. Please double-check for typos or create an account.";
+          message = NO_ACCOUNT_FOUND_MESSAGE;
           break;
         case "auth/wrong-password":
           message = "Incorrect password. Please verify your password and try again, or click 'Forgot Password?' to reset it.";
@@ -2215,13 +2228,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // Check if user has returned from an OAuth redirect (always check safely in case Safari cleared storage)
     const pendingProvider = safeStorageGet("fit_pending_oauth_provider") as "google" | "apple" | null;
+    const pendingIntent = safeStorageGet("fit_pending_oauth_intent");
     if (auth && (pendingProvider || !isInCrossOriginFrame())) {
       getRedirectResult(auth)
         .then(async (result) => {
           safeStorageRemove("fit_pending_oauth_provider");
+          safeStorageRemove("fit_pending_oauth_intent");
           if (result?.user) {
             console.log("[Redirect Auth Sync] Successfully retrieved redirect login results:", result.user);
             setAuthError(null);
+            const allowCreateAccount = pendingIntent === "get_started";
+            if (!allowCreateAccount) {
+              const isNewAuthUser = Boolean(getAdditionalUserInfo(result)?.isNewUser);
+              verifyingExistingAccountRef.current = true;
+              try {
+                await verifyExistingAccountOrReject(
+                  result.user,
+                  isNewAuthUser,
+                  pendingProvider || "google"
+                );
+              } catch (verifyErr: any) {
+                setAuthError(describeAuthError(verifyErr, pendingProvider || "google"));
+                return;
+              } finally {
+                verifyingExistingAccountRef.current = false;
+              }
+            }
             let isNewSignUp = false;
             try {
               const isCompletedLocally = safeStorageGet(`fit_onboarding_completed_${result.user.uid}`) === "true";
@@ -2238,12 +2270,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         })
         .catch((err) => {
           safeStorageRemove("fit_pending_oauth_provider");
+          safeStorageRemove("fit_pending_oauth_intent");
           if (pendingProvider && err?.code !== "auth/null-user") {
             setAuthError(describeAuthError(err, pendingProvider || "email"));
           }
         });
     } else if (pendingProvider && !auth) {
       safeStorageRemove("fit_pending_oauth_provider");
+      safeStorageRemove("fit_pending_oauth_intent");
     }
     
     // Primary Firebase Session Management
@@ -2270,6 +2304,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (firebaseUser) {
+        if (verifyingExistingAccountRef.current) {
+          return;
+        }
         localStorage.setItem("fit_active_uid", firebaseUser.uid);
         if (firebaseUser.email) {
           localStorage.setItem("fit_saved_email", firebaseUser.email);
@@ -3748,7 +3785,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // --- AUTH SERVICES ---
   
-  const loginWithGoogle = async () => {
+  const verifyExistingAccountOrReject = async (
+    firebaseUser: any,
+    isNewAuthUser: boolean,
+    provider: "google" | "apple" | "email"
+  ): Promise<void> => {
+    if (!auth) return;
+    let idToken = "";
+    try {
+      idToken = await firebaseUser.getIdToken(false);
+    } catch {
+      await signOut(auth).catch(() => {});
+      const err: any = new Error("Unable to verify your sign-in session. Please try again.");
+      err.code = "auth/verification-failed";
+      throw err;
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(resolveApiUrl("/api/auth/verify-existing-account"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ isNewAuthUser, provider }),
+      });
+    } catch {
+      await signOut(auth).catch(() => {});
+      const err: any = new Error("Could not verify your account right now. Please check your connection and try again.");
+      err.code = "auth/verification-failed";
+      throw err;
+    }
+
+    let payload: any = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok || !payload?.allowed) {
+      if (response.status === 403 && isNewAuthUser) {
+        await firebaseUser.delete().catch(() => {});
+      }
+      await signOut(auth).catch(() => {});
+      const isNotFound =
+        response.status === 403 || payload?.code === "ACCOUNT_NOT_FOUND";
+      const err: any = new Error(
+        isNotFound
+          ? NO_ACCOUNT_FOUND_MESSAGE
+          : payload?.error || "Could not verify your account right now. Please try again."
+      );
+      err.code = isNotFound ? "auth/account-not-found" : "auth/verification-failed";
+      throw err;
+    }
+  };
+
+  const loginWithGoogle = async (opts?: AuthFlowOptions) => {
+    const allowCreateAccount = Boolean(opts?.allowCreateAccount);
     setAuthError(null);
     if (!auth) {
       throw new Error("Authentication service is not configured yet.");
@@ -3757,25 +3852,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.removeItem("fit_explicitly_logged_out");
         const { signInWithNativeGoogle } = await import("../platform/nativeAuth");
-        const nativeCred = await signInWithNativeGoogle(auth);
-        if (nativeCred && nativeCred.user) {
-          let isNewSignUp = false;
-          try {
-            const userDocRef = doc(db, "users", nativeCred.user.uid);
-            const snap = await getDoc(userDocRef);
-            if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
-              isNewSignUp = true;
+        if (!allowCreateAccount) {
+          verifyingExistingAccountRef.current = true;
+        }
+        try {
+          const nativeCred = await signInWithNativeGoogle(auth);
+          if (nativeCred && nativeCred.user) {
+            if (!allowCreateAccount) {
+              const isNewAuthUser = Boolean(
+                (nativeCred as any)?.additionalUserInfo?.isNewUser ||
+                  getAdditionalUserInfo(nativeCred as any)?.isNewUser
+              );
+              await verifyExistingAccountOrReject(nativeCred.user, isNewAuthUser, "google");
             }
-          } catch (e) {
-            console.warn("Could not check user doc during native Google login:", e);
+            let isNewSignUp = false;
+            try {
+              const userDocRef = doc(db, "users", nativeCred.user.uid);
+              const snap = await getDoc(userDocRef);
+              if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
+                isNewSignUp = true;
+              }
+            } catch (e) {
+              console.warn("Could not check user doc during native Google login:", e);
+            }
+            verifyingExistingAccountRef.current = false;
+            await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
+            return;
           }
-          await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
-          return;
+        } finally {
+          verifyingExistingAccountRef.current = false;
         }
       } catch (err: any) {
         const info = describeAuthError(err, "google");
         setAuthError(info);
-        throw new Error(info.message);
+        const wrapped: any = new Error(info.message);
+        wrapped.code = err?.code || info.code;
+        throw wrapped;
       }
     }
     const provider = new GoogleAuthProvider();
@@ -3786,29 +3898,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (useDirectRedirect) {
       try {
         safeStorageSet("fit_pending_oauth_provider", "google");
+        safeStorageSet("fit_pending_oauth_intent", allowCreateAccount ? "get_started" : "login_only");
         await signInWithRedirect(auth, provider);
         return;
       } catch (redirectErr: any) {
         console.warn("[iOS PWA Google Redirect Notice]:", redirectErr?.code, redirectErr?.message);
       }
     }
+    let popupResult: any = null;
     try {
-      const result = await signInWithPopup(auth, provider);
-      if (result && result.user) {
-        let isNewSignUp = false;
-        try {
-          const userDocRef = doc(db, "users", result.user.uid);
-          const snap = await getDoc(userDocRef);
-          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
-            isNewSignUp = true;
-          }
-        } catch (e) {
-          console.warn("Could not check user doc during Google login:", e);
-        }
-        await processAuthSuccess(result.user, undefined, true, isNewSignUp);
-        return;
+      if (!allowCreateAccount) {
+        verifyingExistingAccountRef.current = true;
       }
+      popupResult = await signInWithPopup(auth, provider);
     } catch (err: any) {
+      verifyingExistingAccountRef.current = false;
       console.warn("[Google Auth Warning]:", err?.code, err?.message);
       if (
         err?.code === "auth/popup-blocked" ||
@@ -3817,6 +3921,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ) {
         try {
           safeStorageSet("fit_pending_oauth_provider", "google");
+          safeStorageSet("fit_pending_oauth_intent", allowCreateAccount ? "get_started" : "login_only");
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {
@@ -3825,11 +3930,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const info = describeAuthError(err, "google");
       setAuthError(info);
-      throw new Error(info.message);
+      const wrapped: any = new Error(info.message);
+      wrapped.code = err?.code || info.code;
+      throw wrapped;
     }
+
+    if (popupResult && popupResult.user) {
+      try {
+        if (!allowCreateAccount) {
+          const isNewAuthUser = Boolean(getAdditionalUserInfo(popupResult)?.isNewUser);
+          await verifyExistingAccountOrReject(popupResult.user, isNewAuthUser, "google");
+        }
+        let isNewSignUp = false;
+        try {
+          const userDocRef = doc(db, "users", popupResult.user.uid);
+          const snap = await getDoc(userDocRef);
+          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
+            isNewSignUp = true;
+          }
+        } catch (e) {
+          console.warn("Could not check user doc during Google login:", e);
+        }
+        verifyingExistingAccountRef.current = false;
+        await processAuthSuccess(popupResult.user, undefined, true, isNewSignUp);
+        return;
+      } catch (err: any) {
+        const info = describeAuthError(err, "google");
+        setAuthError(info);
+        const wrapped: any = new Error(info.message);
+        wrapped.code = err?.code || info.code;
+        throw wrapped;
+      } finally {
+        verifyingExistingAccountRef.current = false;
+      }
+    }
+    verifyingExistingAccountRef.current = false;
   };
 
-  const loginWithApple = async () => {
+  const loginWithApple = async (opts?: AuthFlowOptions) => {
+    const allowCreateAccount = Boolean(opts?.allowCreateAccount);
     setAuthError(null);
     if (!auth) {
       throw new Error("Authentication service is not configured yet.");
@@ -3838,25 +3977,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.removeItem("fit_explicitly_logged_out");
         const { signInWithNativeApple } = await import("../platform/nativeAuth");
-        const nativeCred = await signInWithNativeApple(auth);
-        if (nativeCred && nativeCred.user) {
-          let isNewSignUp = false;
-          try {
-            const userDocRef = doc(db, "users", nativeCred.user.uid);
-            const snap = await getDoc(userDocRef);
-            if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
-              isNewSignUp = true;
+        if (!allowCreateAccount) {
+          verifyingExistingAccountRef.current = true;
+        }
+        try {
+          const nativeCred = await signInWithNativeApple(auth);
+          if (nativeCred && nativeCred.user) {
+            if (!allowCreateAccount) {
+              const isNewAuthUser = Boolean(
+                (nativeCred as any)?.additionalUserInfo?.isNewUser ||
+                  getAdditionalUserInfo(nativeCred as any)?.isNewUser
+              );
+              await verifyExistingAccountOrReject(nativeCred.user, isNewAuthUser, "apple");
             }
-          } catch (e) {
-            console.warn("Could not check user doc during native Apple login:", e);
+            let isNewSignUp = false;
+            try {
+              const userDocRef = doc(db, "users", nativeCred.user.uid);
+              const snap = await getDoc(userDocRef);
+              if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
+                isNewSignUp = true;
+              }
+            } catch (e) {
+              console.warn("Could not check user doc during native Apple login:", e);
+            }
+            verifyingExistingAccountRef.current = false;
+            await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
+            return;
           }
-          await processAuthSuccess(nativeCred.user, undefined, true, isNewSignUp);
-          return;
+        } finally {
+          verifyingExistingAccountRef.current = false;
         }
       } catch (err: any) {
         const info = describeAuthError(err, "apple");
         setAuthError(info);
-        throw new Error(info.message);
+        const wrapped: any = new Error(info.message);
+        wrapped.code = err?.code || info.code;
+        throw wrapped;
       }
     }
     const provider = new OAuthProvider('apple.com');
@@ -3866,29 +4022,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (useDirectRedirect) {
       try {
         safeStorageSet("fit_pending_oauth_provider", "apple");
+        safeStorageSet("fit_pending_oauth_intent", allowCreateAccount ? "get_started" : "login_only");
         await signInWithRedirect(auth, provider);
         return;
       } catch (redirectErr: any) {
         console.warn("[iOS PWA Apple Redirect Notice]:", redirectErr?.code, redirectErr?.message);
       }
     }
+    let popupResult: any = null;
     try {
-      const result = await signInWithPopup(auth, provider);
-      if (result && result.user) {
-        let isNewSignUp = false;
-        try {
-          const userDocRef = doc(db, "users", result.user.uid);
-          const snap = await getDoc(userDocRef);
-          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
-            isNewSignUp = true;
-          }
-        } catch (e) {
-          console.warn("Could not check user doc during Apple login:", e);
-        }
-        await processAuthSuccess(result.user, undefined, true, isNewSignUp);
-        return;
+      if (!allowCreateAccount) {
+        verifyingExistingAccountRef.current = true;
       }
+      popupResult = await signInWithPopup(auth, provider);
     } catch (err: any) {
+      verifyingExistingAccountRef.current = false;
       if (
         err?.code === "auth/popup-blocked" ||
         err?.code === "auth/cancelled-popup-request" ||
@@ -3896,6 +4044,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ) {
         try {
           safeStorageSet("fit_pending_oauth_provider", "apple");
+          safeStorageSet("fit_pending_oauth_intent", allowCreateAccount ? "get_started" : "login_only");
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {
@@ -3904,8 +4053,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const info = describeAuthError(err, "apple");
       setAuthError(info);
-      throw new Error(info.message);
+      const wrapped: any = new Error(info.message);
+      wrapped.code = err?.code || info.code;
+      throw wrapped;
     }
+
+    if (popupResult && popupResult.user) {
+      try {
+        if (!allowCreateAccount) {
+          const isNewAuthUser = Boolean(getAdditionalUserInfo(popupResult)?.isNewUser);
+          await verifyExistingAccountOrReject(popupResult.user, isNewAuthUser, "apple");
+        }
+        let isNewSignUp = false;
+        try {
+          const userDocRef = doc(db, "users", popupResult.user.uid);
+          const snap = await getDoc(userDocRef);
+          if (!snap.exists() || getOnboardingState(snap.data() as UserProfile, true).needsOnboarding) {
+            isNewSignUp = true;
+          }
+        } catch (e) {
+          console.warn("Could not check user doc during Apple login:", e);
+        }
+        verifyingExistingAccountRef.current = false;
+        await processAuthSuccess(popupResult.user, undefined, true, isNewSignUp);
+        return;
+      } catch (err: any) {
+        const info = describeAuthError(err, "apple");
+        setAuthError(info);
+        const wrapped: any = new Error(info.message);
+        wrapped.code = err?.code || info.code;
+        throw wrapped;
+      } finally {
+        verifyingExistingAccountRef.current = false;
+      }
+    }
+    verifyingExistingAccountRef.current = false;
   };
 
   const signUpEmail = async (email: string, pass: string, name: string, remember: boolean = true, username?: string) => {
@@ -3969,11 +4151,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     setLoading(true);
     localStorage.removeItem("fit_explicitly_logged_out");
+    verifyingExistingAccountRef.current = true;
     try {
       const normalizedEmail = (email || "").trim().toLowerCase();
       validateEmailAndPassword(normalizedEmail, pass);
       const cred = await signInWithEmailAndPassword(auth, normalizedEmail, pass);
-      
+
+      await verifyExistingAccountOrReject(cred.user, false, "email");
+
       let isNewSignUp = false;
       try {
         const userDocRef = doc(db, "users", cred.user.uid);
@@ -3985,10 +4170,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // ignore
       }
 
+      verifyingExistingAccountRef.current = false;
       await processAuthSuccess(cred.user, undefined, remember, isNewSignUp);
     } catch (err: any) {
       throw handleAuthError(err);
     } finally {
+      verifyingExistingAccountRef.current = false;
       setLoading(false);
     }
   };
