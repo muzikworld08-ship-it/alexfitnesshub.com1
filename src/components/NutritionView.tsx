@@ -1970,7 +1970,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setView("onboarding")}
+                onClick={() => setView("start")}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold cursor-pointer"
               >
                 Complete Profile
@@ -1998,7 +1998,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
                   </p>
                   <button
                     type="button"
-                    onClick={() => setView("onboarding")}
+                    onClick={() => setView("start")}
                     className="min-h-[40px] px-5 rounded-xl bg-[#E10600] hover:bg-red-600 text-white text-xs font-black uppercase tracking-wider cursor-pointer"
                   >
                     Complete Your Profile

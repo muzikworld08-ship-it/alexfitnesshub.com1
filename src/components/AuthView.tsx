@@ -139,7 +139,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
   useEffect(() => {
     if (user) {
       if (doesUserNeedOnboarding(user, true) && user.role !== "admin") {
-        replaceView("onboarding");
+        replaceView("start");
         return;
       }
       replaceView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
@@ -258,7 +258,7 @@ export default function AuthView({ initialMode = "signin", onSuccess }: AuthView
       onSuccess();
     }
     if (isNewUser) {
-      replaceView("onboarding");
+      replaceView("start");
       return;
     }
     if (user) {

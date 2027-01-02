@@ -234,7 +234,7 @@ export default function AuthSlideUpSheet({
     if (onSuccess) onSuccess();
     onClose();
     if (isNewUser) {
-      replaceView("onboarding");
+      replaceView("start");
       return;
     }
     if (user) {

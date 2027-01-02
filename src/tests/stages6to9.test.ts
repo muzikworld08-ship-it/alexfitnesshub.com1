@@ -20,11 +20,12 @@ import {
 } from "../components/nutrition/SugarTrackerTab";
 import { COACH_SUGGESTED_PROMPTS } from "../components/nutrition/AiCoachChatPanel";
 import {
+  DEFAULT_ONBOARDING_DRAFT,
+  ONBOARDING_DRAFT_KEY,
   clearOnboardingDraft,
-  getOnboardingDraftKey,
   loadOnboardingDraft,
   saveOnboardingDraft
-} from "../components/OnboardingWizard";
+} from "../components/onboarding/onboardingConfig";
 import type { UserProfile } from "../types";
 
 function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
@@ -214,40 +215,44 @@ test("Stage 8: Server subscription guard, exact 4 suggested prompts, and 40/day 
 });
 
 // ---------------- STAGE 9 ----------------
-test("Stage 9: Onboarding drafts persist per-UID and clear cleanly", () => {
+test("Stage 9: OnboardingFlow draft persists and clears cleanly", () => {
   const store = new Map<string, string>();
-  const prevStorage = (globalThis as any).localStorage;
-  (globalThis as any).localStorage = {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      store.set(k, String(v));
-    },
-    removeItem: (k: string) => {
-      store.delete(k);
+  const prevWindow = (globalThis as any).window;
+  (globalThis as any).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      }
     }
   };
 
   try {
-    assert.notEqual(getOnboardingDraftKey("uid_a"), getOnboardingDraftKey("uid_b"));
-    saveOnboardingDraft("uid_a", {
-      step: 4,
-      country: "Nigeria",
-      currency: "NGN",
-      foodBudget: "₦15,000 / week",
-      cookingTimeMin: 25
+    assert.ok(ONBOARDING_DRAFT_KEY.length > 0);
+    saveOnboardingDraft({
+      ...DEFAULT_ONBOARDING_DRAFT,
+      currentStep: 4,
+      highestStep: 4,
+      goal: "lose_weight",
+      fitnessLevel: "Intermediate"
     });
-    const loadedA = loadOnboardingDraft("uid_a");
-    assert.equal(loadedA?.step, 4);
-    assert.equal(loadedA?.country, "Nigeria");
-    assert.equal(loadOnboardingDraft("uid_b"), null);
+    const loaded = loadOnboardingDraft();
+    assert.equal(loaded.currentStep, 4);
+    assert.equal(loaded.goal, "lose_weight");
+    assert.equal(loaded.fitnessLevel, "Intermediate");
 
-    clearOnboardingDraft("uid_a");
-    assert.equal(loadOnboardingDraft("uid_a"), null);
+    clearOnboardingDraft();
+    const afterClear = loadOnboardingDraft();
+    assert.equal(afterClear.currentStep, 1);
+    assert.equal(afterClear.goal, undefined);
   } finally {
-    if (prevStorage === undefined) {
-      delete (globalThis as any).localStorage;
+    if (prevWindow === undefined) {
+      delete (globalThis as any).window;
     } else {
-      (globalThis as any).localStorage = prevStorage;
+      (globalThis as any).window = prevWindow;
     }
   }
 });

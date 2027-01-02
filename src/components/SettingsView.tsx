@@ -653,7 +653,7 @@ export default function SettingsView({ setView }: SettingsViewProps) {
 
               <button
                 type="button"
-                onClick={() => setView(computedTargets ? "calculator" : "onboarding")}
+                onClick={() => setView(computedTargets ? "calculator" : "start")}
                 className="min-h-[42px] px-4 py-2 rounded-xl bg-[#E10600] hover:bg-[#B80500] text-white text-xs font-bold uppercase tracking-wider transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {computedTargets ? "Recalculate Targets" : "Complete your profile"}

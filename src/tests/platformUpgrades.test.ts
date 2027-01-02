@@ -514,7 +514,7 @@ test("App redesign preserves /education showcase route, Video Auth loop, and pos
   const homeSrc = fs.readFileSync(path.join(process.cwd(), "src/components/HomeView.tsx"), "utf8");
   const videoBgSrc = fs.readFileSync(path.join(process.cwd(), "src/components/auth/LoginVideoBackground.tsx"), "utf8");
   const authViewSrc = fs.readFileSync(path.join(process.cwd(), "src/components/AuthView.tsx"), "utf8");
-  const onboardingSrc = fs.readFileSync(path.join(process.cwd(), "src/components/OnboardingWizard.tsx"), "utf8");
+  const onboardingSrc = fs.readFileSync(path.join(process.cwd(), "src/components/onboarding/OnboardingFlow.tsx"), "utf8");
 
   assert.match(routesSrc, /education:\s*"\/education"/);
   assert.match(routesSrc, /"\/education":\s*"education"/);
@@ -538,7 +538,7 @@ test("App redesign preserves /education showcase route, Video Auth loop, and pos
   assert.match(authViewSrc, /<LoginVideoBackground\s*\/>/);
   assert.match(authViewSrc, /replaceView\("progress-tracker"\)/);
   assert.match(appSrc, /setView\("progress-tracker"\)/);
-  assert.match(onboardingSrc, /replaceView\("challenges"\)/);
+  assert.match(onboardingSrc, /onFinishOnboarding\(/);
 });
 
 

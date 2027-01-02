@@ -537,7 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               return resolveGuardedNavigation(attempted, parsed, { allowPaywallTab: true }).targetView;
             }
             if (doesUserNeedOnboarding(parsed, true)) {
-              return "onboarding";
+              return "start";
             }
             return isExplicitAuthEntryPath ? "home" : resolvedFromUrl;
           }
@@ -2168,7 +2168,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (doesUserNeedOnboarding(profile, true)) {
         if (isExplicitAuthRoute || currentView === "home") {
-          replaceView("onboarding");
+          replaceView("start");
         }
       } else if (isExplicitAuthRoute) {
         replaceView(resolveAndConsumeAttemptedView(profile, "home"));

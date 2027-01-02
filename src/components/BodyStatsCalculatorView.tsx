@@ -523,12 +523,12 @@ export default function BodyStatsCalculatorView() {
                 Complete your profile for tailored targets
               </p>
               <p className="text-xs text-[#555555] dark:text-neutral-300 mt-0.5">
-                Adjust your real stats below and tap Save Targets, or run the 5-step setup wizard.
+                Adjust your real stats below and tap Save Targets, or complete the guided profile setup.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setView("onboarding")}
+              onClick={() => setView("start")}
               className="min-h-[40px] px-4 py-2 rounded-xl bg-[#E53935] hover:bg-[#C62828] text-white text-xs font-black uppercase tracking-wider shrink-0 cursor-pointer"
             >
               Complete Profile

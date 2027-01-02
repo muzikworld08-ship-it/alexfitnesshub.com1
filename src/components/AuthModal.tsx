@@ -41,7 +41,7 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
   const handleSuccessfulAuth = (isNewUser: boolean = false) => {
     if (isNewUser) {
-      setView("onboarding");
+      setView("start");
     } else if (user) {
       setView(resolveAndConsumeAttemptedView(user, "progress-tracker"));
     }

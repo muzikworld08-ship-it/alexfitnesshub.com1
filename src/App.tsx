@@ -69,7 +69,6 @@ const WorkoutLibrary = lazyWithRetry(() => import("./components/WorkoutLibrary")
 const AdminWorkoutEditor = lazyWithRetry(() => import("./components/admin/AdminWorkoutEditor"), "AdminWorkoutEditor");
 const CoachView = lazyWithRetry(() => import("./components/CoachView"), "CoachView");
 const AdminDashboard = lazyWithRetry(() => import("./components/AdminDashboard"), "AdminDashboard");
-const OnboardingWizard = lazyWithRetry(() => import("./components/OnboardingWizard"), "OnboardingWizard");
 const OnboardingFlow = lazyWithRetry(() => import("./components/onboarding/OnboardingFlow"), "OnboardingFlow");
 const AuthModal = lazyWithRetry(() => import("./components/AuthModal"), "AuthModal");
 const AuthView = lazyWithRetry(() => import("./components/AuthView"), "AuthView");
@@ -404,8 +403,8 @@ function FitnessAppContent() {
       if (currentUid) {
         setIsAuthOpen(false);
         const isAuthEntryView = currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
-        if (needsOnboarding && currentView !== "onboarding" && currentView !== "start") {
-          setView("onboarding");
+        if (needsOnboarding && currentView !== "start") {
+          setView("start");
         } else if (isAuthEntryView) {
           setView(resolveAndConsumeAttemptedView(user, "home"));
         }
@@ -421,7 +420,7 @@ function FitnessAppContent() {
       setIsAuthOpen(false);
       const isEntryOrAuthView = currentView === "home" || currentView === "login" || currentView === "signin" || currentView === "signup" || currentView === "register" || currentView === "auth" || !currentView;
       if (needsOnboarding && currentView !== "start") {
-        setView("onboarding");
+        setView("start");
       } else if (isEntryOrAuthView) {
         const nextView = resolveAndConsumeAttemptedView(user, "home");
         setView(nextView);
@@ -438,8 +437,8 @@ function FitnessAppContent() {
     if (loading || (user && !profileLoaded)) return;
     const needsOnboarding = doesUserNeedOnboarding(user, profileLoaded);
 
-    if (needsOnboarding && currentView !== "onboarding" && currentView !== "start") {
-      setView("onboarding");
+    if (needsOnboarding && currentView !== "start") {
+      setView("start");
       return;
     }
 
@@ -447,7 +446,7 @@ function FitnessAppContent() {
       if (user) {
         setIsAuthOpen(false);
         if (needsOnboarding) {
-          setView("onboarding");
+          setView("start");
         } else {
           setView(resolveAndConsumeAttemptedView(user, "home"));
         }
@@ -455,15 +454,9 @@ function FitnessAppContent() {
         setIsAuthOpen(false);
       }
     } else if (currentView === "onboarding") {
-      if (!user) {
-        safeStorageSet("fit_attempted_view", "onboarding");
-        setView("home");
-        if (typeof window !== "undefined") {
-          window.setTimeout(() => {
-            window.dispatchEvent(new CustomEvent("afh:open-get-started-auth", { detail: { mode: "signup" } }));
-          }, 40);
-        }
-      } else if (!needsOnboarding) {
+      if (!user || needsOnboarding) {
+        setView("start");
+      } else {
         setView(getPostOnboardingDestination(user));
       }
     }
@@ -1205,9 +1198,6 @@ function FitnessAppContent() {
               )}
               {currentView === "education" && (
                 <EducationView setView={handleSetView} onOpenAuth={() => handleSetView("login")} />
-              )}
-              {currentView === "onboarding" && (
-                <OnboardingWizard />
               )}
               {currentView === "start" && (
                 <OnboardingFlow

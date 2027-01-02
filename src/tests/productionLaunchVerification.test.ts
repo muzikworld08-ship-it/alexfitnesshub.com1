@@ -326,7 +326,7 @@ describe("ALEXFITNESSHUB Production Repair & Launch Verification Suite", () => {
     const editModalSrc = fs.readFileSync(path.join(process.cwd(), "src/components/admin/EditWorkoutDrillModal.tsx"), "utf8");
     const p90Src = fs.readFileSync(path.join(process.cwd(), "src/components/Premium90DayChallenge.tsx"), "utf8");
     const appCtxSrc = fs.readFileSync(path.join(process.cwd(), "src/context/AppContext.tsx"), "utf8");
-    const wizardSrc = fs.readFileSync(path.join(process.cwd(), "src/components/OnboardingWizard.tsx"), "utf8");
+    const onboardingPersistenceSrc = fs.readFileSync(path.join(process.cwd(), "src/components/onboarding/onboardingPersistence.ts"), "utf8");
 
     // 1. Hook order: useMemo/useEffect must appear before early null returns
     assert.ok(
@@ -349,7 +349,7 @@ describe("ALEXFITNESSHUB Production Repair & Launch Verification Suite", () => {
     // 2. Default browse tab shows all exercises and onboarding completion is strictly per-user
     assert.ok(appCtxSrc.includes('activeBrowseTab: "all"'), "AppContext must default activeBrowseTab to 'all' so all GIFs/workouts are visible");
     assert.ok(!appCtxSrc.includes("fit_onboarding_completed_any"), "AppContext must not leak onboarding completion across accounts with fit_onboarding_completed_any");
-    assert.ok(wizardSrc.includes("onboardingCompleted: true"), "OnboardingWizard must persist onboardingCompleted: true on submit");
+    assert.ok(onboardingPersistenceSrc.includes("onboardingCompleted: true"), "onboardingPersistence must persist onboardingCompleted: true on submit");
 
     // 3. Zero native alert() or window.confirm() calls in src/components
     const scanDir = (dir: string): string[] => {
