@@ -565,6 +565,7 @@ export const AdminMemberScheduleManager: React.FC<AdminMemberScheduleManagerProp
                   restNotes={livePreview.restNotes}
                   nextTrainingWeekdayLabel={livePreview.nextTrainingWeekdayLabel}
                   nextTrainingDateKey={livePreview.nextTrainingDateKey}
+                  disableAutoLog={true}
                 />
                 <button
                   type="button"

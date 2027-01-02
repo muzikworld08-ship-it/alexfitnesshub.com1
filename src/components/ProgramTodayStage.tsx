@@ -122,6 +122,7 @@ export default function ProgramTodayStage({
           programName={programName}
           completedDay={completedDay}
           nextDay={nextDay}
+          totalDays={totalDays}
           nextUnlockAt={nextUnlockAt}
           onUnlocked={onUnlocked}
         />

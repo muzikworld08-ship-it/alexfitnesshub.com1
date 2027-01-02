@@ -1,7 +1,7 @@
 // ALEX FITNESS HUB Unified Service Worker
-// Version: afh-sw-v11.0.0 (Offline Run Tracker SPA Shell + Chunk Precaching)
+// Version: afh-sw-v12.0.0 (Offline Run Tracker SPA Shell + Fresh Chunk Safety)
 
-const CACHE_VERSION = "v11";
+const CACHE_VERSION = "v12";
 const SHELL_CACHE = `afh-shell-${CACHE_VERSION}`;
 const STATIC_CACHE = `afh-static-${CACHE_VERSION}`;
 const MEDIA_CACHE = `afh-media-${CACHE_VERSION}`;
@@ -196,8 +196,11 @@ function shouldBypassCache(request, url) {
   // Never cache API routes
   if (path.startsWith("/api/")) return true;
 
-  // Never cache Vite dev server modules or hot-reload assets
+  // Never cache Vite dev server modules, preview hosts, or hot-reload assets
   if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.startsWith("ais-dev-") ||
     path.startsWith("/@") ||
     path.startsWith("/src/") ||
     path.includes("node_modules") ||

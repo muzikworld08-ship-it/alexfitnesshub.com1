@@ -281,7 +281,18 @@ interface AppContextType {
   
   // Workout Interactions
   toggleSaveWorkout: (exerciseId: string) => Promise<void>;
-  logWorkoutCompletion: (exerciseId: string, reps: number, weight: number, notes?: string) => Promise<void>;
+  logWorkoutCompletion: (
+    exerciseId: string,
+    reps: number,
+    weight: number,
+    notes?: string,
+    options?: {
+      id?: string;
+      skipEmail?: boolean;
+      exerciseName?: string;
+      date?: string;
+    }
+  ) => Promise<void>;
   
   // Progress
   addWeightLogAction: (weight: number, bodyFat?: number) => Promise<void>;
@@ -375,6 +386,7 @@ interface AppContextType {
   updateProgramProgress: (programId: string, updates: Partial<ProgramProgressItem>) => Promise<void>;
   recordProgramStopPoint: (programId: string, workoutName: string, workoutId?: string, day?: number, week?: number, extra?: Partial<ProgramProgressItem>) => Promise<void>;
   markProgramWorkoutComplete: (programId: string, workoutId: string, nextWorkoutNameOrDay?: string | number, day?: number, week?: number) => Promise<void>;
+  prepareNextProgramWorkout: (programId: string, completedDay: number, totalDays?: number) => void;
   resumeProgram: (programId: string) => void;
   getActiveEnrolledPrograms: () => ProgramProgressItem[];
 
@@ -3147,8 +3159,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   ) => {
     const now = new Date().toISOString();
     setProgramProgressState(prev => {
-      const existing = prev[programId] || DEFAULT_PROGRAM_PROGRESS[programId];
-      if (!existing) return prev;
+      const existing: ProgramProgressItem = prev[programId] || DEFAULT_PROGRAM_PROGRESS[programId] || {
+        programId,
+        programTitle: typeof nextWorkoutNameOrDay === "string" ? nextWorkoutNameOrDay : programId,
+        enrolled: true,
+        hasJoined: true,
+        enrolledByUser: true,
+        enrolledAt: now,
+        currentDay: 1,
+        currentWeek: 1,
+        currentWorkoutIndex: 0,
+        lastStoppedWorkoutName: `Day 1`,
+        lastStoppedAt: now,
+        completedWorkoutIds: [],
+        totalWorkouts: 30,
+        progressPercent: 0
+      };
 
       const completed = Array.from(new Set([...(existing.completedWorkoutIds || []), workoutId]));
       const total = existing.totalWorkouts || 10;
@@ -3180,6 +3206,81 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           saveProgramProgressToFirebase(uid, next);
         }
       } catch (e) {}
+      return next;
+    });
+  }, []);
+
+  const prepareNextProgramWorkout = useCallback((
+    programId: string,
+    completedDay: number,
+    totalDays?: number
+  ) => {
+    const cleanId = String(programId || "").trim();
+    if (!cleanId) return;
+    const safeCompleted = Math.max(1, Math.floor(Number(completedDay) || 1));
+    const now = new Date().toISOString();
+
+    setProgramProgressState((prev) => {
+      const existing: ProgramProgressItem = prev[cleanId] || DEFAULT_PROGRAM_PROGRESS[cleanId] || {
+        programId: cleanId,
+        programTitle: cleanId,
+        enrolled: true,
+        hasJoined: true,
+        enrolledByUser: true,
+        enrolledAt: now,
+        currentDay: safeCompleted,
+        currentWeek: Math.ceil(safeCompleted / 7),
+        currentWorkoutIndex: Math.max(0, safeCompleted - 1),
+        lastStoppedWorkoutName: `Day ${safeCompleted}`,
+        lastStoppedAt: now,
+        completedWorkoutIds: [],
+        totalWorkouts: totalDays && totalDays > 0 ? totalDays : 30,
+        progressPercent: 0
+      };
+
+      const total = Math.max(
+        1,
+        Number(totalDays && totalDays > 0 ? totalDays : existing.totalWorkouts) || 30
+      );
+      const targetNextDay = Math.min(total, safeCompleted + 1);
+      const currentDay = Math.max(Number(existing.currentDay) || 1, targetNextDay);
+      const completedKey = `day_${safeCompleted}`;
+      const alreadyHasDay = (existing.completedWorkoutIds || []).some(
+        (id) => id === completedKey || id.endsWith(`_day_${safeCompleted}`)
+      );
+      const completedIds = alreadyHasDay
+        ? existing.completedWorkoutIds || []
+        : Array.from(new Set([...(existing.completedWorkoutIds || []), completedKey]));
+
+      // Skip redundant state/Firestore writes when already prepared for this day
+      if (existing.currentDay >= currentDay && alreadyHasDay) {
+        return prev;
+      }
+
+      const updated: ProgramProgressItem = {
+        ...existing,
+        enrolled: true,
+        hasJoined: true,
+        enrolledByUser: true,
+        currentDay,
+        currentWeek: Math.ceil(currentDay / 7),
+        currentWorkoutIndex: Math.max(0, currentDay - 1),
+        completedWorkoutIds: completedIds,
+        totalWorkouts: total,
+        progressPercent: Math.min(100, Math.round((completedIds.length / total) * 100)),
+        lastStoppedWorkoutName: `Day ${currentDay} Ready`,
+        lastStoppedAt: now
+      };
+
+      const next = { ...prev, [cleanId]: updated };
+      try {
+        const uid = auth?.currentUser?.uid;
+        safeSetItem("fit_program_progress_guest", JSON.stringify(next));
+        if (uid) {
+          safeSetItem(`fit_program_progress_${uid}`, JSON.stringify(next));
+          saveProgramProgressToFirebase(uid, next);
+        }
+      } catch {}
       return next;
     });
   }, []);
@@ -4269,20 +4370,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logWorkoutCompletion = async (exerciseId: string, reps: number, weight: number, notes?: string) => {
+  const logWorkoutCompletion = async (
+    exerciseId: string,
+    reps: number,
+    weight: number,
+    notes?: string,
+    options?: {
+      id?: string;
+      skipEmail?: boolean;
+      exerciseName?: string;
+      date?: string;
+    }
+  ) => {
     if (!user) return;
     const normId = normalizeExerciseId(exerciseId);
     const targetEx = exercises.find(e => e.id === normId);
+    const deterministicId = options?.id ? String(options.id).trim().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) : "";
+    const resolvedId = deterministicId || ("act_" + Math.random().toString(36).substring(7));
+
+    // Prevent duplicate entries when a deterministic ID is provided (e.g. automatic activity logging)
+    if (deterministicId && activityLogs.some((l) => l.id === deterministicId)) {
+      return;
+    }
+
     const newLog: ActivityLog = {
-      id: "act_" + Math.random().toString(36).substring(7),
+      id: resolvedId,
       exerciseId: normId,
-      exerciseName: targetEx?.name || exerciseId,
-      date: new Date().toISOString(),
+      exerciseName: options?.exerciseName || targetEx?.name || exerciseId,
+      date: options?.date || new Date().toISOString(),
       weight,
       reps,
       notes
     };
-    const nextLogs = [newLog, ...activityLogs];
+    const nextLogs = deterministicId
+      ? [newLog, ...activityLogs.filter((l) => l.id !== deterministicId)]
+      : [newLog, ...activityLogs];
     setActivityLogs(nextLogs);
     safeSetItem(`fit_activity_${user.uid}`, JSON.stringify(nextLogs));
 
@@ -4296,11 +4418,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         completed: true,
         loggedAt: newLog.date,
         notes: notes || ""
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `user_workout_actions/${newLog.id}`));
+      }, { merge: true }).catch(err => handleFirestoreError(err, OperationType.WRITE, `user_workout_actions/${newLog.id}`));
     }
 
-    // Trigger Congratulations Email after user finishes their exercise
-    if (user.email) {
+    // Trigger Congratulations Email after user finishes their exercise (skipped for silent/auto rest day logs)
+    if (user.email && !options?.skipEmail) {
       import("../services/emailNotificationService")
         .then(({ sendEmail }) =>
           sendEmail({
@@ -4309,8 +4431,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             programName: "AlexFitnessHub Training Session",
             dayNumber: 1,
             caloriesBurned: Math.round((weight || 60) * 0.4 + (reps || 10) * 3),
-            exercisesCompleted: [targetEx?.name || exerciseId],
-            subject: `🎉 Congratulations on Crushing Your ${targetEx?.name || "Workout Drill"}!`
+            exercisesCompleted: [options?.exerciseName || targetEx?.name || exerciseId],
+            subject: `🎉 Congratulations on Crushing Your ${options?.exerciseName || targetEx?.name || "Workout Drill"}!`
           })
         )
         .catch(err => console.warn("[AppContext] Failed to trigger exercise congrats email:", err));
@@ -7232,6 +7354,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     updateProgramProgress,
     recordProgramStopPoint,
     markProgramWorkoutComplete,
+    prepareNextProgramWorkout,
     resumeProgram,
     getActiveEnrolledPrograms,
     resetAllSettings
@@ -7335,6 +7458,7 @@ ${milestones.map(m => `*   **${m}**`).join("\n")}
     updateProgramProgress,
     recordProgramStopPoint,
     markProgramWorkoutComplete,
+    prepareNextProgramWorkout,
     resumeProgram,
     getActiveEnrolledPrograms,
     resetAllSettings

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Moon,
   Clock,
@@ -15,6 +15,14 @@ import {
   formatCountdownHMS,
 } from "../utils/challengeScheduleLock";
 import { getServerNowMs } from "../utils/programWaitManager";
+import { useApp } from "../context/AppContext";
+import {
+  autoLogProgramActivity,
+  buildAutoActivityKey,
+  hasAutoActivityLogged,
+  isScheduledDateArrived,
+} from "../utils/autoActivityLogger";
+import { getLocalDateKey, resolveUserTimeZone } from "../utils/timezone";
 
 interface RestDayCardProps {
   programId: string;
@@ -34,11 +42,13 @@ interface RestDayCardProps {
   nextTrainingDayNumber?: number | null;
   nextTrainingUnlockAtMs?: number | null;
   serverNowOffsetMs?: number;
+  disableAutoLog?: boolean;
 }
 
 const RECOVERY_ICONS = [Footprints, StretchHorizontal, Sparkles];
 
 export default function RestDayCard({
+  programId,
   programName,
   dayNumber,
   totalDays,
@@ -54,7 +64,15 @@ export default function RestDayCard({
   nextTrainingDayNumber,
   nextTrainingUnlockAtMs,
   serverNowOffsetMs,
+  disableAutoLog = false,
 }: RestDayCardProps) {
+  const { user, logWorkoutCompletion } = useApp();
+  const activeTimeZone = resolveUserTimeZone(user?.timeZone);
+  const resolvedDateKey =
+    dateKey && /^\d{4}-\d{2}-\d{2}$/.test(dateKey.slice(0, 10))
+      ? dateKey.slice(0, 10)
+      : getLocalDateKey(new Date(), activeTimeZone);
+
   const getAuthNow = () =>
     typeof serverNowOffsetMs === "number" && Number.isFinite(serverNowOffsetMs)
       ? Date.now() + serverNowOffsetMs
@@ -63,6 +81,82 @@ export default function RestDayCard({
   const [remainingMs, setRemainingMs] = useState<number>(() =>
     nextTrainingUnlockAtMs ? Math.max(0, nextTrainingUnlockAtMs - getAuthNow()) : 0
   );
+
+  const dedupeKey = buildAutoActivityKey({
+    userId: user?.uid || "guest",
+    programId,
+    activityType: "rest",
+    dayNumber,
+    dateKey: resolvedDateKey,
+  });
+
+  const [autoLogged, setAutoLogged] = useState<boolean>(() =>
+    Boolean(isCompleted || hasAutoActivityLogged(dedupeKey))
+  );
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const notifiedParentRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setAutoLogged(Boolean(isCompleted || hasAutoActivityLogged(dedupeKey)));
+  }, [isCompleted, dedupeKey]);
+
+  // Automatically log rest day as soon as the scheduled day arrives (never in admin preview)
+  useEffect(() => {
+    if (disableAutoLog) return;
+    if (!isScheduledDateArrived(dateKey, activeTimeZone)) return;
+
+    const result = autoLogProgramActivity({
+      userId: user?.uid || "guest",
+      programId,
+      programName,
+      activityType: "rest",
+      dayNumber,
+      dateKey: resolvedDateKey,
+      timeZone: activeTimeZone,
+      durationMinutes: 0,
+      caloriesBurned: 0,
+      notes: `Rest & Recovery Day automatically logged (Day ${dayNumber}) — ${programName}`,
+      onLogToAppContext: async (record) => {
+        if (!user?.uid) return;
+        await logWorkoutCompletion(
+          `rest_${programId}_day_${dayNumber}`,
+          0,
+          0,
+          record.notes,
+          {
+            id: record.docId,
+            skipEmail: true,
+            exerciseName: `${programName} · Day ${dayNumber} Rest Day`,
+            date: record.loggedAt,
+          }
+        );
+      },
+    });
+
+    setAutoLogged(true);
+
+    if (
+      result.logged &&
+      !isCompleted &&
+      onCompleteRef.current &&
+      notifiedParentRef.current !== result.key
+    ) {
+      notifiedParentRef.current = result.key;
+      onCompleteRef.current();
+    }
+  }, [
+    disableAutoLog,
+    dateKey,
+    resolvedDateKey,
+    activeTimeZone,
+    user?.uid,
+    programId,
+    programName,
+    dayNumber,
+    isCompleted,
+    logWorkoutCompletion,
+  ]);
 
   useEffect(() => {
     if (!nextTrainingUnlockAtMs || nextTrainingUnlockAtMs <= 0) {
@@ -94,6 +188,8 @@ export default function RestDayCard({
     .filter(Boolean)
     .join(" · ");
 
+  const effectiveLogged = Boolean(isCompleted || autoLogged);
+
   return (
     <div
       id={`rest-day-card-day-${dayNumber}`}
@@ -109,10 +205,10 @@ export default function RestDayCard({
               {dayMetadata}
             </span>
           </div>
-          {isCompleted && (
+          {effectiveLogged && (
             <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Recovery Logged
+              Rest Day Logged Automatically
             </span>
           )}
         </div>
@@ -181,29 +277,17 @@ export default function RestDayCard({
           })}
         </div>
 
-        {/* Recovery Actions */}
-        {(onComplete || onOpenNutrition) && (
+        {/* Recovery Action */}
+        {onOpenNutrition && (
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            {onComplete && !isCompleted && (
-              <button
-                type="button"
-                onClick={onComplete}
-                className="flex-1 min-h-[48px] px-5 rounded-2xl bg-[#E10600] hover:bg-[#c50500] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Log Recovery Day</span>
-              </button>
-            )}
-            {onOpenNutrition && (
-              <button
-                type="button"
-                onClick={onOpenNutrition}
-                className="flex-1 min-h-[48px] px-5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] hover:border-[#E10600] text-[var(--fg)] text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Utensils className="w-4 h-4 text-[#E10600] shrink-0" />
-                <span>Recovery Meals</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onOpenNutrition}
+              className="flex-1 min-h-[48px] px-5 rounded-2xl bg-[var(--surface-2)] border border-[var(--line)] hover:border-[#E10600] text-[var(--fg)] text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Utensils className="w-4 h-4 text-[#E10600] shrink-0" />
+              <span>Recovery Meals</span>
+            </button>
           </div>
         )}
       </div>

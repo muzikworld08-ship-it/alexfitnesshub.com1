@@ -59,6 +59,7 @@ import {
 } from "../utils/dailyProgressSourceOfTruth";
 import HomeDailyCheckCard from "./home/HomeDailyCheckCard";
 import { PROGRAM_UNLOCKED_EVENT, getProgramWaitState } from "../utils/programWaitManager";
+import { NEXT_WORKOUT_READY_EVENT } from "../utils/autoActivityLogger";
 import { getLocalDateKey, getUserTimeZone } from "../utils/timezone";
 import { registerOverlayBackHandler, triggerAppBack } from "../utils/backNavigation";
 import { triggerHaptic } from "../platform/nativeBridge";
@@ -286,11 +287,13 @@ export default function WorkoutsModuleView({ setView }: WorkoutsModuleViewProps)
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", refresh);
     window.addEventListener(PROGRAM_UNLOCKED_EVENT, refresh);
+    window.addEventListener(NEXT_WORKOUT_READY_EVENT, refresh);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", refresh);
       window.removeEventListener(PROGRAM_UNLOCKED_EVENT, refresh);
+      window.removeEventListener(NEXT_WORKOUT_READY_EVENT, refresh);
     };
   }, [activeTab]);
 

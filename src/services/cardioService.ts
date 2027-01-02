@@ -843,13 +843,30 @@ export async function loadUserCardioActivitiesPage(
   return run;
 }
 
-export async function loadActivityRoutePoints(activityId: string): Promise<GpsRoutePoint[]> {
+export async function loadActivityRoutePoints(
+  activityId: string,
+  options?: { skipRemote?: boolean }
+): Promise<GpsRoutePoint[]> {
   const idbRoute = await offlineCardioDb.getCachedRoute(activityId).catch(() => null);
   const local =
     idbRoute && idbRoute.length > 0
       ? idbRoute
       : readJson<GpsRoutePoint[]>(`alexfit_cardio_route_${activityId}`, []);
-  if (!db || (typeof navigator !== "undefined" && !navigator.onLine)) return local;
+  if (
+    !activityId ||
+    options?.skipRemote ||
+    !db ||
+    isMockFirebase ||
+    (typeof navigator !== "undefined" && !navigator.onLine)
+  ) {
+    return local;
+  }
+
+  // Never query route_chunks before Firebase Auth has a verified signed-in user.
+  const verifiedUid = getVerifiedFirebaseUid();
+  if (!verifiedUid) {
+    return local;
+  }
 
   try {
     const chunksSnap = await getDocs(
@@ -874,6 +891,10 @@ export async function loadActivityRoutePoints(activityId: string): Promise<GpsRo
     }
     return local;
   } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "permission-denied" && (!getVerifiedFirebaseUid() || local.length > 0)) {
+      return local;
+    }
     handleFirestoreError(
       err,
       OperationType.LIST,

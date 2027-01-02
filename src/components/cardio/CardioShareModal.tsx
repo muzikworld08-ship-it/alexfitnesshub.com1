@@ -71,11 +71,13 @@ export default function CardioShareModal({
     };
   }, [activity, routePoints, aspectRatio, template, athleteName, motivationalLine]);
 
+  const safeDistanceKm = Number.isFinite(Number(activity.distanceKm)) ? Number(activity.distanceKm) : 0;
+
   const handleDownload = () => {
     if (!rendered) return;
     const a = document.createElement("a");
     a.href = rendered.dataUrl;
-    a.download = `alexfitnesshub_${activity.activityType}_${activity.distanceKm.toFixed(2)}km_${aspectRatio.replace(":", "x")}.png`;
+    a.download = `alexfitnesshub_${activity.activityType}_${safeDistanceKm.toFixed(2)}km_${aspectRatio.replace(":", "x")}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -100,10 +102,10 @@ export default function CardioShareModal({
     const durationSec = Math.max(0, Number(activity.elapsedTimeSec) || 0, Number(activity.movingTimeSec) || 0);
     const summary =
       activity.visibility === "public"
-        ? `${activity.title} · ${activity.distanceKm.toFixed(2)} km in ${formatDurationClock(
+        ? `${activity.title} · ${safeDistanceKm.toFixed(2)} km in ${formatDurationClock(
             durationSec
           )} (${formatPace(activity.avgPaceSecPerKm)}/km) — ${url}`
-        : `${activity.title} · ${activity.distanceKm.toFixed(2)} km in ${formatDurationClock(
+        : `${activity.title} · ${safeDistanceKm.toFixed(2)} km in ${formatDurationClock(
             durationSec
           )} (${formatPace(activity.avgPaceSecPerKm)}/km) — Tracked with ALEXFITNESSHUB`;
     try {

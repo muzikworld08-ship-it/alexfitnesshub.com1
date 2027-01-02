@@ -547,7 +547,7 @@ export default function ProfileView({ setView }: ProfileViewProps) {
                   {assignedCoach || "AlexFitnessHub Coaching Desk"}
                 </p>
                 <p className="text-xs text-[#666666] dark:text-[#BDBDBD]">
-                  {user.subscriptionPlan && user.subscriptionPlan !== "none"
+                  {typeof user.subscriptionPlan === "string" && user.subscriptionPlan && user.subscriptionPlan !== "none"
                     ? `${user.subscriptionPlan.toUpperCase()} Member`
                     : isPremium
                       ? "Active Premium Access"

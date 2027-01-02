@@ -166,7 +166,7 @@ export function TikTokProfileSection({
           <div className="w-full h-full bg-gradient-to-br from-[#1B0707] via-[#111114] to-[#0A0A0C] flex flex-col items-center justify-center gap-1 p-2 text-white">
             <Activity className="w-5 h-5 text-[#E10600]" />
             <span className="text-xs font-black tabular-nums">
-              {post.cardioMeta.distanceKm.toFixed(2)} km
+              {(Number.isFinite(Number(post.cardioMeta.distanceKm)) ? Number(post.cardioMeta.distanceKm) : 0).toFixed(2)} km
             </span>
             <span className="text-[9px] font-mono uppercase text-neutral-300 truncate max-w-full">
               {post.cardioMeta.activityType}
@@ -433,7 +433,7 @@ export function TikTokProfileSection({
                     {previewPost.cardioMeta.activityType}
                   </span>
                   <span className="tabular-nums">
-                    {previewPost.cardioMeta.distanceKm.toFixed(2)} km
+                    {(Number.isFinite(Number(previewPost.cardioMeta.distanceKm)) ? Number(previewPost.cardioMeta.distanceKm) : 0).toFixed(2)} km
                   </span>
                 </div>
               )}

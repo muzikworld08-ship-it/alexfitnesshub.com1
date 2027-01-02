@@ -193,7 +193,8 @@ export const PostWorkoutCheckInModal: React.FC<PostWorkoutCheckInModalProps> = (
   const totalMinutes = Math.max(1, Math.round(durationSeconds / 60));
   const timeHours = Math.floor(totalMinutes / 60);
   const timeMinutes = totalMinutes % 60;
-  const unlockLabel = formatLocalTime(new Date(effectiveUnlockMs).toISOString());
+  const unlockDate = Number.isFinite(effectiveUnlockMs) && effectiveUnlockMs > 0 ? new Date(effectiveUnlockMs) : null;
+  const unlockLabel = unlockDate && !Number.isNaN(unlockDate.getTime()) ? formatLocalTime(unlockDate.toISOString()) : "Midnight";
 
   const handleUpdateRow = (exId: string, idx: number, field: keyof EditableSetRow, val: string) => {
     const cleaned = val.replace(field === "weightKg" ? /[^0-9.]/g : /[^0-9]/g, "");

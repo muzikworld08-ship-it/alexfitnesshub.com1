@@ -284,15 +284,16 @@ export const SocialPostCard = React.memo(function SocialPostCard({
     }
 
     if (post.cardioMeta) {
-      if (post.cardioMeta.distanceKm > 0) {
-        out.push({ label: "DISTANCE", value: post.cardioMeta.distanceKm.toFixed(2), unit: "km" });
+      const distKm = Number(post.cardioMeta.distanceKm);
+      if (Number.isFinite(distKm) && distKm > 0) {
+        out.push({ label: "DISTANCE", value: distKm.toFixed(2), unit: "km" });
       }
       const dur = formatSecondsDuration(post.cardioMeta.movingTimeSec);
       if (dur) out.push({ label: "TIME", value: dur, unit: "" });
       const pace = formatPace(post.cardioMeta.avgPaceSecPerKm);
       if (pace) out.push({ label: "PACE", value: pace, unit: "" });
-      else if (post.cardioMeta.caloriesBurned > 0) {
-        out.push({ label: "CALORIES", value: formatStatWithCommas(Math.round(post.cardioMeta.caloriesBurned)), unit: "kcal" });
+      else if (Number(post.cardioMeta.caloriesBurned) > 0) {
+        out.push({ label: "CALORIES", value: formatStatWithCommas(Math.round(Number(post.cardioMeta.caloriesBurned))), unit: "kcal" });
       }
       return out;
     }
@@ -501,7 +502,17 @@ export const SocialPostCard = React.memo(function SocialPostCard({
                 <>
                   <span>·</span>
                   <time
-                    dateTime={post.createdAt ? new Date(post.createdAt).toISOString() : undefined}
+                    dateTime={(() => {
+                      if (!post.createdAt) return undefined;
+                      const raw = post.createdAt as unknown;
+                      const d =
+                        typeof raw === "object" && raw !== null && typeof (raw as { toDate?: () => Date }).toDate === "function"
+                          ? (raw as { toDate: () => Date }).toDate()
+                          : typeof raw === "object" && raw !== null && typeof (raw as { seconds?: number }).seconds === "number"
+                            ? new Date((raw as { seconds: number }).seconds * 1000)
+                            : new Date(raw as string | number | Date);
+                      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+                    })()}
                     className="tabular-nums text-[#B4B4BC]"
                   >
                     {fullLocalTime}

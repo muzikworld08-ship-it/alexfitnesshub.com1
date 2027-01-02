@@ -10,13 +10,16 @@ export interface AppScreenProps {
   children: React.ReactNode;
 }
 
-export const AppScreen: React.FC<AppScreenProps> = ({
-  view,
-  direction,
-  reducedMotion = false,
-  slideTabs = true,
-  children
-}) => {
+export const AppScreen = React.forwardRef<HTMLDivElement, AppScreenProps>(function AppScreen(
+  {
+    view,
+    direction,
+    reducedMotion = false,
+    slideTabs = true,
+    children
+  },
+  ref
+) {
   const meta = getViewMeta(view);
   const kind = meta.kind;
 
@@ -55,6 +58,7 @@ export const AppScreen: React.FC<AppScreenProps> = ({
 
   return (
     <motion.div
+      ref={ref}
       key={view}
       custom={direction}
       variants={variants}
@@ -73,6 +77,6 @@ export const AppScreen: React.FC<AppScreenProps> = ({
       {children}
     </motion.div>
   );
-};
+});
 
 export default AppScreen;

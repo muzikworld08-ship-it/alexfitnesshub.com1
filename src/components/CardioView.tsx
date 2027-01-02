@@ -544,8 +544,12 @@ export default function CardioView({ setView }: CardioViewProps) {
       return;
     }
     let active = true;
+    const skipRemote =
+      candidate.isManualOrIndoor === true ||
+      (candidate.routePointCount || 0) <= 0 ||
+      candidate.syncState === "pending";
     setMapLoading(true);
-    loadActivityRoutePoints(candidate.id)
+    loadActivityRoutePoints(candidate.id, { skipRemote })
       .then((pts) => {
         if (active) setLatestRoutePoints(pts || []);
       })
@@ -558,7 +562,7 @@ export default function CardioView({ setView }: CardioViewProps) {
     return () => {
       active = false;
     };
-  }, [activeTab, selectedMapActivityId, activities]);
+  }, [activeTab, selectedMapActivityId, activities, user?.uid]);
 
   const handleLaunchGuidedIntervals = () => {
     const safeRounds = Math.max(1, Math.min(30, Number(intervalRounds) || 6));
@@ -818,7 +822,11 @@ export default function CardioView({ setView }: CardioViewProps) {
   };
 
   const handleOpenShareForRecord = async (act: CardioActivityRecord) => {
-    const pts = await loadActivityRoutePoints(act.id);
+    const skipRemote =
+      act.isManualOrIndoor === true ||
+      (act.routePointCount || 0) <= 0 ||
+      act.syncState === "pending";
+    const pts = await loadActivityRoutePoints(act.id, { skipRemote });
     setSharePayload({ activity: act, routePoints: pts });
   };
 

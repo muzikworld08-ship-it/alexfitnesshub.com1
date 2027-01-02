@@ -6,12 +6,14 @@ import { getUserTimeZone } from "../utils/timezone";
 import { useApp } from "../context/AppContext";
 import { triggerHaptic } from "../platform/nativeBridge";
 import { formatCountdownHMS } from "../utils/challengeScheduleLock";
+import { autoLogProgramActivity, dispatchNextWorkoutPrepared } from "../utils/autoActivityLogger";
 
 interface ProgramCooldownWaitingScreenProps {
   programId: string;
   programName: string;
   completedDay: number;
   nextDay?: number;
+  totalDays?: number;
   nextUnlockAt: number;
   serverNowOffsetMs?: number;
   onUnlocked?: () => void;
@@ -24,12 +26,13 @@ export default function ProgramCooldownWaitingScreen({
   programName,
   completedDay,
   nextDay,
+  totalDays,
   nextUnlockAt,
   serverNowOffsetMs,
   onUnlocked,
   onOpenNutrition,
 }: ProgramCooldownWaitingScreenProps) {
-  const { user, setView } = useApp();
+  const { user, setView, logWorkoutCompletion, prepareNextProgramWorkout } = useApp();
   const activeTimeZone = getUserTimeZone(user?.timeZone);
 
   const getAuthoritativeNow = () => {
@@ -78,7 +81,47 @@ export default function ProgramCooldownWaitingScreen({
         if (!unlockedFired) {
           unlockedFired = true;
           setUnlocked(true);
+          const resolvedTargetNextDay =
+            nextDay && nextDay > 0
+              ? nextDay
+              : totalDays && totalDays > 0
+                ? Math.min(totalDays, completedDay + 1)
+                : completedDay + 1;
+
+          // Guarantee completed day is logged (strictly deduplicated) and prepare the next workout
+          autoLogProgramActivity({
+            userId: user?.uid || "guest",
+            programId,
+            programName,
+            activityType: "workout",
+            dayNumber: completedDay,
+            timeZone: activeTimeZone,
+            notes: `Day ${completedDay} completed automatically when countdown finished — ${programName}`,
+            onLogToAppContext: async (record) => {
+              if (!user?.uid) return;
+              await logWorkoutCompletion(
+                `workout_${programId}_day_${completedDay}`,
+                1,
+                0,
+                record.notes,
+                {
+                  id: record.docId,
+                  skipEmail: true,
+                  exerciseName: `${programName} · Day ${completedDay}`,
+                  date: record.loggedAt,
+                }
+              );
+            },
+          });
+
           clearProgramWaitState(programId);
+          prepareNextProgramWorkout(programId, completedDay, totalDays);
+          dispatchNextWorkoutPrepared({
+            programId,
+            completedDay,
+            nextDay: resolvedTargetNextDay,
+            totalDays,
+          });
           onUnlockedRef.current?.();
         }
         return true;
@@ -108,7 +151,7 @@ export default function ProgramCooldownWaitingScreen({
       window.removeEventListener("focus", handleVisibilityOrFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programId, effectiveUnlockAt, activeTimeZone, serverNowOffsetMs]);
+  }, [programId, effectiveUnlockAt, activeTimeZone, serverNowOffsetMs, completedDay, nextDay, totalDays, programName, user?.uid]);
 
   if (unlocked || remainingMs <= 0) {
     return null;

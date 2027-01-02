@@ -3440,6 +3440,7 @@ export default function AdminWorkoutChallengeEngine() {
                 dayNumber={effectiveDayNumber}
                 totalDays={currentProgramMeta.totalDays || undefined}
                 weekdayLabel={WEEKDAY_LABELS[WEEKDAY_ORDER[((effectiveDayNumber - 1) % 7)]]}
+                disableAutoLog={true}
               />
               <div className="flex justify-center">
                 <button

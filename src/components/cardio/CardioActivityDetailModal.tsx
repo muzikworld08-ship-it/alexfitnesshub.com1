@@ -66,8 +66,12 @@ export default function CardioActivityDetailModal({
 
   useEffect(() => {
     let active = true;
+    const skipRemote =
+      activity.isManualOrIndoor === true ||
+      (activity.routePointCount || 0) <= 0 ||
+      activity.syncState === "pending";
     setLoadingRoute(true);
-    loadActivityRoutePoints(activity.id)
+    loadActivityRoutePoints(activity.id, { skipRemote })
       .then((pts) => {
         if (active && pts.length > 0) {
           setRoutePoints(isOwner ? pts : redactRouteEndpoints(pts, 150));
@@ -79,7 +83,7 @@ export default function CardioActivityDetailModal({
     return () => {
       active = false;
     };
-  }, [activity.id, isOwner]);
+  }, [activity.id, activity.isManualOrIndoor, activity.routePointCount, activity.syncState, isOwner]);
 
   const intelligence = useMemo(
     () => generateActivityIntelligence(activity, allActivities),
@@ -197,7 +201,7 @@ export default function CardioActivityDetailModal({
                 Distance
               </span>
               <span className="text-xl font-black font-mono tabular-nums">
-                {activity.distanceKm.toFixed(2)} km
+                {(Number.isFinite(Number(activity.distanceKm)) ? Number(activity.distanceKm) : 0).toFixed(2)} km
               </span>
             </div>
             <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#1C1C1F] border border-[#E5E5E5] dark:border-[#303030]">
@@ -221,7 +225,7 @@ export default function CardioActivityDetailModal({
                 Speed (Avg/Max)
               </span>
               <span className="text-lg font-black font-mono tabular-nums">
-                {activity.avgSpeedKmh.toFixed(1)} / {activity.maxSpeedKmh.toFixed(1)}
+                {(Number.isFinite(Number(activity.avgSpeedKmh)) ? Number(activity.avgSpeedKmh) : 0).toFixed(1)} / {(Number.isFinite(Number(activity.maxSpeedKmh)) ? Number(activity.maxSpeedKmh) : 0).toFixed(1)}
               </span>
             </div>
             <div className="p-3.5 rounded-2xl bg-[#F7F7F7] dark:bg-[#1C1C1F] border border-[#E5E5E5] dark:border-[#303030]">
@@ -479,7 +483,7 @@ export default function CardioActivityDetailModal({
                         <td className="p-3 font-mono font-bold text-[#E10600]">
                           {formatPace(s.paceSecPerKm)} /km
                         </td>
-                        <td className="p-3 font-mono">{s.speedKmh.toFixed(1)} km/h</td>
+                        <td className="p-3 font-mono">{(Number.isFinite(Number(s.speedKmh)) ? Number(s.speedKmh) : 0).toFixed(1)} km/h</td>
                         <td className="p-3 font-mono">
                           {s.elevationDiffM >= 0 ? `+${s.elevationDiffM}m` : `${s.elevationDiffM}m`}
                         </td>
