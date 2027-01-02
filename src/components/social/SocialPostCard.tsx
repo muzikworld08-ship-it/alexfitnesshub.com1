@@ -57,6 +57,7 @@ interface SocialPostCardProps {
   onOpenAuthorProfile: (authorId: string) => void;
   onOpenChallenge?: (challengeId: string) => void;
   onOpenImageLightbox?: (urls: string[], index: number) => void;
+  onOpenReels?: (post: CommunityPost) => void;
 }
 
 function getWorkoutTypeIcon(workoutType?: string) {
@@ -126,6 +127,7 @@ export const SocialPostCard = React.memo(function SocialPostCard({
   onOpenAuthorProfile,
   onOpenChallenge,
   onOpenImageLightbox,
+  onOpenReels,
 }: SocialPostCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [expandedText, setExpandedText] = useState(false);
@@ -141,6 +143,13 @@ export const SocialPostCard = React.memo(function SocialPostCard({
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const lastTapRef = useRef<number>(0);
+  const singleClickTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (singleClickTimerRef.current) window.clearTimeout(singleClickTimerRef.current);
+    };
+  }, []);
 
   const sample = isSamplePost(post);
   const isCardioAutoPost = Boolean(post.cardioMeta);
@@ -359,11 +368,28 @@ export const SocialPostCard = React.memo(function SocialPostCard({
     // Double-tap to like
     const now = Date.now();
     if (now - lastTapRef.current < 280 && !previewMode && !sample) {
+      if (singleClickTimerRef.current) {
+        window.clearTimeout(singleClickTimerRef.current);
+        singleClickTimerRef.current = null;
+      }
       if (!isLiked) onToggleLike(post);
       setHeartBurst(true);
-      window.setTimeout(() => setHeartBurst(false), 650);
+      window.setTimeout(() => setHeartBurst(false), 680);
+      lastTapRef.current = 0;
+      return;
     }
     lastTapRef.current = now;
+  };
+
+  const triggerDoubleTapLike = () => {
+    if (previewMode || sample) return;
+    if (singleClickTimerRef.current) {
+      window.clearTimeout(singleClickTimerRef.current);
+      singleClickTimerRef.current = null;
+    }
+    if (!isLiked) onToggleLike(post);
+    setHeartBurst(true);
+    window.setTimeout(() => setHeartBurst(false), 680);
   };
 
   const handleCopyLink = () => {
@@ -466,21 +492,31 @@ export const SocialPostCard = React.memo(function SocialPostCard({
               )}
             </div>
             <div
-              className="flex items-center gap-1.5 text-[12px] text-[#8E8E93] mt-0.5 truncate"
-              title={fullLocalTime}
+              className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-[12px] text-[#A1A1AA] mt-0.5"
+              title={relativeDateLabel ? `${fullLocalTime} (${relativeDateLabel})` : fullLocalTime}
             >
               {getWorkoutTypeIcon(workoutTypeLabel)}
               <span className="font-medium">{workoutTypeLabel}</span>
-              {relativeDateLabel && (
+              {fullLocalTime ? (
+                <>
+                  <span>·</span>
+                  <time
+                    dateTime={post.createdAt ? new Date(post.createdAt).toISOString() : undefined}
+                    className="tabular-nums text-[#B4B4BC]"
+                  >
+                    {fullLocalTime}
+                  </time>
+                </>
+              ) : relativeDateLabel ? (
                 <>
                   <span>·</span>
                   <span>{relativeDateLabel}</span>
                 </>
-              )}
+              ) : null}
               {cardioTimeRange && (
                 <>
                   <span>·</span>
-                  <span className="truncate">{cardioTimeRange}</span>
+                  <span className="tabular-nums">{cardioTimeRange}</span>
                 </>
               )}
             </div>
@@ -639,6 +675,7 @@ export const SocialPostCard = React.memo(function SocialPostCard({
           className="relative w-full aspect-[3/4] max-h-[620px] bg-[#0A0A0C] overflow-hidden select-none"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          onDoubleClick={triggerDoubleTapLike}
         >
           {failedMediaUrls.has(currentMedia.url) ? (
             <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 bg-[#121216] text-center px-6">
@@ -660,29 +697,47 @@ export const SocialPostCard = React.memo(function SocialPostCard({
               </button>
             </div>
           ) : currentMedia.type === "video" ? (
-            <video
-              ref={videoRef}
-              key={`${currentMedia.url}_${retryNonceMap[currentMedia.url] || 0}`}
-              src={currentMedia.url}
-              poster={currentMedia.posterUrl || undefined}
-              controls
-              playsInline
-              preload={currentMedia.posterUrl ? "none" : "metadata"}
-              onError={() => markMediaFailed(currentMedia.url)}
-              className="w-full h-full object-cover"
-            />
+            <>
+              <video
+                ref={videoRef}
+                key={`${currentMedia.url}_${retryNonceMap[currentMedia.url] || 0}`}
+                src={currentMedia.url}
+                poster={currentMedia.posterUrl || undefined}
+                controls
+                playsInline
+                preload={currentMedia.posterUrl ? "none" : "metadata"}
+                onError={() => markMediaFailed(currentMedia.url)}
+                className="w-full h-full object-cover"
+              />
+              {onOpenReels && !previewMode && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenReels(post);
+                  }}
+                  aria-label="Open in vertical Reels view"
+                  className="absolute top-3 right-3 z-10 min-h-[34px] px-3 rounded-xl bg-black/65 hover:bg-black/80 border border-white/20 backdrop-blur-xs text-[11px] font-bold text-white tracking-wide cursor-pointer"
+                >
+                  Open Reel
+                </button>
+              )}
+            </>
           ) : (
             <img
               key={`${currentMedia.url}_${retryNonceMap[currentMedia.url] || 0}`}
               src={currentMedia.thumbUrl || currentMedia.url}
               alt={post.title || post.userDisplayName}
               onClick={() => {
-                if (!previewMode && onOpenImageLightbox) {
+                if (previewMode || !onOpenImageLightbox) return;
+                if (singleClickTimerRef.current) window.clearTimeout(singleClickTimerRef.current);
+                singleClickTimerRef.current = window.setTimeout(() => {
                   onOpenImageLightbox(
                     mediaList.filter((m) => m.type === "image").map((m) => m.url),
                     Math.min(safeSlideIdx, mediaList.filter((m) => m.type === "image").length - 1)
                   );
-                }
+                  singleClickTimerRef.current = null;
+                }, 230);
               }}
               onError={() => markMediaFailed(currentMedia.url)}
               className="w-full h-full object-cover cursor-pointer"

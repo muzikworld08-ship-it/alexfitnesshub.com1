@@ -800,14 +800,14 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
       )}
 
       {mealDbLoading && tabFilteredRecipes.length === 0 ? (
-        <div className="space-y-2.5" aria-label="Loading recipes">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex gap-3 animate-pulse">
-              <div className="w-16 h-16 rounded-xl bg-[var(--surface-2)] shrink-0" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-24 rounded bg-[var(--surface-2)]" />
-                <div className="h-4 w-2/3 rounded bg-[var(--surface-2)]" />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Loading recipes">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] overflow-hidden animate-pulse">
+              <div className="aspect-[4/3] w-full bg-[var(--surface-2)]" />
+              <div className="p-3 space-y-2">
                 <div className="h-3 w-1/2 rounded bg-[var(--surface-2)]" />
+                <div className="h-4 w-4/5 rounded bg-[var(--surface-2)]" />
+                <div className="h-3 w-2/3 rounded bg-[var(--surface-2)]" />
               </div>
             </div>
           ))}
@@ -821,158 +821,154 @@ export default function RecipesPanel({ userId }: RecipesPanelProps) {
           onAction={hasActiveFilters ? clearFilters : undefined}
         />
       ) : (
-        <div className="space-y-2.5">
-          {visibleRecipes.map((recipe) => {
-            const inList = shoppingIds.includes(recipe.id);
-            const isFav = favoriteIds.includes(recipe.id);
-            const isSaved = savedIds.includes(recipe.id);
-            const firstPhoto = recipe.photos && recipe.photos.length > 0 ? recipe.photos[0] : null;
-            const isExternal = recipe.source === "themealdb";
-            const isHydrating = hydratingId === recipe.id;
-            const hasMacros = recipe.hasNutritionData !== false && recipe.estimatedCaloriesPerServing > 0;
-            const totalMinutes = recipe.prepMinutes + (recipe.cookMinutes || 0);
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {visibleRecipes.map((recipe) => {
+              const inList = shoppingIds.includes(recipe.id);
+              const isFav = favoriteIds.includes(recipe.id);
+              const isSaved = savedIds.includes(recipe.id);
+              const firstPhoto = recipe.photos && recipe.photos.length > 0 ? recipe.photos[0] : null;
+              const isExternal = recipe.source === "themealdb";
+              const isHydrating = hydratingId === recipe.id;
+              const hasMacros = recipe.hasNutritionData !== false && recipe.estimatedCaloriesPerServing > 0;
+              const totalMinutes = recipe.prepMinutes + (recipe.cookMinutes || 0);
 
-            return (
-              <SwipeableRow
-                key={recipe.id}
-                onDelete={recipe.isCustom ? () => void handleDeleteCustom(recipe) : undefined}
-              >
-                <div className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] p-4 flex flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <div className="relative w-16 h-16 shrink-0">
-                        {firstPhoto ? (
-                          <img
-                            src={firstPhoto}
-                            alt={recipe.title}
-                            loading="lazy"
-                            className="w-16 h-16 rounded-xl object-cover border border-[var(--line)]"
-                          />
-                        ) : (
-                          <FoodPhotoThumb
-                            name={`${recipe.title} ${recipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
-                            className="w-16 h-16 rounded-xl"
-                          />
-                        )}
-                        {recipe.photos && recipe.photos.length > 1 && (
-                          <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[var(--bg)]/85 text-[9px] font-bold text-[var(--fg)]">
-                            {recipe.photos.length} photos
+              return (
+                <article
+                  key={recipe.id}
+                  onClick={() => void handleViewRecipe(recipe)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void handleViewRecipe(recipe);
+                    }
+                  }}
+                  className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] hover:border-[var(--primary)]/50 overflow-hidden flex flex-col justify-between cursor-pointer transition"
+                >
+                  <div>
+                    <div className="relative aspect-[4/3] w-full bg-[var(--surface-2)] overflow-hidden">
+                      {firstPhoto ? (
+                        <img
+                          src={firstPhoto}
+                          alt={recipe.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <FoodPhotoThumb
+                          name={`${recipe.title} ${recipe.ingredients.slice(0, 2).map((i) => i.name).join(" ")}`}
+                          className="w-full h-full"
+                        />
+                      )}
+                      {isExternal && (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-white">
+                          TheMealDB
+                        </span>
+                      )}
+                      {recipe.isAdminCatalog && (
+                        <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[var(--primary)] text-[9px] font-bold text-white">
+                          Official
+                        </span>
+                      )}
+                      <div className="absolute top-2 right-2 flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="Toggle favorite"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(recipe);
+                          }}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center backdrop-blur-xs cursor-pointer ${
+                            isFav
+                              ? "bg-[var(--primary)] text-white"
+                              : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
+                        >
+                          <Heart className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Bookmark recipe"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleBookmark(recipe);
+                          }}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center backdrop-blur-xs cursor-pointer ${
+                            isSaved
+                              ? "bg-[var(--primary)] text-white"
+                              : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
+                        >
+                          <Bookmark className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 sm:p-3 space-y-1">
+                      <div className="text-[10px] font-semibold text-[var(--fg-muted)] capitalize flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span className="truncate">{recipe.mealCategoryLabel || recipe.category}</span>
+                        {totalMinutes > 0 && (
+                          <span className="inline-flex items-center gap-0.5 shrink-0">
+                            <Clock className="w-2.5 h-2.5" /> {totalMinutes}m
                           </span>
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold text-[var(--fg-muted)] capitalize flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>{recipe.mealCategoryLabel || recipe.category}</span>
-                          {recipe.area && <span>{recipe.area}</span>}
-                          {totalMinutes > 0 && (
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="w-3 h-3" /> {totalMinutes}m
-                            </span>
-                          )}
-                          {recipe.isCustom && (
-                            <span className="text-[var(--primary)] font-bold">Saved</span>
-                          )}
-                          {recipe.isAdminCatalog && (
-                            <span className="text-[var(--primary)] font-bold">Official</span>
-                          )}
-                          {isExternal && (
-                            <span className="text-[var(--primary)] font-bold">TheMealDB</span>
-                          )}
-                        </div>
-                        <h3 className="text-sm font-bold text-[var(--fg)] mt-0.5 line-clamp-2">
-                          {recipe.title}
-                        </h3>
-                        {recipe.description && (
-                          <p className="text-[11px] text-[var(--fg-muted)] line-clamp-1 mt-0.5">
-                            {recipe.description}
-                          </p>
-                        )}
-                        {hasMacros ? (
-                          <p className="text-[11px] text-[var(--fg-muted)] tabular-nums">
-                            ~{recipe.estimatedCaloriesPerServing} kcal/serving (Estimated)
-                          </p>
-                        ) : isExternal ? (
-                          <p className="text-[11px] text-[var(--fg-muted)]">
-                            Nutrition not provided
-                          </p>
-                        ) : null}
-                      </div>
+                      <h3 className="text-xs sm:text-sm font-bold text-[var(--fg)] leading-snug line-clamp-2">
+                        {recipe.title}
+                      </h3>
+                      {hasMacros ? (
+                        <p className="text-[10px] sm:text-[11px] font-semibold text-[var(--fg-muted)] tabular-nums">
+                          ~{recipe.estimatedCaloriesPerServing} kcal/serv
+                        </p>
+                      ) : isExternal ? (
+                        <p className="text-[10px] text-[var(--fg-subtle)]">
+                          Tap for steps &amp; ingredients
+                        </p>
+                      ) : null}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        aria-label="Toggle favorite"
-                        onClick={() => toggleFavorite(recipe)}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center border cursor-pointer ${
-                          isFav
-                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                            : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
-                        }`}
-                      >
-                        <Heart className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Bookmark recipe"
-                        onClick={() => toggleBookmark(recipe)}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center border cursor-pointer ${
-                          isSaved
-                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                            : "bg-[var(--surface-2)] text-[var(--fg-muted)] border-[var(--line)]"
-                        }`}
-                      >
-                        <Bookmark className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isHydrating}
-                        onClick={() => void toggleInShopping(recipe)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer disabled:opacity-60 ${
-                          inList
-                            ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                            : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)]"
-                        }`}
-                      >
-                        {isHydrating && !inList ? "..." : inList ? "In list" : "+ List"}
-                      </button>
+                  </div>
+
+                  <div className="px-2.5 sm:px-3 pb-2.5 pt-2 border-t border-[var(--line)] flex items-center justify-between gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isHydrating}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleInShopping(recipe);
+                      }}
+                      className={`min-h-[28px] px-2 rounded-lg text-[10px] font-bold border cursor-pointer disabled:opacity-60 ${
+                        inList
+                          ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                          : "bg-[var(--surface-2)] text-[var(--fg)] border-[var(--line)]"
+                      }`}
+                    >
+                      {isHydrating && !inList ? "..." : inList ? "In list" : "+ List"}
+                    </button>
+                    <div className="flex items-center gap-1">
                       {recipe.isCustom && (
                         <button
                           type="button"
                           aria-label={`Delete ${recipe.title}`}
-                          onClick={() => void handleDeleteCustom(recipe)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--danger)] hover:bg-[var(--surface-2)] cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteCustom(recipe);
+                          }}
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--danger)] hover:bg-[var(--surface-2)] cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
+                      <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-[var(--primary)]">
+                        <BookOpen className="w-3 h-3" /> View
+                      </span>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
-                    <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-[var(--fg-muted)]">
-                      {recipe.dietary.slice(0, 3).map((d) => (
-                        <span key={d} className="px-2 py-0.5 rounded-md bg-[var(--surface-2)]">
-                          {d}
-                        </span>
-                      ))}
-                      {isExternal && recipe.isSummaryOnly && (
-                        <span className="px-2 py-0.5 rounded-md bg-[var(--surface-2)]">
-                          Tap View for steps
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleViewRecipe(recipe)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--primary)] shrink-0 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" /> View
-                    </button>
-                  </div>
-                </div>
-              </SwipeableRow>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
           {tabFilteredRecipes.length > visibleRecipes.length && (
             <button
               type="button"

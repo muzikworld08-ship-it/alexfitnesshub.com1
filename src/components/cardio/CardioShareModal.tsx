@@ -97,13 +97,14 @@ export default function CardioShareModal({
 
   const handleCopySummary = async () => {
     const url = buildCardioShareLink(activity);
+    const durationSec = Math.max(0, Number(activity.elapsedTimeSec) || 0, Number(activity.movingTimeSec) || 0);
     const summary =
       activity.visibility === "public"
         ? `${activity.title} · ${activity.distanceKm.toFixed(2)} km in ${formatDurationClock(
-            activity.movingTimeSec
+            durationSec
           )} (${formatPace(activity.avgPaceSecPerKm)}/km) — ${url}`
         : `${activity.title} · ${activity.distanceKm.toFixed(2)} km in ${formatDurationClock(
-            activity.movingTimeSec
+            durationSec
           )} (${formatPace(activity.avgPaceSecPerKm)}/km) — Tracked with ALEXFITNESSHUB`;
     try {
       await navigator.clipboard.writeText(summary);

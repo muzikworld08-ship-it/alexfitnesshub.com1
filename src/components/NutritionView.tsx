@@ -3597,6 +3597,7 @@ export default function NutritionView({ setView: propSetView }: { setView?: (vie
           <SectionErrorBoundary resetKey="nutrition-meals" fallbackTitle="Something went wrong">
             <React.Suspense fallback={<div className="h-48 rounded-2xl bg-[var(--surface)] border border-[var(--line)]" />}>
               <HealthyMealsPanel
+                userGoal={user?.fitnessGoals || activeProfile.goal}
                 onQuickLog={(meal) => {
                   void saveNutritionEntry(uid, {
                     type: "food",

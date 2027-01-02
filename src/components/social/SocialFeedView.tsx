@@ -57,6 +57,7 @@ import SocialStoriesBar from "./SocialStoriesBar";
 import SocialPostCard, { ImageLightboxModal } from "./SocialPostCard";
 import SocialCommentsModal from "./SocialCommentsModal";
 import UserSocialProfileModal from "./UserSocialProfileModal";
+import SocialVideoReelsModal, { getPrimaryVideoFromPost } from "./SocialVideoReelsModal";
 import {
   COMMUNITY_CATEGORIES,
   OPEN_POST_COMPOSER_EVENT,
@@ -123,6 +124,8 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   const [loadingProfile, setLoadingProfile] = useState(false);
 
   const [lightboxState, setLightboxState] = useState<{ images: string[]; index: number } | null>(null);
+  const [reelsOpen, setReelsOpen] = useState(false);
+  const [reelsInitialPostId, setReelsInitialPostId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" | "info" } | null>(null);
 
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -289,6 +292,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
   }, [hasMore, loadingMore, loadingFeed, loadFeed]);
 
   const stories = useMemo(() => groupPostsIntoStories(posts, user?.uid, 12), [posts, user?.uid]);
+  const videoPostsCount = useMemo(
+    () => posts.filter((p) => Boolean(getPrimaryVideoFromPost(p))).length,
+    [posts]
+  );
 
   const openComposer = (initialMode: "photo" | "video" | "audio" | "text" = "text", postToEdit?: CommunityPost) => {
     if (!isPaidMember) {
@@ -948,6 +955,22 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setReelsInitialPostId(null);
+                setReelsOpen(true);
+              }}
+              className="min-h-[38px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap border bg-[var(--surface)] text-[var(--fg)] border-[var(--primary)]/45 hover:bg-[var(--primary)]/10 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            >
+              <VideoIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
+              <span>Reels</span>
+              {videoPostsCount > 0 && (
+                <span className="text-[10px] text-[var(--fg-muted)] tabular-nums">
+                  {videoPostsCount}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1123,6 +1146,10 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
               onOpenAuthorProfile={handleOpenAuthorProfile}
               onOpenChallenge={handleOpenChallenge}
               onOpenImageLightbox={(images, index) => setLightboxState({ images, index })}
+              onOpenReels={(p) => {
+                setReelsInitialPostId(p.id);
+                setReelsOpen(true);
+              }}
             />
           ))}
 
@@ -1291,6 +1318,27 @@ export function SocialFeedView({ setView }: SocialFeedViewProps) {
           images={lightboxState.images}
           initialIndex={lightboxState.index}
           onClose={() => setLightboxState(null)}
+        />
+      )}
+
+      {/* TikTok-Style Vertical Swipe Video Reels */}
+      {reelsOpen && (
+        <SocialVideoReelsModal
+          posts={posts}
+          initialPostId={reelsInitialPostId}
+          currentUserId={user?.uid}
+          likedPostIds={likedPostIds}
+          bookmarkedPostIds={bookmarkedPostIds}
+          followingIds={followingIds}
+          pendingLikeIds={pendingLikeIds}
+          onClose={() => setReelsOpen(false)}
+          onToggleLike={handleToggleLike}
+          onOpenComments={handleOpenComments}
+          onSharePost={handleSharePost}
+          onToggleBookmark={handleToggleBookmark}
+          onToggleFollow={handleToggleFollow}
+          onOpenAuthorProfile={handleOpenAuthorProfile}
+          onCreateVideoPost={() => openComposer("video")}
         />
       )}
     </div>

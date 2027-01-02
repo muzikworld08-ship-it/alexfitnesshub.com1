@@ -246,6 +246,13 @@ export async function renderBrandedCardioShareImage(options: {
   ctx.fillText(athlete.slice(0, 26), dims.width - padX, padY + 38);
   ctx.restore();
 
+  const recordedDurationSec = Math.max(
+    0,
+    Number(activity.elapsedTimeSec) || 0,
+    Number(activity.movingTimeSec) || 0
+  );
+  const formattedTimeSpent = formatDurationClock(recordedDurationSec);
+
   const points =
     routePoints && routePoints.length >= 2
       ? routePoints.map((p) => ({ lat: p.lat, lng: p.lng }))
@@ -279,12 +286,12 @@ export async function renderBrandedCardioShareImage(options: {
     ctx.font = "900 132px Inter, system-ui, sans-serif";
     ctx.fillText(activity.distanceKm.toFixed(2), padX, 400);
     ctx.fillStyle = mutedText;
-    ctx.font = "800 32px ui-monospace, SFMono-Regular, monospace";
-    ctx.fillText("KILOMETERS", padX, 446);
+    ctx.font = "800 30px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText(`KILOMETERS  ·  TIME SPENT ${formattedTimeSpent}`, padX, 446);
 
     // 4-metric grid bottom left
     const metrics = [
-      { label: "TIME", value: formatDurationClock(activity.movingTimeSec) },
+      { label: "TIME SPENT", value: formattedTimeSpent },
       { label: "AVG PACE", value: `${formatPace(activity.avgPaceSecPerKm)} /km` },
       { label: "AVG SPEED", value: `${activity.avgSpeedKmh.toFixed(1)} km/h` },
       { label: "CALORIES", value: `${activity.caloriesBurned} kcal` }
@@ -345,12 +352,23 @@ export async function renderBrandedCardioShareImage(options: {
     ctx.font = isTall ? "800 38px ui-monospace, SFMono-Regular, monospace" : "800 28px ui-monospace, SFMono-Regular, monospace";
     ctx.fillText("KM", padX + distWidth + 20, heroY - 12);
 
+    // Prominent Time Spent callout on the right side of the hero banner
+    ctx.save();
+    ctx.textAlign = "right";
+    ctx.fillStyle = mutedText;
+    ctx.font = isTall ? "700 22px ui-monospace, SFMono-Regular, monospace" : "700 16px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("TIME SPENT", dims.width - padX, heroY - (isTall ? 72 : 52));
+    ctx.fillStyle = primaryText;
+    ctx.font = isTall ? "900 72px Inter, system-ui, sans-serif" : "900 52px Inter, system-ui, sans-serif";
+    ctx.fillText(formattedTimeSpent, dims.width - padX, heroY - 4);
+    ctx.restore();
+
     // 4 Stat Tiles
     const gridY = heroY + (isTall ? 56 : 36);
     const tileW = (dims.width - padX * 2 - 24) / 2;
     const tileH = isTall ? 156 : 114;
     const metrics = [
-      { label: "MOVING TIME", value: formatDurationClock(activity.movingTimeSec) },
+      { label: "TIME SPENT", value: formattedTimeSpent },
       { label: "AVG PACE", value: `${formatPace(activity.avgPaceSecPerKm)} /km` },
       { label: "AVG SPEED", value: `${activity.avgSpeedKmh.toFixed(1)} km/h` },
       {

@@ -81,6 +81,12 @@ import {
 } from "./src/server/groqWorkoutGenerator";
 import { registerFoodRoutes } from "./src/server/foodRoutes";
 import { registerMealDbRoutes } from "./src/server/mealDbRoutes";
+import {
+  registerSpoonacularRoutes,
+  setSpoonacularPickIdStore,
+  type SpoonacularDailyPickIds,
+} from "./src/server/spoonacularRoutes";
+import { registerGroqWorkoutPrescriptionRoutes } from "./src/server/groqWorkoutPrescription";
 import { registerNotificationRoutes } from "./src/server/notificationRoutes";
 import { INITIAL_STORE_PRODUCTS } from "./src/data/storeProducts";
 import {
@@ -13890,6 +13896,43 @@ registerFoodRoutes(app, {
 });
 
 registerMealDbRoutes(app);
+
+// Persist ONLY daily Spoonacular recipe IDs (never titles, photos, ingredients, steps, or nutrition)
+setSpoonacularPickIdStore({
+  async get(dateKey, goal): Promise<SpoonacularDailyPickIds | null> {
+    try {
+      const snap = await getDoc(doc(db, "daily_meal_picks", `${dateKey}_${goal}`));
+      if (!snap.exists()) return null;
+      const d = snap.data() as Record<string, any>;
+      return {
+        dateKey: String(d.dateKey || dateKey),
+        goal,
+        breakfastId: Number.isInteger(Number(d.breakfastId)) ? Number(d.breakfastId) : null,
+        lunchId: Number.isInteger(Number(d.lunchId)) ? Number(d.lunchId) : null,
+        dinnerId: Number.isInteger(Number(d.dinnerId)) ? Number(d.dinnerId) : null,
+        updatedAt: String(d.updatedAt || ""),
+      };
+    } catch {
+      return null;
+    }
+  },
+  async set(picks: SpoonacularDailyPickIds): Promise<void> {
+    try {
+      await setDoc(doc(db, "daily_meal_picks", `${picks.dateKey}_${picks.goal}`), {
+        dateKey: picks.dateKey,
+        goal: picks.goal,
+        breakfastId: picks.breakfastId,
+        lunchId: picks.lunchId,
+        dinnerId: picks.dinnerId,
+        updatedAt: picks.updatedAt,
+      });
+    } catch {
+      // Falls back safely to server memory map if unauthenticated on server
+    }
+  },
+});
+registerSpoonacularRoutes(app);
+registerGroqWorkoutPrescriptionRoutes(app);
 
 // Serve frontend via Vite (development/production fallback configuration)
 async function startServer() {

@@ -14,7 +14,38 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { db, ensureFirebaseStorage } from "../lib/firebase";
 import type { RecipeItem } from "../data/recipes";
-import type { HealthyMealIdea } from "../data/healthyMeals";
+
+export interface HealthyMealIdea {
+  id: string;
+  name: string;
+  date?: string;
+  region: "African" | "International";
+  mealType: "breakfast" | "lunch" | "dinner" | "snack";
+  prepMinutes: number;
+  cookMinutes?: number;
+  servings?: number;
+  tags: string[];
+  summary: string;
+  estimatedCalories: number;
+  estimatedProteinG: number;
+  estimatedCarbsG: number;
+  estimatedFatG: number;
+  estimatedFiberG?: number;
+  ingredients: string[];
+  steps?: string[];
+  photos?: string[];
+  isAdminCatalog?: boolean;
+  source?: "admin" | "themealdb" | "spoonacular";
+  sourceUrl?: string;
+  nutritionLabel: "Estimated" | "Spoonacular";
+}
+
+export type NutritionCatalogSource = "admin" | "themealdb" | "spoonacular";
+
+export function isReadOnlyExternalNutritionSource(source?: unknown): boolean {
+  const s = String(source || "").trim().toLowerCase();
+  return s === "themealdb" || s === "spoonacular";
+}
 
 export const ADMIN_RECIPES_COLLECTION = "recipes";
 export const ADMIN_DAILY_MEALS_COLLECTION = "daily_meals";
@@ -51,7 +82,7 @@ export interface AdminRecipeDoc {
   photos: string[];
   published: boolean;
   featured?: boolean;
-  source?: "admin" | "themealdb";
+  source?: NutritionCatalogSource;
   externalId?: string;
   sourceUrl?: string;
   youtubeUrl?: string;
@@ -82,6 +113,8 @@ export interface AdminDailyMealDoc {
   steps: string[];
   photos: string[];
   published: boolean;
+  source?: NutritionCatalogSource;
+  sourceUrl?: string;
   createdBy: string;
   createdAt?: Timestamp | string | null;
   updatedAt?: Timestamp | string | null;
@@ -204,7 +237,9 @@ function mapDocToAdminRecipe(id: string, data: Record<string, any>): AdminRecipe
     photos: toSafePhotoArray(data.photos),
     published: data.published === true,
     ...(typeof data.featured === "boolean" ? { featured: data.featured } : {}),
-    ...(data.source === "themealdb" || data.source === "admin" ? { source: data.source } : {}),
+    ...(data.source === "themealdb" || data.source === "spoonacular" || data.source === "admin"
+      ? { source: data.source as NutritionCatalogSource }
+      : {}),
     ...(typeof data.externalId === "string" && data.externalId ? { externalId: data.externalId } : {}),
     ...(typeof data.sourceUrl === "string" && /^https?:\/\//i.test(data.sourceUrl) ? { sourceUrl: data.sourceUrl } : {}),
     ...(typeof data.youtubeUrl === "string" && /^https?:\/\//i.test(data.youtubeUrl) ? { youtubeUrl: data.youtubeUrl } : {}),
@@ -240,6 +275,10 @@ function mapDocToAdminDailyMeal(id: string, data: Record<string, any>): AdminDai
     steps: toSafeStringArray(data.steps, 40, 800),
     photos: toSafePhotoArray(data.photos),
     published: data.published === true,
+    ...(data.source === "themealdb" || data.source === "spoonacular" || data.source === "admin"
+      ? { source: data.source as NutritionCatalogSource }
+      : {}),
+    ...(typeof data.sourceUrl === "string" && /^https?:\/\//i.test(data.sourceUrl) ? { sourceUrl: data.sourceUrl } : {}),
     createdBy: String(data.createdBy || ""),
     createdAt: data.createdAt || null,
     updatedAt: data.updatedAt || null,
@@ -352,6 +391,10 @@ export async function saveAdminRecipe(
     createdAt: isNew ? serverTimestamp() : (options.existingCreatedAt || serverTimestamp()),
     updatedAt: serverTimestamp(),
   };
+
+  if (!isNew && isReadOnlyExternalNutritionSource(input.source)) {
+    throw new Error("Spoonacular and TheMealDB recipes are read-only and cannot be edited.");
+  }
 
   if (isNew) {
     await setDoc(doc(db, ADMIN_RECIPES_COLLECTION, id), payload);
@@ -472,6 +515,10 @@ export async function saveAdminDailyMeal(
     createdAt: isNew ? serverTimestamp() : (options.existingCreatedAt || serverTimestamp()),
     updatedAt: serverTimestamp(),
   };
+
+  if (!isNew && isReadOnlyExternalNutritionSource(input.source)) {
+    throw new Error("Spoonacular and TheMealDB meals are read-only and cannot be edited.");
+  }
 
   if (isNew) {
     await setDoc(doc(db, ADMIN_DAILY_MEALS_COLLECTION, id), basePayload);

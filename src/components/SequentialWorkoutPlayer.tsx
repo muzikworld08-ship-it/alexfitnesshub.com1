@@ -69,6 +69,13 @@ import {
   formatWorkoutDuration,
   type WorkoutDifficultyRating,
 } from "../utils/challengeScheduleLock";
+import {
+  findPrescribedExercise,
+  normalizeWorkoutLevel,
+  requestAndSaveWorkoutDayPrescription,
+  resolveTargetMuscleGroups,
+  type AiWorkoutDayPlan,
+} from "../services/aiWorkoutPrescriptionService";
 
 type InfoSheetId =
   | null
@@ -200,6 +207,79 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     () => getUnfinishedWorkoutDraftKey(user?.uid, effectiveWorkoutKey),
     [user?.uid, effectiveWorkoutKey]
   );
+
+  // Per-workout-day Groq AI sets, reps & minute-based timers (saved per workout day so users wait less)
+  const userAiLevel = useMemo(
+    () => normalizeWorkoutLevel(user?.fitnessLevel),
+    [user?.fitnessLevel]
+  );
+  const [aiPrescriptionPlan, setAiPrescriptionPlan] = useState<AiWorkoutDayPlan | null>(null);
+  const [aiPrescriptionLoading, setAiPrescriptionLoading] = useState(false);
+  const [aiPrescriptionError, setAiPrescriptionError] = useState<string | null>(null);
+  const [aiRefreshNonce, setAiRefreshNonce] = useState(0);
+
+  const aiExerciseSignature = useMemo(
+    () =>
+      safeExercises
+        .map((ex, idx) => `${ex.id || idx}:${ex.name || ex.exerciseName || ""}`)
+        .join("|"),
+    [safeExercises]
+  );
+
+  useEffect(() => {
+    if (safeExercises.length === 0) return;
+    let active = true;
+    const isForceRefresh = aiRefreshNonce > 0;
+    setAiPrescriptionLoading(true);
+    setAiPrescriptionError(null);
+
+    const payloadExercises = safeExercises.map((ex, idx) => ({
+      id: String(ex.id || `ex_${idx}`),
+      name: String(ex.name || ex.exerciseName || `Exercise ${idx + 1}`),
+      muscleGroups: resolveTargetMuscleGroups({
+        muscleGroups: ex.muscleGroups,
+        targetMuscles: ex.targetMuscles,
+        workoutTitle,
+        name: ex.name || ex.exerciseName,
+      }),
+      category: String(ex.category || programCategory || timerCategory || ""),
+      isTimeBased: detectWorkoutType(
+        String(ex.name || ex.exerciseName || ""),
+        String(ex.reps || ex.duration || "")
+      ) === "time",
+    }));
+
+    requestAndSaveWorkoutDayPrescription({
+      uid: user?.uid,
+      workoutDayKey: effectiveWorkoutKey,
+      workoutTitle,
+      level: userAiLevel,
+      exercises: payloadExercises,
+      forceRefresh: isForceRefresh,
+    })
+      .then((plan) => {
+        if (active) {
+          setAiPrescriptionPlan(plan);
+          setAiPrescriptionError(null);
+        }
+      })
+      .catch((err: any) => {
+        if (active) {
+          setAiPrescriptionPlan(null);
+          setAiPrescriptionError(
+            err?.message || "Could not load AI sets, reps & timers. Tap Retry AI."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAiPrescriptionLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveWorkoutKey, userAiLevel, user?.uid, aiExerciseSignature, aiRefreshNonce]);
 
   const loggerSummary = useMemo(() => {
     let setsLogged = 0;
@@ -819,8 +899,25 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     currentExercise.reps !== null &&
     String(currentExercise.reps).trim() !== "";
 
+  const aiCurrentRx = useMemo(
+    () => findPrescribedExercise(aiPrescriptionPlan, currentExercise.id, displayName),
+    [aiPrescriptionPlan, currentExercise.id, displayName]
+  );
+
+  const targetMuscleList = useMemo(
+    () =>
+      resolveTargetMuscleGroups({
+        muscleGroups: currentExercise.muscleGroups,
+        targetMuscles: currentExercise.targetMuscles,
+        workoutTitle,
+        name: displayName,
+      }),
+    [currentExercise.muscleGroups, currentExercise.targetMuscles, workoutTitle, displayName]
+  );
+
   const effectiveCategory = programCategory || timerCategory;
   const resolvedRestSeconds = (() => {
+    if (aiCurrentRx?.restSeconds) return aiCurrentRx.restSeconds;
     const resolvedCat = normalizeCategoryId(effectiveCategory || subtitle || workoutTitle);
     return resolveExerciseRestSeconds(
       {
@@ -832,16 +929,17 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       globalTimerSettings
     );
   })();
-  const resolvedRestLabel = currentExercise.restTime || currentExercise.rest || `${resolvedRestSeconds}s`;
+  const resolvedRestLabel = aiCurrentRx?.restLabel || `${resolvedRestSeconds}s`;
 
   const exerciseCategoryLower = String(
     (currentExercise as any).category || effectiveCategory || ""
   ).toLowerCase();
   const isCardioOrTimeExercise =
+    Boolean(aiCurrentRx?.timerSeconds) ||
     exerciseCategoryLower.includes("cardio") ||
     detectWorkoutType(
       displayName,
-      String(currentExercise.reps || currentExercise.duration || "")
+      String(aiCurrentRx?.durationLabel || currentExercise.reps || currentExercise.duration || "")
     ) === "time";
   const currentExerciseKey = String(currentExercise.id || displayName);
   const currentExerciseLogs = setLogsByExercise[currentExerciseKey] || [];
@@ -863,22 +961,28 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
       programId,
       dayNumber,
       startIndex: currentIndex,
-      exercises: safeExercises.map((ex, idx) => ({
-        id: ex.id,
-        name: ex.name || ex.exerciseName || `Exercise ${idx + 1}`,
-        sets:
-          typeof ex.sets === "number"
-            ? ex.sets
-            : parseInt(String(ex.sets || "3"), 10) || 3,
-        reps: ex.reps,
-        restSeconds: ex.restSeconds,
-        restTime: ex.restTime,
-        rest: ex.rest,
-        gifUrl: ex.gifUrl,
-        mediaUrl: ex.mediaUrl,
-        mediaType: ex.mediaType,
-        muscleGroups: ex.muscleGroups
-      }))
+      exercises: safeExercises.map((ex, idx) => {
+        const exName = ex.name || ex.exerciseName || `Exercise ${idx + 1}`;
+        const rx = findPrescribedExercise(aiPrescriptionPlan, ex.id, exName);
+        return {
+          id: ex.id,
+          name: exName,
+          sets: rx?.sets ?? (typeof ex.sets === "number" ? ex.sets : parseInt(String(ex.sets || "0"), 10) || 1),
+          reps: rx?.durationLabel || rx?.reps || ex.reps,
+          restSeconds: rx?.restSeconds ?? ex.restSeconds,
+          restTime: rx?.restLabel || ex.restTime,
+          rest: rx?.restLabel || ex.rest,
+          gifUrl: ex.gifUrl,
+          mediaUrl: ex.mediaUrl,
+          mediaType: ex.mediaType,
+          muscleGroups: resolveTargetMuscleGroups({
+            muscleGroups: ex.muscleGroups,
+            targetMuscles: ex.targetMuscles,
+            workoutTitle,
+            name: exName,
+          }),
+        };
+      }),
     });
   };
 
@@ -927,10 +1031,17 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
     currentExercise.tip || "Keep core braced and move with clean joint alignment.";
   const equipmentPreview = equipmentText || "Bodyweight / training floor";
 
-  const setsMetricValue = hasSets
-    ? String(currentExercise.sets).replace(/\s*sets?$/i, "").trim() || String(currentExercise.sets)
-    : "—";
-  const repsMetricValue = hasReps ? String(currentExercise.reps).trim() : "—";
+  // Prioritize Groq AI level-based prescriptions — do NOT silently substitute default sets/reps when AI is loading/unavailable
+  const setsMetricValue = aiCurrentRx
+    ? String(aiCurrentRx.sets)
+    : aiPrescriptionLoading
+      ? "…"
+      : "—";
+  const repsMetricValue = aiCurrentRx
+    ? aiCurrentRx.durationLabel || aiCurrentRx.reps
+    : aiPrescriptionLoading
+      ? "…"
+      : "—";
 
   const activeCardioKey = `${String(workoutKey || workoutTitle)}_day_cardio`;
   const loggedCardioRecord = loggedCardioByKey[activeCardioKey];
@@ -1095,8 +1206,49 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
         </div>
       </div>
 
-      {/* 3. CORE CONTROLS: SETS/REPS + TIMER + DONE (rest tucked under More) */}
-      <div className="shrink-0 px-3 pb-3 pt-1.5 space-y-2.5 max-w-xl mx-auto w-full">
+      {/* 3. TARGET MUSCLES + AI PRESCRIPTION CONTROLS: SETS/REPS + TIMER + DONE */}
+      <div className="shrink-0 px-3 pb-3 pt-1.5 space-y-2 max-w-xl mx-auto w-full">
+        {/* Target Muscle Groups & AI Level Indicator */}
+        <div
+          data-testid="workout-target-muscles"
+          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] px-1"
+        >
+          <p className="font-semibold text-[var(--fg-muted)] truncate">
+            <span className="uppercase tracking-wider text-[10px] font-bold text-[var(--primary)] mr-1">
+              Target:
+            </span>
+            <span className="text-[var(--fg)] font-bold">
+              {targetMuscleList.length > 0 ? targetMuscleList.join(" · ") : workoutTitle}
+            </span>
+          </p>
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--fg-muted)] shrink-0">
+            <Sparkles className="w-3 h-3 text-[var(--primary)]" />
+            <span>
+              {aiPrescriptionLoading
+                ? "AI tuning…"
+                : aiCurrentRx
+                  ? `AI · ${aiPrescriptionPlan?.level || userAiLevel}`
+                  : `AI · ${userAiLevel}`}
+            </span>
+          </span>
+        </div>
+
+        {/* Inline error + retry when Groq AI is unconfigured or fails */}
+        {aiPrescriptionError && !aiPrescriptionLoading && (
+          <div className="rounded-xl border border-[#E10600]/35 bg-[#E10600]/10 px-3 py-2 flex items-center justify-between gap-2">
+            <p className="text-[11px] font-medium text-[var(--fg)] leading-snug line-clamp-2">
+              {aiPrescriptionError}
+            </p>
+            <button
+              type="button"
+              onClick={() => setAiRefreshNonce((n) => n + 1)}
+              className="shrink-0 min-h-[30px] px-2.5 rounded-lg bg-[var(--primary)] text-white text-[10px] font-black uppercase tracking-wider cursor-pointer"
+            >
+              Retry AI
+            </button>
+          </div>
+        )}
+
         <div
           data-testid="workout-metrics-strip"
           className="grid grid-cols-3 gap-2"
@@ -1116,7 +1268,7 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
               {isCardioOrTimeExercise ? (
                 <>
                   <Clock className="w-3 h-3 text-[var(--primary)]" />
-                  <span>Time</span>
+                  <span>Duration</span>
                 </>
               ) : (
                 <>
@@ -1125,10 +1277,8 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 </>
               )}
             </div>
-            <div className="text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
-              {isCardioOrTimeExercise && currentExercise.duration && !hasReps
-                ? String(currentExercise.duration).trim()
-                : repsMetricValue}
+            <div className="text-sm sm:text-base font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
+              {repsMetricValue}
             </div>
           </div>
 
@@ -1139,13 +1289,19 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           >
             <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--primary)]">
               <Play className="w-3 h-3 fill-current" />
-              <span>Timer</span>
+              <span>Rest Timer</span>
             </div>
             <div className="text-sm font-black text-[var(--fg)] font-mono tabular-nums leading-tight truncate">
-              {resolvedRestLabel}
+              {aiCurrentRx ? resolvedRestLabel : aiPrescriptionLoading ? "…" : resolvedRestLabel}
             </div>
           </button>
         </div>
+
+        {aiCurrentRx?.coachingCue && (
+          <p className="text-[11px] text-[var(--fg-muted)] px-1 truncate">
+            {aiCurrentRx.coachingCue}
+          </p>
+        )}
 
         {/* Bottom Prev / Skip / Done */}
         <div
@@ -1256,6 +1412,16 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
           )}
 
           <div className="rounded-xl bg-[var(--surface-2)] border border-[var(--line)] p-3 space-y-1.5 text-xs">
+            {targetMuscleList.length > 0 && (
+              <div>
+                <span className="font-semibold text-[var(--fg-muted)]">Target Muscles: </span>
+                <span className="font-bold text-[var(--fg)]">{targetMuscleList.join(", ")}</span>
+              </div>
+            )}
+            <div>
+              <span className="font-semibold text-[var(--fg-muted)]">Level (Groq AI): </span>
+              <span className="font-bold text-[var(--fg)] capitalize">{userAiLevel}</span>
+            </div>
             <div>
               <span className="font-semibold text-[var(--fg-muted)]">Difficulty: </span>
               <span className="font-bold text-[var(--fg)]">{difficultyLabel}</span>
@@ -1270,6 +1436,15 @@ export function SequentialWorkoutPlayer<T extends SequentialWorkoutExercise>({
                 <span className="font-bold text-[var(--fg)]">{recommendedLoadText}</span>
               </div>
             )}
+            <button
+              type="button"
+              disabled={aiPrescriptionLoading}
+              onClick={() => setAiRefreshNonce((n) => n + 1)}
+              className="mt-2 w-full min-h-[38px] rounded-xl bg-[var(--surface)] border border-[var(--primary)]/50 text-xs font-bold text-[var(--primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{aiPrescriptionLoading ? "Refreshing AI plan…" : "Refresh AI Sets & Timers"}</span>
+            </button>
           </div>
 
           <div className="space-y-1.5">

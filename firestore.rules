@@ -342,6 +342,19 @@ service cloud.firestore {
         allow delete: if isOwner(userId) || isAdmin();
       }
 
+      // Saved Groq AI sets/reps/timers prescription per workout day (owner-scoped)
+      match /ai_workout_day_plans/{planKey} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if (isOwner(userId) || isAdmin())
+          && isValidId(planKey)
+          && request.resource.data.userId == userId
+          && request.resource.data.level in ['beginner', 'intermediate', 'advanced']
+          && request.resource.data.exercises is list
+          && request.resource.data.exercises.size() <= 24
+          && request.resource.data.keys().size() <= 10;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
       // Daily 24/7 AI Coach message quota counter (max 40/day)
       match /coach_usage/{dateKey} {
         allow read: if isOwner(userId) || isAdmin();
@@ -1455,6 +1468,17 @@ service cloud.firestore {
       allow get: if isAdmin() || (isValidCatalogId(mealId) && resource != null && resource.data.published == true);
       allow list: if isAdmin() || resource.data.published == true;
       allow create, update, delete: if isAdmin();
+    }
+
+    // ID-only daily Spoonacular meal picks (no stored titles, photos, ingredients, steps, or nutrition)
+    match /daily_meal_picks/{pickKey} {
+      allow get: if isSignedIn() && isValidId(pickKey);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(pickKey)
+        && request.resource.data.keys().hasOnly(['dateKey', 'goal', 'breakfastId', 'lunchId', 'dinnerId', 'updatedAt'])
+        && request.resource.data.goal in ['weight_loss', 'muscle_building', 'both'];
+      allow delete: if isAdmin();
     }
 
     // Exercise injury & equipment safety tags (read by signed-in members, coach/admin approval writes only)

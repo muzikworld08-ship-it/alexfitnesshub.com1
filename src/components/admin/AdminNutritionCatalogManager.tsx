@@ -1423,10 +1423,12 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                         >
                           {r.published ? "Published" : "Draft"}
                         </span>
-                        {r.source === "themealdb" && (
+                        {(r.source === "themealdb" || r.source === "spoonacular") && (
                           <>
                             <span>·</span>
-                            <span className="font-bold text-[#E10600]">TheMealDB</span>
+                            <span className="font-bold text-[#E10600]">
+                              {r.source === "spoonacular" ? "Spoonacular (Read-only)" : "TheMealDB (Read-only)"}
+                            </span>
                           </>
                         )}
                       </div>
@@ -1434,7 +1436,9 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                       <p className="text-xs text-[var(--fg-muted)] tabular-nums">
                         {r.calories > 0 || r.proteinG > 0
                           ? `${r.calories} kcal · P ${r.proteinG}g · C ${r.carbsG}g · F ${r.fatG}g${r.fiberG > 0 ? ` · Fiber ${r.fiberG}g` : ""}`
-                          : "Nutrition not set (edit to add verified macros)"}
+                          : r.source === "themealdb" || r.source === "spoonacular"
+                            ? "External recipe — read-only"
+                            : "Nutrition not set (edit to add verified macros)"}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1462,17 +1466,26 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                         {r.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         <span className="hidden sm:inline">{r.published ? "Hide" : "Publish"}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          setRecipeDraft(recipeToDraft(r));
-                        }}
-                        aria-label={`Edit ${r.title}`}
-                        className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
+                      {r.source !== "themealdb" && r.source !== "spoonacular" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            setRecipeDraft(recipeToDraft(r));
+                          }}
+                          aria-label={`Edit ${r.title}`}
+                          className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        <span
+                          className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] font-semibold text-[var(--fg-muted)] inline-flex items-center"
+                          title="External API recipes cannot be edited"
+                        >
+                          Read-only
+                        </span>
+                      )}
                       <button
                         type="button"
                         disabled={busyId === r.id}
@@ -1496,7 +1509,7 @@ export const AdminNutritionCatalogManager: React.FC = () => {
               <Utensils className="w-7 h-7 text-[var(--fg-muted)] mx-auto" />
               <p className="text-sm font-bold text-[var(--fg)]">No admin daily meals yet</p>
               <p className="text-xs text-[var(--fg-muted)] max-w-sm mx-auto">
-                Built-in meal ideas remain visible to members. Tap <strong>New Daily Meal</strong> to publish your own meals with up to 3 photos.
+                Daily Spoonacular meals appear automatically. Tap <strong>New Daily Meal</strong> to publish your own custom Alex Fitness meals with up to 3 photos.
               </p>
             </div>
           ) : (
@@ -1540,6 +1553,14 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                       >
                         {m.published ? "Published" : "Draft"}
                       </span>
+                      {(m.source === "themealdb" || m.source === "spoonacular") && (
+                        <>
+                          <span>·</span>
+                          <span className="font-bold text-[#E10600]">
+                            {m.source === "spoonacular" ? "Spoonacular (Read-only)" : "TheMealDB (Read-only)"}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <h5 className="text-sm font-bold text-[var(--fg)] truncate">{m.title}</h5>
                     <p className="text-xs text-[var(--fg-muted)] tabular-nums">
@@ -1558,17 +1579,26 @@ export const AdminNutritionCatalogManager: React.FC = () => {
                       {m.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       <span className="hidden sm:inline">{m.published ? "Hide" : "Publish"}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        setMealDraft(mealToDraft(m));
-                      }}
-                      aria-label={`Edit ${m.title}`}
-                      className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
+                    {m.source !== "themealdb" && m.source !== "spoonacular" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setMealDraft(mealToDraft(m));
+                        }}
+                        aria-label={`Edit ${m.title}`}
+                        className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-bold text-[var(--fg)] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <span
+                        className="h-9 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] font-semibold text-[var(--fg-muted)] inline-flex items-center"
+                        title="External API meals cannot be edited"
+                      >
+                        Read-only
+                      </span>
+                    )}
                     <button
                       type="button"
                       disabled={busyId === m.id}
