@@ -5,7 +5,6 @@ import Logo from "./Logo";
 import SocialFeedView from "./social/SocialFeedView";
 import { usePWAInstall } from "../hooks/usePWAInstall";
 import { isCapacitorNative } from "../platform/apiClient";
-import { isStandalonePWA } from "../utils/iosCompat";
 
 const LoginVideoBackground = React.lazy(() => import("./auth/LoginVideoBackground"));
 const AuthSlideUpSheet = React.lazy(() => import("./auth/AuthSlideUpSheet"));
@@ -18,7 +17,7 @@ interface HomeViewProps {
 function HomeView({ setView }: HomeViewProps) {
   const { user } = useApp();
   const { isInstalled } = usePWAInstall();
-  const hideInstallBtn = isCapacitorNative() || isStandalonePWA();
+  const hideInstallBtn = isCapacitorNative();
 
   const [isAuthSheetOpen, setIsAuthSheetOpen] = useState(false);
   const [authSheetMode] = useState<"signin">("signin");
@@ -61,7 +60,7 @@ function HomeView({ setView }: HomeViewProps) {
 
       {/* Top: Brand Logo + Crimson Install Button */}
       <header
-        className="relative z-10 w-full px-4 flex items-center justify-between gap-2 shrink-0"
+        className="relative z-10 w-full px-3.5 sm:px-4 flex items-center justify-between gap-2 shrink-0"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.85rem)" }}
       >
         <Logo variant="gold" size="sm" showText={true} showSubtext={false} />
@@ -72,15 +71,15 @@ function HomeView({ setView }: HomeViewProps) {
             onClick={() => {
               window.dispatchEvent(
                 new CustomEvent("afh:open-install-sheet", {
-                  detail: { showSheetFirst: true },
+                  detail: { showSheetFirst: true, forceShow: true },
                 })
               );
             }}
             aria-label={isInstalled ? "App installed" : "Install app"}
             title={isInstalled ? "App installed" : "Install app"}
-            className="min-h-[40px] px-3.5 rounded-full bg-[#E53935] hover:bg-[#c62828] border border-white/25 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-[0_6px_18px_rgba(229,57,53,0.45)] transition active:scale-95 cursor-pointer shrink-0"
+            className="min-h-[38px] px-3 sm:px-3.5 rounded-full bg-[#E53935] hover:bg-[#c62828] border border-white/25 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap shadow-[0_6px_18px_rgba(229,57,53,0.45)] transition active:scale-95 cursor-pointer shrink-0"
           >
-            <Download className="w-4 h-4 shrink-0" />
+            <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>{isInstalled ? "Installed" : "Install"}</span>
           </button>
         )}

@@ -54,3 +54,14 @@ test("Groq AI and Spoonacular fallbacks hide internal env/key errors and offer r
   assert.match(mealsPanel, /Plate Guide/);
   assert.match(mealsPanel, /Try again/);
 });
+
+test("Home Install button stays visible in mobile web/standalone previews and opens red-header sheet", () => {
+  const homeView = read("src/components/HomeView.tsx");
+  const installSheet = read("src/components/InstallAppSheet.tsx");
+
+  assert.match(homeView, /id="home-install-app-btn"/);
+  assert.doesNotMatch(homeView, /isStandalonePWA/);
+  assert.match(homeView, /forceShow:\s*true/);
+  assert.match(installSheet, /id="install-sheet-red-header"/);
+  assert.match(installSheet, /detail\?\.showSheetFirst\s*\|\|\s*detail\?\.forceShow/);
+});

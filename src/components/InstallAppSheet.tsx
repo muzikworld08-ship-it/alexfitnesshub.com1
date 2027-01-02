@@ -117,13 +117,13 @@ export default function InstallAppSheet({ setView }: InstallAppSheetProps) {
 
   useEffect(() => {
     const handleOpen = (e: Event) => {
-      if (isCapacitorNative() || isStandalonePWA()) return;
-      const detail = (e as CustomEvent<{ showSheetFirst?: boolean }>).detail;
-      if (detail?.showSheetFirst) {
+      if (isCapacitorNative()) return;
+      const detail = (e as CustomEvent<{ showSheetFirst?: boolean; forceShow?: boolean }>).detail;
+      if (detail?.showSheetFirst || detail?.forceShow) {
         setOpen(true);
         return;
       }
-      if (isInstalled) return;
+      if (isStandalonePWA() || isInstalled) return;
       // Trigger automatic install directly when possible
       void install().then((ok) => {
         if (!ok) {
